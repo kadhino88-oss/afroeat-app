@@ -62,6 +62,8 @@ jobs:
         run: node --test scripts/audit-gate.test.cjs
       - name: Test expired session logout
         run: node --test scripts/expired-session-logout.test.cjs
+      - name: Run every unit test in scripts/ (a new test is never forgotten)
+        run: node --test scripts/*.test.cjs scripts/check-locales.cjs
       - name: Lint payment and dynamic app configuration
         run: npx eslint app.config.js constants/apiConfig.js scripts/api-config.test.cjs app/payment.js app/checkout.js app/account/payouts.js app/admin/payouts.js app/admin/index.js app/admin/_layout.js app/livraison/profile.js app/restaurant/restaurant-profile.js services/stripeService.js services/stripeService.web.js services/stripeConnectService.js constants/api.js scripts/payment-route-sync.test.cjs app/map.js app/profile/payment.js 'app/(tabs)/explore.js' 'app/(tabs)/index.js' 'app/restaurant/[id].js'
       - name: Export web bundle
