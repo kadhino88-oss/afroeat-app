@@ -166,6 +166,7 @@
     "quoteLoading": "Calcul du montant par le serveur…",
     "quoteUnavailable": "Le devis n’est pas disponible. Réessaie ou vérifie le panier.",
     "retryQuote": "Réessayer le calcul",
+    "minimumOrderMissing": "Ajoute encore {{missing}} pour atteindre le minimum de commande ({{minimum}}).",
     "quoteChangedTitle": "Devis mis à jour",
     "quoteChangedBody": "Le prix ou la devise a changé. Vérifie le nouveau total avant de valider.",
     "editAddress": "Modifier l’adresse",

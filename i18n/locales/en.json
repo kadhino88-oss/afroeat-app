@@ -166,6 +166,7 @@
     "quoteLoading": "The server is calculating your order…",
     "quoteUnavailable": "The quote is unavailable. Try again or review your cart.",
     "retryQuote": "Retry calculation",
+    "minimumOrderMissing": "Add {{missing}} more to reach the minimum order ({{minimum}}).",
     "quoteChangedTitle": "Quote updated",
     "quoteChangedBody": "The price or currency changed. Review the new total before placing the order.",
     "editAddress": "Edit address",

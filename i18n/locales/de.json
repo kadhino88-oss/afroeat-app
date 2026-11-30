@@ -166,6 +166,7 @@
     "quoteLoading": "Der Server berechnet den Betrag…",
     "quoteUnavailable": "Der Kostenvoranschlag ist nicht verfügbar. Bitte erneut versuchen oder den Warenkorb prüfen.",
     "retryQuote": "Berechnung erneut versuchen",
+    "minimumOrderMissing": "Füge noch {{missing}} hinzu, um den Mindestbestellwert ({{minimum}}) zu erreichen.",
     "quoteChangedTitle": "Angebot aktualisiert",
     "quoteChangedBody": "Preis oder Währung haben sich geändert. Prüfe den neuen Gesamtbetrag vor der Bestellung.",
     "editAddress": "Adresse bearbeiten",
