@@ -961,22 +961,13 @@ export default function CheckoutScreen() {
                 </Text>
               </View>
 
-              <Text style={styles.paymentPreviewText}>
-                {quoteLoading
-                  ? t('checkout.quoteLoading')
-                  : quote
-                    ? t('checkout.paymentPreviewText')
-                    : minimumShortfall
-                      ? ''
+              {!(minimumShortfall && !quoteLoading && !quote) && (
+                <Text style={styles.paymentPreviewText}>
+                  {quoteLoading
+                    ? t('checkout.quoteLoading')
+                    : quote
+                      ? t('checkout.paymentPreviewText')
                       : t('checkout.quoteUnavailable')}
-              </Text>
-
-              {!!minimumShortfall && !quoteLoading && (
-                <Text style={styles.quoteError} accessibilityRole="alert">
-                  {t('checkout.minimumOrderMissing', {
-                    missing: formatPrice(minimumShortfall.missing, quoteCurrency),
-                    minimum: formatPrice(minimumShortfall.minimum, quoteCurrency),
-                  })}
                 </Text>
               )}
 
@@ -1170,6 +1161,15 @@ export default function CheckoutScreen() {
                 : formatPrice(totalPrice, quoteCurrency)}
           </Text>
         </View>
+
+        {!!minimumShortfall && !quoteLoading && !quote && (
+          <Text style={styles.minimumHint} accessibilityRole="alert">
+            {t('checkout.minimumOrderMissing', {
+              missing: formatPrice(minimumShortfall.missing, quoteCurrency),
+              minimum: formatPrice(minimumShortfall.minimum, quoteCurrency),
+            })}
+          </Text>
+        )}
 
         {!hasValidAddress && safeCartItems.length > 0 && (
           <Pressable
@@ -1464,6 +1464,15 @@ const styles = StyleSheet.create({
     color: '#C8331A',
     fontSize: 12,
     lineHeight: 17,
+  },
+
+  minimumHint: {
+    color: '#C8331A',
+    fontSize: 14,
+    lineHeight: 20,
+    fontWeight: '700',
+    marginTop: 6,
+    marginBottom: 6,
   },
 
   quoteErrorActions: {
