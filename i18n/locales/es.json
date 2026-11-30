@@ -166,6 +166,7 @@
     "quoteLoading": "El servidor está calculando el pedido…",
     "quoteUnavailable": "El cálculo no está disponible. Inténtalo de nuevo o revisa la cesta.",
     "retryQuote": "Reintentar cálculo",
+    "minimumOrderMissing": "Añade {{missing}} más para alcanzar el pedido mínimo ({{minimum}}).",
     "quoteChangedTitle": "Presupuesto actualizado",
     "quoteChangedBody": "El precio o la moneda ha cambiado. Revisa el nuevo total antes de confirmar.",
     "editAddress": "Editar dirección",

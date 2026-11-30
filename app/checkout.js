@@ -20,6 +20,7 @@ import FadeInView from '../components/FadeInView';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
 import { createOrder, getOrderQuote } from '../services/orderService';
+import { getMinimumOrderShortfall } from '../services/minimumOrder';
 import { useTranslation } from 'react-i18next';
 import { listMyAddresses, saveMyAddress, removeMyAddress } from '../services/userService';
 
@@ -160,6 +161,7 @@ export default function CheckoutScreen() {
   const ageBlocked = Boolean(quote?.containsAlcohol) && !ageConfirmed;
   const [quoteLoading, setQuoteLoading] = useState(false);
   const [quoteError, setQuoteError] = useState('');
+  const [minimumShortfall, setMinimumShortfall] = useState(null);
   const [quoteRetryVersion, setQuoteRetryVersion] = useState(0);
   const [promoInput, setPromoInput] = useState('');
   const [appliedPromo, setAppliedPromo] = useState('');
@@ -321,6 +323,7 @@ export default function CheckoutScreen() {
     if (quoteLoading) return;
     setQuote(null);
     setQuoteError('');
+    setMinimumShortfall(null);
     setQuoteRetryVersion((current) => current + 1);
   }, [quoteLoading]);
 
@@ -336,11 +339,13 @@ export default function CheckoutScreen() {
         setQuote(null);
         setQuoteLoading(false);
         setQuoteError('');
+        setMinimumShortfall(null);
         return;
       }
 
       setQuote(null);
       setQuoteError('');
+      setMinimumShortfall(null);
       setQuoteLoading(true);
 
       getOrderQuote(
@@ -370,6 +375,12 @@ export default function CheckoutScreen() {
           if (String(error?.data?.code || '').startsWith('PROMO_') && appliedPromo) {
             setPromoError(error?.message || t('checkout.promoInvalid'));
             setAppliedPromo('');
+            return;
+          }
+          // Minimum de commande non atteint : message clair (« ajoute X ») plutôt qu'une erreur de devis.
+          const shortfall = getMinimumOrderShortfall(error);
+          if (shortfall) {
+            setMinimumShortfall(shortfall);
             return;
           }
           setQuoteError(error?.message || t('checkout.quoteUnavailable'));
@@ -955,8 +966,19 @@ export default function CheckoutScreen() {
                   ? t('checkout.quoteLoading')
                   : quote
                     ? t('checkout.paymentPreviewText')
-                    : t('checkout.quoteUnavailable')}
+                    : minimumShortfall
+                      ? ''
+                      : t('checkout.quoteUnavailable')}
               </Text>
+
+              {!!minimumShortfall && !quoteLoading && (
+                <Text style={styles.quoteError} accessibilityRole="alert">
+                  {t('checkout.minimumOrderMissing', {
+                    missing: formatPrice(minimumShortfall.missing, quoteCurrency),
+                    minimum: formatPrice(minimumShortfall.minimum, quoteCurrency),
+                  })}
+                </Text>
+              )}
 
               {!!quoteError && (
                 <View style={styles.quoteErrorActions}>
@@ -1113,7 +1135,9 @@ export default function CheckoutScreen() {
             {delivery === null
               ? quoteLoading
                 ? t('checkout.quoteLoading')
-                : t('checkout.feeAtCheckout')
+                : minimumShortfall
+                  ? '—'
+                  : t('checkout.feeAtCheckout')
               : delivery === 0
                 ? t('checkout.free')
                 : formatPrice(delivery, quoteCurrency)}
@@ -1140,7 +1164,9 @@ export default function CheckoutScreen() {
               : totalPrice === null
                 ? quoteError
                   ? t('checkout.quoteUnavailable')
-                  : t('checkout.totalAtCheckout')
+                  : minimumShortfall
+                    ? '—'
+                    : t('checkout.totalAtCheckout')
                 : formatPrice(totalPrice, quoteCurrency)}
           </Text>
         </View>

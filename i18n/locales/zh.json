@@ -166,6 +166,7 @@
     "quoteLoading": "服务器正在计算订单金额…",
     "quoteUnavailable": "暂时无法计算，请重试或检查购物车。",
     "retryQuote": "重新计算",
+    "minimumOrderMissing": "再添加 {{missing}} 即可达到最低订单金额（{{minimum}}）。",
     "quoteChangedTitle": "报价已更新",
     "quoteChangedBody": "价格或货币已变化，请在下单前检查新的总金额。",
     "editAddress": "编辑地址",

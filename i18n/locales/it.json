@@ -166,6 +166,7 @@
     "quoteLoading": "Il server sta calcolando l’ordine…",
     "quoteUnavailable": "Il preventivo non è disponibile. Riprova o controlla il carrello.",
     "retryQuote": "Riprova il calcolo",
+    "minimumOrderMissing": "Aggiungi ancora {{missing}} per raggiungere l'ordine minimo ({{minimum}}).",
     "quoteChangedTitle": "Preventivo aggiornato",
     "quoteChangedBody": "Il prezzo o la valuta è cambiato. Controlla il nuovo totale prima di confermare.",
     "editAddress": "Modifica indirizzo",
