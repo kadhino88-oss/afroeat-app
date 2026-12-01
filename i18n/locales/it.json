@@ -2440,5 +2440,31 @@
     "terms": "Condizioni d’uso",
     "privacy": "Informativa sulla privacy",
     "linksTitle": "Informazioni legali"
+  },
+  "landing": {
+    "trustSecure": "Pagamento sicuro con Stripe",
+    "stepsEyebrow": "COME FUNZIONA",
+    "stepsTitle": "Tre passi per un pasto che sa di casa",
+    "step1Title": "Scegli",
+    "step1Text": "Sfoglia i ristoranti partner e componi il tuo carrello.",
+    "step2Title": "Paga in sicurezza",
+    "step2Text": "Paga online con carta: il pagamento è elaborato da Stripe.",
+    "step3Title": "Ricevi o ritira",
+    "step3Text": "Fatti consegnare l’ordine o passa a ritirarlo sul posto.",
+    "faqEyebrow": "DOMANDE FREQUENTI",
+    "faqTitle": "Tutto quello che c’è da sapere prima di ordinare",
+    "faq1Q": "Come si ordina su AfroEat?",
+    "faq1A": "Scegli un ristorante partner che offre l’ordine online, componi il carrello, paga con carta e segui il tuo ordine. Puoi scegliere la consegna o il ritiro sul posto.",
+    "faq2Q": "Il pagamento è sicuro?",
+    "faq2A": "Sì. I pagamenti con carta sono elaborati da Stripe: AfroEat non vede né conserva i dati della tua carta.",
+    "faq3Q": "Cosa succede se il ristorante non accetta il mio ordine?",
+    "faq3A": "Se il ristorante non accetta l’ordine entro il tempo previsto, viene annullato e ricevi un rimborso automatico.",
+    "faq4Q": "Posso ordinare online da tutti gli esercizi?",
+    "faq4A": "No. Accettano ordini solo i partner che hanno attivato l’ordine online. Gli altri indirizzi dell’elenco (ristoranti, alimentari, negozi) sono presenti per aiutarti a trovarli.",
+    "faq5Q": "Ho un’attività: come entro in AfroEat?",
+    "faq5A": "Invia la tua candidatura dalla pagina «Diventa partner». Il nostro team verifica la tua pratica e poi ti invita a creare il tuo account.",
+    "stickyCta": "Vedi i ristoranti",
+    "soundOn": "Attiva l’audio del video",
+    "soundOff": "Disattiva l’audio del video"
   }
 }

@@ -16,7 +16,8 @@ test('accueil web : inscription partenaire via la candidature existante', () => 
   assert.match(homepage, /Vous êtes commerçant \? Rejoignez-nous/);
   assert.match(homepage, /Déposer ma candidature/);
   assert.match(homepage, /<Pressable style=\{styles\.partnerBannerButton\} onPress=\{\(\) => router\.push\('\/partner-apply'\)\}/);
-  assert.match(homepage, /<Text style=\{styles\.footerLink\}>Devenir partenaire<\/Text>/);
+  // Lien réel (<a href>) vers la candidature : visible des moteurs de recherche, pas seulement un bouton.
+  assert.match(homepage, /<Link href="\/partner-apply" style=\{styles\.footerLink\}>Devenir partenaire<\/Link>/);
 });
 
 test('accueil web : annuaire public distinct des établissements commandables', () => {

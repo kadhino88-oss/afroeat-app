@@ -1,0 +1,17 @@
+User-agent: *
+Allow: /
+# Espaces privés ou sans valeur pour la recherche
+Disallow: /admin
+Disallow: /auth
+Disallow: /account
+Disallow: /profile
+Disallow: /cart
+Disallow: /checkout
+Disallow: /payment
+Disallow: /order
+Disallow: /livraison
+Disallow: /notifications
+Disallow: /change-password
+Disallow: /favorites
+
+Sitemap: https://afroeat-app.vercel.app/sitemap.xml

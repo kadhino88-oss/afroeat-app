@@ -164,7 +164,8 @@ const styles = StyleSheet.create({
     maxWidth: Platform.OS === 'web' ? MAX_CONTENT_WIDTH : undefined,
     alignSelf: 'center',
   },
-  webContentFull: { maxWidth: undefined },
+  // « undefined » est ignoré par le moteur de style web (la limite de 1200 px restait active) : valeur explicite.
+  webContentFull: { maxWidth: '100%' },
   scene: {
     flex: 1,
     backgroundColor: '#FBF6EC',

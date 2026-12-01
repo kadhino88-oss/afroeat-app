@@ -12,7 +12,8 @@ import {
 } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
-import { Redirect, router } from 'expo-router';
+import { Link, Redirect, router } from 'expo-router';
+import Head from 'expo-router/head';
 import { useTranslation } from 'react-i18next';
 import { isAdminHost } from '../services/adminHost';
 import { useAuth } from '../context/AuthContext';
@@ -21,6 +22,8 @@ import { getNearbyPlaces } from '../services/placeService';
 import { NEARBY_RADIUS_OPTIONS } from '../services/nearbySearchSettings';
 import { PlaceLogo } from '../components/PlaceCover';
 import DishMarquee from '../components/DishMarquee';
+import HeroVideo from '../components/HeroVideo';
+import Reveal from '../components/Reveal';
 import { BrandFonts } from '../constants/brand';
 
 const HERO_IMAGE = 'https://images.unsplash.com/photo-1547592180-85f173990554?auto=format&fit=crop&w=1400&q=90';
@@ -109,6 +112,28 @@ export default function WebDiscoveryHome() {
       ? { pathname: '/(tabs)/explore', params }
       : '/(tabs)/explore');
   }, []);
+
+  // Le reste de l'accueil est rédigé en français : les nouveaux textes suivent, pour ne jamais mélanger deux langues
+  // sur une même page (les traductions sont prêtes dans i18n/locales/*.json pour le jour où toute la page sera traduite).
+  const tl = useCallback((key) => t(key, { lng: 'fr' }), [t]);
+  const [openFaq, setOpenFaq] = useState(0);
+  const faqItems = useMemo(
+    () => [1, 2, 3, 4, 5].map((n) => ({ question: tl(`landing.faq${n}Q`), answer: tl(`landing.faq${n}A`) })),
+    [tl]
+  );
+  const faqJsonLd = useMemo(
+    () =>
+      JSON.stringify({
+        '@context': 'https://schema.org',
+        '@type': 'FAQPage',
+        mainEntity: faqItems.map((item) => ({
+          '@type': 'Question',
+          name: item.question,
+          acceptedAnswer: { '@type': 'Answer', text: item.answer },
+        })),
+      }),
+    [faqItems]
+  );
 
   const showNotice = useCallback((message) => {
     setNotice(message);
@@ -206,8 +231,11 @@ export default function WebDiscoveryHome() {
 
   return (
     <View style={styles.page}>
+      <Head>
+        <script type="application/ld+json">{faqJsonLd}</script>
+      </Head>
       <StatusBar barStyle="dark-content" backgroundColor={COLORS.paper} />
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[styles.scrollContent, compact && styles.scrollContentCompact]}>
         <View style={[styles.header, compact && styles.headerCompact]}>
           <Pressable style={[styles.brand, compact && styles.brandCompact]} onPress={() => router.replace('/')} accessibilityRole="button" accessibilityLabel="AFROEAT accueil">
             <Image source={require('../assets/images/icon.png')} style={styles.logo} contentFit="cover" />
@@ -270,13 +298,14 @@ export default function WebDiscoveryHome() {
 
         <View style={[styles.hero, compact && styles.heroCompact]}>
           <Image source={{ uri: HERO_IMAGE }} style={[styles.heroImage, compact && styles.heroImageCompact]} contentFit="cover" transition={180} />
+          <HeroVideo compact={compact} />
           <View style={[styles.heroShade, compact && styles.heroShadeCompact]} />
           <View style={[styles.heroCopy, compact && styles.heroCopyCompact]}>
             <View style={styles.eyebrowRow}>
               <View style={styles.eyebrowDot} />
               <Text style={styles.eyebrow}>LES SAVEURS DE CHEZ NOUS, EN UN CLIC</Text>
             </View>
-            <Text style={[styles.heroTitle, compact && styles.heroTitleCompact]}>
+            <Text role="heading" aria-level={1} style={[styles.heroTitle, compact && styles.heroTitleCompact]}>
               Les saveurs d’Afrique, <Text style={styles.heroTitleAccent}>à portée de clic.</Text>
             </Text>
             <Text style={styles.heroDescription}>
@@ -348,15 +377,16 @@ export default function WebDiscoveryHome() {
             <View style={styles.trustItem}><Ionicons name="earth-outline" size={19} color={COLORS.gold} /><Text style={styles.trustText}>Des cuisines de tout le continent</Text></View>
             <View style={styles.trustItem}><Ionicons name="location-outline" size={19} color={COLORS.gold} /><Text style={styles.trustText}>Des adresses proches de vous</Text></View>
             <View style={styles.trustItem}><Ionicons name="storefront-outline" size={19} color={COLORS.gold} /><Text style={styles.trustText}>Restaurants, épiceries & boutiques</Text></View>
+            <View style={styles.trustItem}><Ionicons name="shield-checkmark-outline" size={19} color={COLORS.gold} /><Text style={styles.trustText}>{tl('landing.trustSecure')}</Text></View>
           </View>
 
           <View style={styles.sectionHeading}>
             <Text style={styles.sectionEyebrow}>DÉCOUVREZ AFROEAT</Text>
-            <Text style={styles.sectionTitle}>Découvrez. Choisissez. <Text style={styles.sectionTitleAccent}>Commandez.</Text></Text>
+            <Text role="heading" aria-level={2} style={styles.sectionTitle}>Découvrez. Choisissez. <Text style={styles.sectionTitleAccent}>Commandez.</Text></Text>
             <Text style={styles.sectionSubtitle}>Commandez chez les restaurants partenaires proposant ce service et explorez l’annuaire des commerces africains de votre région.</Text>
           </View>
 
-          <View style={[styles.offerGrid, compact && styles.offerGridCompact, tablet && styles.offerGridTablet]}>
+          <Reveal delay={80}><View style={[styles.offerGrid, compact && styles.offerGridCompact, tablet && styles.offerGridTablet]}>
             {EXPLORE_CATEGORIES.map((offer) => (
               <Pressable
                 key={offer.title}
@@ -376,7 +406,7 @@ export default function WebDiscoveryHome() {
                 </View>
               </Pressable>
             ))}
-          </View>
+          </View></Reveal>
 
           <View style={styles.nearbySection}>
             <View style={[styles.nearbyHeading, compact && styles.nearbyHeadingCompact]}>
@@ -428,25 +458,67 @@ export default function WebDiscoveryHome() {
             )}
           </View>
 
-          <View style={styles.originsSection} nativeID="origines">
+          <Reveal><View style={styles.originsSection} nativeID="origines">
             <View style={styles.sectionHeading}>
               <Text style={styles.sectionEyebrow}>VOYAGEZ PAR LES SAVEURS</Text>
-              <Text style={styles.sectionTitle}>L’Afrique, <Text style={styles.sectionTitleAccent}>une région à la fois.</Text></Text>
+              <Text role="heading" aria-level={2} style={styles.sectionTitle}>L’Afrique, <Text style={styles.sectionTitleAccent}>une région à la fois.</Text></Text>
               <Text style={styles.sectionSubtitle}>Parcourez les grandes traditions culinaires et retrouvez les adresses africaines qui les font vivre près de vous.</Text>
             </View>
             <View style={[styles.regionsGrid, compact && styles.regionsGridCompact, tablet && styles.regionsGridTablet]}>
               {CUISINE_REGIONS.map((region, index) => (
                 <Pressable key={region.title} style={({ pressed }) => [styles.regionCard, index === 0 && styles.regionCardFeatured, pressed && styles.offerCardPressed, { width: compact ? '100%' : tablet ? '48.5%' : '31.8%' }]} onPress={() => openExplorer('', region.query)}>
                   <View style={styles.regionIndex}><Text style={styles.regionIndexText}>0{index + 1}</Text></View>
-                  <Text style={styles.regionTitle}>{region.title}</Text>
-                  <Text style={styles.regionSubtitle}>{region.subtitle}</Text>
+                  <Text style={[styles.regionTitle, index === 0 && styles.regionTitleFeatured]}>{region.title}</Text>
+                  <Text style={[styles.regionSubtitle, index === 0 && styles.regionSubtitleFeatured]}>{region.subtitle}</Text>
                   <View style={styles.regionArrow}><Ionicons name="arrow-forward" size={18} color={index === 0 ? COLORS.cream : COLORS.gold} /></View>
                 </Pressable>
               ))}
             </View>
-          </View>
+          </View></Reveal>
 
-          <View style={[styles.partnerBanner, compact && styles.partnerBannerCompact]}>
+          <Reveal>
+            <View style={styles.sectionHeading}>
+              <Text style={styles.sectionEyebrow}>{tl('landing.stepsEyebrow')}</Text>
+              <Text role="heading" aria-level={2} style={styles.sectionTitle}>{tl('landing.stepsTitle')}</Text>
+            </View>
+            <View style={[styles.stepsRow, compact && styles.stepsRowCompact]}>
+              {[1, 2, 3].map((n) => (
+                <View key={n} style={[styles.stepCard, compact && styles.stepCardCompact]}>
+                  <View style={styles.stepNumber}><Text style={styles.stepNumberText}>{n}</Text></View>
+                  <Text role="heading" aria-level={3} style={styles.stepTitle}>{tl(`landing.step${n}Title`)}</Text>
+                  <Text style={styles.stepText}>{tl(`landing.step${n}Text`)}</Text>
+                </View>
+              ))}
+            </View>
+          </Reveal>
+
+          <Reveal>
+            <View style={styles.sectionHeading}>
+              <Text style={styles.sectionEyebrow}>{tl('landing.faqEyebrow')}</Text>
+              <Text role="heading" aria-level={2} style={styles.sectionTitle}>{tl('landing.faqTitle')}</Text>
+            </View>
+            <View style={styles.faqList}>
+              {faqItems.map((item, index) => {
+                const open = openFaq === index;
+                return (
+                  <View key={item.question} style={styles.faqItem}>
+                    <Pressable
+                      onPress={() => setOpenFaq(open ? -1 : index)}
+                      accessibilityRole="button"
+                      aria-expanded={open}
+                      style={styles.faqQuestion}
+                    >
+                      <Text role="heading" aria-level={3} style={styles.faqQuestionText}>{item.question}</Text>
+                      <Ionicons name={open ? 'remove' : 'add'} size={22} color={COLORS.gold} />
+                    </Pressable>
+                    {open ? <Text style={styles.faqAnswer}>{item.answer}</Text> : null}
+                  </View>
+                );
+              })}
+            </View>
+          </Reveal>
+
+          <Reveal><View style={[styles.partnerBanner, compact && styles.partnerBannerCompact]}>
             <View style={styles.partnerBannerIcon}><Ionicons name="storefront-outline" size={26} color={COLORS.gold} /></View>
             <View style={styles.partnerBannerCopy}>
               <Text style={styles.partnerBannerEyebrow}>VOUS ÊTES COMMERÇANT ?</Text>
@@ -457,22 +529,35 @@ export default function WebDiscoveryHome() {
               <Text style={styles.partnerBannerButtonText}>Déposer ma candidature</Text>
               <Ionicons name="arrow-forward" size={17} color={COLORS.ink} />
             </Pressable>
-          </View>
+          </View></Reveal>
         </View>
 
         <View style={[styles.footer, compact && styles.footerCompact]}>
           <View style={styles.footerBrand}><Text style={styles.footerBrandName}>AFROEAT</Text><Text style={styles.footerTagline}>Les saveurs de chez nous, chez vous.</Text></View>
           <View style={styles.footerLinks}>
-            <Pressable onPress={() => openExplorer()}><Text style={styles.footerLink}>Restaurants</Text></Pressable>
-            <Pressable onPress={() => openExplorer('Épicerie')}><Text style={styles.footerLink}>Épiceries</Text></Pressable>
-            <Pressable onPress={() => openExplorer('Boutique')}><Text style={styles.footerLink}>Commerces africains</Text></Pressable>
-            <Pressable onPress={() => router.push('/partner-apply')}><Text style={styles.footerLink}>Devenir partenaire</Text></Pressable>
-            <Pressable onPress={() => router.push('/legal/privacy')}><Text style={styles.footerLink}>Confidentialité</Text></Pressable>
-            <Pressable onPress={() => router.push('/legal/terms')}><Text style={styles.footerLink}>Conditions</Text></Pressable>
+            <Link href="/(tabs)/explore" style={styles.footerLink}>Restaurants</Link>
+            <Link href={{ pathname: '/(tabs)/explore', params: { category: 'Épicerie' } }} style={styles.footerLink}>Épiceries</Link>
+            <Link href={{ pathname: '/(tabs)/explore', params: { category: 'Boutique' } }} style={styles.footerLink}>Commerces africains</Link>
+            <Link href="/partner-apply" style={styles.footerLink}>Devenir partenaire</Link>
+            <Link href="/legal/privacy" style={styles.footerLink}>Confidentialité</Link>
+            <Link href="/legal/terms" style={styles.footerLink}>Conditions</Link>
           </View>
           <Text style={styles.footerCopy}>© {new Date().getFullYear()} AFROEAT</Text>
         </View>
       </ScrollView>
+
+      {compact ? (
+        <View style={styles.stickyCta} pointerEvents="box-none">
+          <Pressable
+            style={styles.stickyCtaButton}
+            onPress={() => openExplorer('Africaine', '', true)}
+            accessibilityRole="button"
+          >
+            <Text style={styles.stickyCtaText}>{tl('landing.stickyCta')}</Text>
+            <Ionicons name="arrow-forward" size={17} color={COLORS.ink} />
+          </Pressable>
+        </View>
+      ) : null}
 
       {notice ? (
         <View style={styles.notice} accessibilityRole="alert"><Ionicons name="information-circle-outline" size={18} color="#EAB02F" /><Text style={styles.noticeText}>{notice}</Text></View>
@@ -501,6 +586,7 @@ const COLORS = {
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: COLORS.paper },
   scrollContent: { width: '100%', alignItems: 'center' },
+  scrollContentCompact: { paddingBottom: 84 },
   loading: { flex: 1, minHeight: 500, justifyContent: 'center', alignItems: 'center', gap: 12, backgroundColor: COLORS.paper },
   loadingText: { color: COLORS.muted, fontSize: 14 },
   header: { width: '100%', maxWidth: 1440, minHeight: 82, paddingHorizontal: 36, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: 1, borderBottomColor: COLORS.border, backgroundColor: COLORS.paper, zIndex: 5 },
@@ -525,7 +611,7 @@ const styles = StyleSheet.create({
   signupButtonText: { color: COLORS.cream, fontSize: 12, fontWeight: '800' },
   mobileNavScroll: { width: '100%', flexGrow: 0, borderBottomWidth: 1, borderBottomColor: COLORS.border, backgroundColor: COLORS.paper },
   mobileNav: { minWidth: '100%', paddingHorizontal: 20, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 26 },
-  hero: { width: '100%', maxWidth: 1440, minHeight: 530, paddingVertical: 68, paddingHorizontal: 70, justifyContent: 'center', backgroundColor: COLORS.cocoa, overflow: 'hidden', position: 'relative' },
+  hero: { width: '100%', minHeight: 640, paddingVertical: 68, paddingHorizontal: 'max(36px, calc((100% - 1300px) / 2 + 36px))', justifyContent: 'center', backgroundColor: COLORS.cocoa, overflow: 'hidden', position: 'relative' },
   heroImage: { position: 'absolute', right: 0, top: 0, bottom: 0, width: '50%', height: '100%', opacity: 0.68 },
   heroImageCompact: { width: '100%', opacity: 0.34 },
   heroShade: { position: 'absolute', top: 0, bottom: 0, right: '25%', width: '30%', backgroundColor: 'rgba(8,68,36,0.64)' },
@@ -555,6 +641,22 @@ const styles = StyleSheet.create({
   heroImageCaptionText: { color: COLORS.cream, fontSize: 11, fontWeight: '700' },
   heroOrnament: { position: 'absolute', width: 260, height: 260, borderRadius: 130, borderWidth: 1, borderColor: 'rgba(201,161,74,0.22)', right: '40%', top: -145 },
   content: { width: '100%', maxWidth: 1300, paddingHorizontal: 36 },
+  stepsRow: { marginTop: 26, flexDirection: 'row', gap: 20 },
+  stepsRowCompact: { flexDirection: 'column', gap: 14 },
+  stepCard: { flex: 1, padding: 24, borderRadius: 14, backgroundColor: COLORS.card, borderWidth: 1, borderColor: COLORS.border },
+  stepCardCompact: { flex: 0 },
+  stepNumber: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.cocoa },
+  stepNumberText: { color: COLORS.gold, fontSize: 17, fontWeight: '800' },
+  stepTitle: { marginTop: 14, color: COLORS.ink, fontFamily: BrandFonts.display, fontSize: 22, lineHeight: 28 },
+  stepText: { marginTop: 6, color: COLORS.muted, fontSize: 15, lineHeight: 23 },
+  faqList: { marginTop: 22, maxWidth: 860, width: '100%', alignSelf: 'center' },
+  faqItem: { borderBottomWidth: 1, borderBottomColor: COLORS.border },
+  faqQuestion: { minHeight: 56, paddingVertical: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 16 },
+  faqQuestionText: { flex: 1, color: COLORS.ink, fontSize: 17, lineHeight: 24, fontWeight: '700' },
+  faqAnswer: { paddingBottom: 18, paddingRight: 36, color: COLORS.muted, fontSize: 15, lineHeight: 24 },
+  stickyCta: { position: 'fixed', left: 16, right: 16, bottom: 16, zIndex: 12, alignItems: 'center' },
+  stickyCtaButton: { minHeight: 52, width: '100%', maxWidth: 480, paddingHorizontal: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, borderRadius: 12, backgroundColor: COLORS.goldLight, shadowColor: '#000', shadowOpacity: 0.28, shadowRadius: 14, shadowOffset: { width: 0, height: 6 } },
+  stickyCtaText: { color: COLORS.ink, fontSize: 16, fontWeight: '800' },
   contentCompact: { paddingHorizontal: 20 },
   trustRow: { paddingVertical: 25, flexDirection: 'row', justifyContent: 'space-around', flexWrap: 'wrap', gap: 16, borderBottomWidth: 1, borderBottomColor: COLORS.border },
   trustRowCompact: { flexDirection: 'column', gap: 12 },
@@ -616,7 +718,7 @@ const styles = StyleSheet.create({
   nearbyEmptyAction: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   nearbyEmptyActionText: { color: COLORS.ink, fontSize: 10, fontWeight: '800' },
   originsSection: { marginBottom: 72 },
-  regionsGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 14 },
+  regionsGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-start', columnGap: '1.6%', rowGap: 14 },
   regionsGridCompact: { flexDirection: 'column' },
   regionsGridTablet: { justifyContent: 'space-between' },
   regionCard: { minHeight: 154, padding: 19, borderRadius: 11, backgroundColor: COLORS.cream, borderWidth: 1, borderColor: COLORS.border, position: 'relative' },
@@ -625,6 +727,8 @@ const styles = StyleSheet.create({
   regionIndexText: { color: COLORS.ink, fontSize: 10, fontWeight: '800' },
   regionTitle: { marginTop: 20, color: COLORS.ink, fontFamily: BrandFonts.display, fontSize: 18 },
   regionSubtitle: { marginTop: 6, color: COLORS.muted, fontSize: 10, lineHeight: 16 },
+  regionTitleFeatured: { color: COLORS.cream },
+  regionSubtitleFeatured: { color: 'rgba(251,246,236,0.82)' },
   regionArrow: { position: 'absolute', right: 16, top: 20 },
   partnerBanner: { marginBottom: 72, padding: 30, flexDirection: 'row', alignItems: 'center', gap: 20, borderRadius: 13, backgroundColor: '#F3E7CA' },
   partnerBannerCompact: { flexDirection: 'column', alignItems: 'flex-start', padding: 21 },
