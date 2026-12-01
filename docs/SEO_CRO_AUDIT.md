@@ -58,23 +58,30 @@ Non mesuré : les performances réelles sur réseau mobile et sur Safari/iPhone 
 
 ## 5. Vidéo d'accueil
 
+**Publiée.** Film de 15 secondes (`public/media/afroeat-hero.webm` 2,3 Mo et `.mp4` 2,1 Mo, image d'attente 58 Ko ; 4,4 Mo au total, budget testé de 6 Mo),
+généré avec Canva à partir du cahier des charges ci-dessous : la restauratrice remet la commande au livreur, il la range dans sa caisse verte et dorée,
+traverse une rue animée au soleil couchant, la remet au client qui sourit en la découvrant.
+
 Fonctionnement (`components/HeroVideo.web.js`) : plein écran derrière le texte actuel, voile dégradé pour garder le texte lisible, démarrage différé (la page s'affiche
 d'abord), pause hors écran et onglet caché, aucune lecture en économie de données, connexion très lente ou « réduire les animations », **muette par défaut** (les navigateurs
-bloquent le son automatique), bouton « son » de 48 px si la vidéo a une piste audio. Sans vidéo configurée, aucun octet n'est téléchargé.
+bloquent le son automatique), bouton « son » de 48 px (la vidéo a une piste audio). **Pas de vidéo sur téléphone** : un plan 16:9 recadré sur un écran haut perdrait les personnages,
+et cela économise les données mobiles ; le téléphone garde l'image fixe. Une version verticale 9:16 règlerait cela (nouvelle génération).
 
-Pour la publier : déposer `public/media/afroeat-hero.webm`, `afroeat-hero.mp4` et `afroeat-hero-poster.jpg`, puis les déclarer dans `constants/heroVideo.js`.
-Un test refuse de passer si les fichiers manquent ou dépassent 6 Mo au total.
+À savoir, honnêtement :
+- Les personnages sont **fictifs** (générés par IA) : ne pas les présenter comme de vrais livreurs, clients ou restaurateurs AfroEat.
+- Le modèle ne sait pas écrire « AfroEat » de façon fiable : les sacs et la caisse sont verts et dorés, sans texte. Le logo peut être ajouté en surimpression.
+- De faux textes illisibles apparaissent en arrière-plan (ardoise du restaurant, plaque, enseigne). Ils ne sont pas lisibles, mais à surveiller.
+- Le film montre un quartier européen et un repas qui arrive ; il ne dit pas « cuisine africaine » à l'image, c'est le texte de la page qui le dit.
+- La **musique** est une composition originale d'inspiration afrobeat produite avec la vidéo, pas un titre existant : un morceau connu et actuel est protégé et ne peut pas être utilisé sans licence sur un site commercial.
+  Elle n'a pas pu être écoutée dans la session (niveau mesuré : -20 dB en moyenne, crête -2,9 dB, sans clipping) : à écouter avant de promouvoir le bouton « son ».
+- Les fichiers sont servis avec la durée de cache par défaut de Vercel (revalidation à chaque visite). Une durée longue demande de modifier `vercel.json` : à valider.
 
-Cahier des charges de la vidéo (15 à 20 s, boucle, 16:9, 1080p ou 720p, moins de 4 Mo) :
-1. Un livreur à moto avec un sac « AfroEat » traverse la ville au soleil couchant.
-2. Un restaurateur souriant remet une commande emballée à un livreur.
-3. Gros plan sur des plats africains (mafé, yassa, alloco) à la sortie de la cuisine.
-4. Un client ouvre la porte, reçoit son sac et sourit.
-5. Plan final : logo AfroEat et « Les saveurs de chez nous, chez vous ».
-Ton : vivant, chaleureux, lumineux, sans texte superflu (le texte de la page fait déjà le travail).
+Pour remplacer la vidéo : déposer les nouveaux fichiers dans `public/media/` et ajuster `constants/heroVideo.js` ; un test refuse de passer si les fichiers manquent,
+si l'image d'attente manque, ou si le total dépasse 6 Mo.
 
-**Musique : jamais un titre du commerce sans licence.** Un morceau afrobeat connu et actuel est protégé : l'utiliser sans licence sur un site commercial expose
-AfroEat à un retrait et à des réclamations. Options légales : musique originale générée avec la vidéo, morceau sous licence commerciale (bibliothèque
-payante, ou artiste indépendant qui signe une autorisation écrite), ou titre d'un artiste partenaire. Le site fonctionne très bien muet : la plupart des visiteurs ne
-mettent pas le son, et le sous-titrage n'est pas nécessaire si la vidéo ne contient pas de parole.
-Les personnages de la vidéo sont fictifs : ne pas les présenter comme de vrais livreurs, clients ou restaurateurs AfroEat.
+Cahier des charges utilisé (15 s, 16:9) :
+1. 0-3 s : la restauratrice remet un sac scellé au livreur par la fenêtre de la cuisine.
+2. 3-6 s : le livreur range le sac dans la caisse verte et dorée et démarre.
+3. 6-9 s : il traverse une rue animée de marché au soleil couchant.
+4. 9-12 s : il remet le sac au client sur le pas de la porte.
+5. 12-15 s : gros plan sur le client qui sourit.

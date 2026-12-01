@@ -27,6 +27,7 @@ export default function HeroVideo({ compact = false }) {
   const eligible =
     typeof window !== 'undefined' &&
     HERO_VIDEO.sources.length > 0 &&
+    !compact && // téléphone : un plan 16:9 recadré sur un hero haut perdrait les personnages (et économise les données)
     !reduceMotion &&
     shouldPlayHeroVideo({ saveData: connection?.saveData, effectiveType: connection?.effectiveType });
 
@@ -104,6 +105,7 @@ export default function HeroVideo({ compact = false }) {
             width: '100%',
             height: '100%',
             objectFit: 'cover',
+            objectPosition: 'center 22%', // le recadrage sacrifie le bas du plan, les visages restent visibles
             opacity: ready ? 1 : 0,
             transition: 'opacity 900ms ease',
             pointerEvents: 'none',
@@ -118,7 +120,7 @@ export default function HeroVideo({ compact = false }) {
         pointerEvents="none"
         style={[
           styles.scrim,
-          compact ? styles.scrimCompact : styles.scrimWide,
+          styles.scrimWide,
           { opacity: ready ? 1 : 0 },
         ]}
       />
@@ -140,15 +142,12 @@ const styles = StyleSheet.create({
   scrim: { ...StyleSheet.absoluteFillObject, transitionProperty: 'opacity', transitionDuration: '900ms' },
   scrimWide: {
     backgroundImage:
-      'linear-gradient(90deg, rgba(5,34,18,0.9) 0%, rgba(5,34,18,0.72) 38%, rgba(5,34,18,0.28) 72%, rgba(5,34,18,0.12) 100%), linear-gradient(0deg, rgba(5,34,18,0.55) 0%, rgba(5,34,18,0) 35%)',
-  },
-  scrimCompact: {
-    backgroundImage: 'linear-gradient(180deg, rgba(5,34,18,0.72) 0%, rgba(5,34,18,0.78) 55%, rgba(5,34,18,0.88) 100%)',
+      'linear-gradient(90deg, rgba(5,34,18,0.88) 0%, rgba(5,34,18,0.68) 40%, rgba(5,34,18,0.4) 70%, rgba(5,34,18,0.1) 100%), linear-gradient(0deg, rgba(5,34,18,0.45) 0%, rgba(5,34,18,0) 32%)',
   },
   soundButton: {
     position: 'absolute',
     right: 20,
-    bottom: 20,
+    bottom: 76, // au-dessus de la légende « Restaurants & commerces africains »
     width: 48,
     height: 48,
     borderRadius: 24,
