@@ -14,6 +14,7 @@ import {
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
+import PageHead from '../components/PageHead';
 
 import { Brand, BrandFonts } from '../constants/brand';
 import { getPartnerTerms, submitPartnerApplication } from '../services/partnerApplicationService';
@@ -82,6 +83,10 @@ export default function CourierApplyScreen() {
 
   return (
     <KeyboardAvoidingView style={styles.page} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <PageHead
+        title="Devenir livreur AfroEat"
+        description="Livrez les commandes des restaurants et commerces africains partenaires d’AfroEat. Déposez votre candidature de livreur."
+      />
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Pressable
           accessibilityRole="button"

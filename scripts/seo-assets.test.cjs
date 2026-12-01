@@ -7,30 +7,61 @@ const root = path.join(__dirname, '..');
 const read = (...p) => fs.readFileSync(path.join(root, ...p), 'utf8');
 const exists = (...p) => fs.existsSync(path.join(root, ...p));
 
-const html = read('public', 'index.html');
+// Modèle HTML de chaque page statique (export Expo Router « static ») : app/+html.js.
+const html = read('app', '+html.js');
 const robots = read('public', 'robots.txt');
 const sitemap = read('public', 'sitemap.xml');
 const landing = read('app', 'index.web.js');
 
+const SITE_URL = (html.match(/const SITE_URL = '([^']+)'/) || [])[1];
+const origin = SITE_URL ? new URL(SITE_URL).origin : null;
 const meta = (attr, name) => {
-  const match = html.match(new RegExp(`<meta[^>]*${attr}="${name}"[^>]*content="([^"]*)"`, 'i'));
-  return match ? match[1] : null;
+  const pattern = '<meta\\s+' + attr + '="' + name + '"\\s+content=(?:"([^"]*)"|\\{`([^`]*)`\\})';
+  const match = html.match(new RegExp(pattern, 'i'));
+  if (!match) return null;
+  return (match[1] !== undefined ? match[1] : match[2]).replace('${SITE_URL}', SITE_URL);
 };
-const canonical = (html.match(/<link rel="canonical" href="([^"]+)"/) || [])[1];
-const origin = canonical ? new URL(canonical).origin : null;
 
-test('en-tête : langue, titre, description et URL canonique', () => {
-  assert.match(html, /<html lang="fr">/);
+test('en-tête : langue, titre, description, injection des ressources Expo et pas de canonique globale', () => {
+  assert.match(html, /lang="fr"/);
   const title = (html.match(/<title>([^<]+)<\/title>/) || [])[1] || '';
   assert.ok(title.length >= 30 && title.length <= 70, `titre de ${title.length} caractères`);
   const description = meta('name', 'description') || '';
   assert.ok(description.length >= 70 && description.length <= 170, `description de ${description.length} caractères`);
-  assert.ok(canonical && canonical.startsWith('https://'), 'canonical absolu en https');
+  assert.ok(SITE_URL && SITE_URL.startsWith('https://'), 'adresse du site en https');
   assert.match(meta('name', 'robots') || '', /index/);
+  // Sans ces nœuds, le HTML statique n'a ni script d'entrée ni feuille de style : la page reste inerte et invisible.
+  assert.match(html, /useServerDocumentContext/);
+  assert.match(html, /\{headNodes\}/);
+  assert.match(html, /\{bodyNodes\}/);
+  // Le modèle est partagé par toutes les pages : une canonique ici les ferait toutes pointer vers l'accueil.
+  assert.doesNotMatch(html, /rel="canonical"/);
+});
+
+test('pré-rendu : export statique, 404 réelle, routes dynamiques et page cachée jusqu\'à l\'hydratation', () => {
+  assert.equal(JSON.parse(read('app.json')).expo.web.output, 'static');
+  assert.ok(!exists('public', 'index.html'), 'public/index.html remplacerait le pré-rendu');
+  const vercel = JSON.parse(read('vercel.json'));
+  assert.equal(vercel.cleanUrls, true);
+  assert.match(vercel.buildCommand, /dist\/\+not-found\.html.*dist\/404\.html/);
+  const rewrites = new Map((vercel.rewrites || []).map((r) => [r.source, r.destination]));
+  for (const route of ['restaurant', 'order', 'place', 'livraison']) {
+    assert.equal(rewrites.get(`/${route}/:id`), `/${route}/[id].html`, `réécriture /${route}/:id`);
+  }
+  // Pas de saut visuel : racine masquée tant que la classe « hydrated » n'est pas posée, visible sans JavaScript.
+  assert.match(html, /html:not\(\.hydrated\) #root\{opacity:0\}/);
+  assert.match(html, /<noscript[^>]*dangerouslySetInnerHTML/);
+  assert.match(read('app', '_layout.js'), /classList\.add\('hydrated'\)/);
+  const width = read('hooks', 'use-hydrated-window-width.js');
+  assert.match(width, /useSyncExternalStore/);
+  assert.match(width, /SSR_WINDOW_WIDTH/);
+  assert.match(read('app', '_sitemap.js'), /not-found/);
+  assert.match(read('app', 'index.web.js'), /useHydratedWindowWidth/);
+  assert.match(read('app', 'index.web.js'), /searchInputWrapCompact/); // champ de recherche lisible sur téléphone
 });
 
 test('partage (Open Graph / Twitter) complet, avec une image qui existe et reste légère', () => {
-  for (const property of ['og:type', 'og:site_name', 'og:title', 'og:description', 'og:url', 'og:image', 'og:image:alt']) {
+  for (const property of ['og:type', 'og:site_name', 'og:title', 'og:description', 'og:image', 'og:image:alt']) {
     assert.ok(meta('property', property), `${property} manquant`);
   }
   assert.equal(meta('name', 'twitter:card'), 'summary_large_image');
@@ -42,21 +73,22 @@ test('partage (Open Graph / Twitter) complet, avec une image qui existe et reste
 });
 
 test('données structurées : Organization et WebSite valides, liées entre elles', () => {
-  const raw = (html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/) || [])[1];
-  const data = JSON.parse(raw);
+  const raw = (html.match(/const STRUCTURED_DATA = JSON\.stringify\((\{[\s\S]*?\n\}\));/) || [])[1];
+  assert.ok(raw, 'STRUCTURED_DATA introuvable');
+  // Le littéral est du JavaScript pur (avec ${SITE_URL}) : on l'évalue tel quel pour valider la structure produite.
+  const data = new Function('SITE_URL', `return (${raw.slice(0, -1)});`)(SITE_URL);
   const types = data['@graph'].map((node) => node['@type']);
   assert.deepEqual(types.sort(), ['Organization', 'WebSite']);
   const org = data['@graph'].find((node) => node['@type'] === 'Organization');
   assert.ok(org.logo.startsWith(origin) && exists('public', org.logo.slice(origin.length + 1)), 'logo présent');
   // Aucune affirmation locale ou d'avis non vérifiable dans les données structurées.
-  assert.doesNotMatch(raw, /aggregateRating|review|streetAddress|telephone|areaServed/i);
+  assert.doesNotMatch(JSON.stringify(data), /aggregateRating|review|streetAddress|telephone|areaServed/i);
 });
 
-test('contenu de secours sans JavaScript : titre, texte et liens d\'exploration', () => {
-  const noscript = (html.match(/<noscript>([\s\S]*?)<\/noscript>/) || [])[1] || '';
-  assert.match(noscript, /<h1>/);
-  assert.match(noscript, /href="\/explore"/);
-  assert.match(noscript, /href="\/partner-apply"/);
+test('contenu sans JavaScript : le pré-rendu contient titre, texte et vrais liens (h1 et liens dans la page)', () => {
+  assert.match(landing, /aria-level=\{1\}/);
+  assert.match(landing, /<Link href="\/partner-apply"/);
+  assert.match(landing, /<Link href="\/\(tabs\)\/explore"/);
 });
 
 test('robots.txt : tout est ouvert sauf les espaces privés, et le sitemap est annoncé', () => {

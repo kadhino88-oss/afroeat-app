@@ -33,6 +33,14 @@ function AppStack() {
   // Polices de marque : chargées sans bloquer le rendu (repli sur la police système).
   useFonts({ Fraunces_600SemiBold, Fraunces_700Bold });
 
+  // Web : la page pré-rendue reste invisible jusqu'à ce que l'application soit prête (voir app/+html.js), pour qu'aucun
+  // visiteur ne voie une mise en page calculée pour une autre largeur d'écran ; les moteurs de recherche lisent le HTML.
+  useEffect(() => {
+    if (Platform.OS === 'web' && typeof document !== 'undefined') {
+      document.documentElement.classList.add('hydrated');
+    }
+  }, []);
+
   /**
    * =========================================================
    * NOTIFICATIONS PUSH

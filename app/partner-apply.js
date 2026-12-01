@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import PageHead from '../components/PageHead';
 import { useTranslation } from 'react-i18next';
 import { getPartnerTerms, submitPartnerApplication } from '../services/partnerApplicationService';
 
@@ -124,6 +125,10 @@ export default function PartnerApplyScreen() {
       style={styles.screen}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
+      <PageHead
+        title="Devenir partenaire AfroEat : restaurants, épiceries et boutiques afro"
+        description="Restaurant, épicerie, salon ou boutique afro ? Déposez votre candidature pour rejoindre la plateforme AfroEat. Notre équipe étudie chaque demande."
+      />
       <StatusBar barStyle="light-content" backgroundColor="#084424" />
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <View style={styles.hero}>
