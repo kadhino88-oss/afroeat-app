@@ -1,20 +1,83 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "installCommand": "npm ci --legacy-peer-deps",
-  "buildCommand": "npx expo export -p web",
+  "buildCommand": "npx expo export -p web && cp \"dist/+not-found.html\" dist/404.html",
   "outputDirectory": "dist",
-  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }],
+  "cleanUrls": true,
+  "rewrites": [
+    {
+      "source": "/admin/audit-log-details/:id",
+      "destination": "/admin/audit-log-details/[id].html"
+    },
+    {
+      "source": "/admin/drivers-details/:id",
+      "destination": "/admin/drivers-details/[id].html"
+    },
+    {
+      "source": "/admin/orders-details/:id",
+      "destination": "/admin/orders-details/[id].html"
+    },
+    {
+      "source": "/admin/restaurants-details/:id",
+      "destination": "/admin/restaurants-details/[id].html"
+    },
+    {
+      "source": "/admin/users-details/:id",
+      "destination": "/admin/users-details/[id].html"
+    },
+    {
+      "source": "/livraison/:id",
+      "destination": "/livraison/[id].html"
+    },
+    {
+      "source": "/order/:id",
+      "destination": "/order/[id].html"
+    },
+    {
+      "source": "/place/:id",
+      "destination": "/place/[id].html"
+    },
+    {
+      "source": "/restaurant/restaurant-orders-details/:id",
+      "destination": "/restaurant/restaurant-orders-details/[id].html"
+    },
+    {
+      "source": "/restaurant/:id",
+      "destination": "/restaurant/[id].html"
+    }
+  ],
   "headers": [
     {
       "source": "/(.*)",
       "headers": [
-        { "key": "Content-Security-Policy", "value": "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self' https://checkout.stripe.com" },
-        { "key": "X-Frame-Options", "value": "DENY" },
-        { "key": "X-Content-Type-Options", "value": "nosniff" },
-        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
-        { "key": "Permissions-Policy", "value": "geolocation=(self), camera=(self), microphone=(), payment=(self)" },
-        { "key": "Strict-Transport-Security", "value": "max-age=31536000; includeSubDomains" },
-        { "key": "Content-Security-Policy-Report-Only", "value": "default-src 'self'; script-src 'self' https://js.stripe.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://*.vercel.app https://api.stripe.com https://router.project-osrm.org https://tile.openstreetmap.org; frame-src https://js.stripe.com https://hooks.stripe.com https://checkout.stripe.com" }
+        {
+          "key": "Content-Security-Policy",
+          "value": "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self' https://checkout.stripe.com"
+        },
+        {
+          "key": "X-Frame-Options",
+          "value": "DENY"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin-when-cross-origin"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "geolocation=(self), camera=(self), microphone=(), payment=(self)"
+        },
+        {
+          "key": "Strict-Transport-Security",
+          "value": "max-age=31536000; includeSubDomains"
+        },
+        {
+          "key": "Content-Security-Policy-Report-Only",
+          "value": "default-src 'self'; script-src 'self' https://js.stripe.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://*.vercel.app https://api.stripe.com https://router.project-osrm.org https://tile.openstreetmap.org; frame-src https://js.stripe.com https://hooks.stripe.com https://checkout.stripe.com"
+        }
       ]
     }
   ]

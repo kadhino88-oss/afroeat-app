@@ -1,6 +1,7 @@
 import React from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
+import PageHead from './PageHead';
 
 import { Brand, BrandFonts } from '../constants/brand';
 
@@ -9,6 +10,7 @@ const CONTACT_EMAIL = process.env.EXPO_PUBLIC_CONTACT_EMAIL || '';
 export default function LegalPage({ title, updated, sections }) {
   return (
     <ScrollView style={styles.page} contentContainerStyle={styles.content}>
+      <PageHead title={`${title} | AfroEat`} description={`${title} de la plateforme AfroEat.`} />
       <Pressable
         accessibilityRole="button"
         onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}

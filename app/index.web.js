@@ -8,12 +8,10 @@ import {
   Text,
   TextInput,
   View,
-  useWindowDimensions,
 } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { Link, Redirect, router } from 'expo-router';
-import Head from 'expo-router/head';
 import { useTranslation } from 'react-i18next';
 import { isAdminHost } from '../services/adminHost';
 import { useAuth } from '../context/AuthContext';
@@ -22,8 +20,10 @@ import { getNearbyPlaces } from '../services/placeService';
 import { NEARBY_RADIUS_OPTIONS } from '../services/nearbySearchSettings';
 import { PlaceLogo } from '../components/PlaceCover';
 import DishMarquee from '../components/DishMarquee';
+import useHydratedWindowWidth from '../hooks/use-hydrated-window-width';
 import HeroVideo from '../components/HeroVideo';
 import Reveal from '../components/Reveal';
+import JsonLd from '../components/JsonLd';
 import { BrandFonts } from '../constants/brand';
 
 const HERO_IMAGE = 'https://images.unsplash.com/photo-1547592180-85f173990554?auto=format&fit=crop&w=1400&q=90';
@@ -86,7 +86,7 @@ export default function WebDiscoveryHome() {
   const { t } = useTranslation();
   const auth = useAuth() || {};
   const cart = useCart() || {};
-  const { width } = useWindowDimensions();
+  const width = useHydratedWindowWidth();
   const compact = width < 720;
   const compactNav = width < 1360;
   const compactActions = width < 1360;
@@ -122,16 +122,15 @@ export default function WebDiscoveryHome() {
     [tl]
   );
   const faqJsonLd = useMemo(
-    () =>
-      JSON.stringify({
-        '@context': 'https://schema.org',
-        '@type': 'FAQPage',
-        mainEntity: faqItems.map((item) => ({
-          '@type': 'Question',
-          name: item.question,
-          acceptedAnswer: { '@type': 'Answer', text: item.answer },
-        })),
-      }),
+    () => ({
+      '@context': 'https://schema.org',
+      '@type': 'FAQPage',
+      mainEntity: faqItems.map((item) => ({
+        '@type': 'Question',
+        name: item.question,
+        acceptedAnswer: { '@type': 'Answer', text: item.answer },
+      })),
+    }),
     [faqItems]
   );
 
@@ -212,15 +211,6 @@ export default function WebDiscoveryHome() {
     });
   }, []);
 
-  if (auth.loading) {
-    return (
-      <View style={styles.loading}>
-        <ActivityIndicator size="large" color={COLORS.gold} />
-        <Text style={styles.loadingText}>{t('entry.loadingExperience')}</Text>
-      </View>
-    );
-  }
-
   // Adresse dédiée à l'administration : elle ouvre toujours l'espace admin.
   if (isAdminHost()) return <Redirect href="/admin" />;
 
@@ -231,9 +221,7 @@ export default function WebDiscoveryHome() {
 
   return (
     <View style={styles.page}>
-      <Head>
-        <script type="application/ld+json">{faqJsonLd}</script>
-      </Head>
+      <JsonLd data={faqJsonLd} />
       <StatusBar barStyle="dark-content" backgroundColor={COLORS.paper} />
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[styles.scrollContent, compact && styles.scrollContentCompact]}>
         <View style={[styles.header, compact && styles.headerCompact]}>
@@ -260,7 +248,9 @@ export default function WebDiscoveryHome() {
               <Ionicons name="bag-handle-outline" size={20} color={COLORS.ink} />
               {cartCount > 0 ? <View style={styles.cartBadge}><Text style={styles.cartBadgeText}>{cartCount > 99 ? '99+' : cartCount}</Text></View> : null}
             </Pressable>
-            {auth.isAuthenticated ? (
+            {auth.loading ? (
+              <View style={[styles.accountPlaceholder, compactActions && styles.accountPlaceholderCompact]} />
+            ) : auth.isAuthenticated ? (
               isAdminUser ? (
                 <Pressable style={styles.accountButton} onPress={() => router.push('/admin')} accessibilityRole="link">
                   <Ionicons name="shield-checkmark-outline" size={18} color={COLORS.ink} />
@@ -313,7 +303,7 @@ export default function WebDiscoveryHome() {
             </Text>
 
             <View style={[styles.searchForm, compact && styles.searchFormCompact]}>
-              <View style={styles.searchInputWrap}>
+              <View style={[styles.searchInputWrap, compact && styles.searchInputWrapCompact]}>
                 <Ionicons name="search-outline" size={20} color={COLORS.muted} />
                 <TextInput
                   value={search}
@@ -585,6 +575,8 @@ const COLORS = {
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: COLORS.paper },
+  accountPlaceholder: { width: 190, height: 42 },
+  accountPlaceholderCompact: { width: 110, height: 42 },
   scrollContent: { width: '100%', alignItems: 'center' },
   scrollContentCompact: { paddingBottom: 84 },
   loading: { flex: 1, minHeight: 500, justifyContent: 'center', alignItems: 'center', gap: 12, backgroundColor: COLORS.paper },
@@ -752,5 +744,7 @@ const styles = StyleSheet.create({
   heroCopyCompact: { width: '100%' },
   marqueeWrap: { backgroundColor: '#FBF6EC', paddingVertical: 10, width: '100%', maxWidth: '100%', overflow: 'hidden', alignSelf: 'stretch' },
   heroTitleCompact: { fontSize: 39, lineHeight: 46 },
+  // Sur téléphone le formulaire est transparent : le champ garde son propre fond clair (texte lisible sur le vert).
+  searchInputWrapCompact: { backgroundColor: COLORS.card, borderRadius: 10 },
   searchFormCompact: { flexDirection: 'column', alignItems: 'stretch', backgroundColor: 'transparent', padding: 0 },
 });

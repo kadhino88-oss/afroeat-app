@@ -33,6 +33,7 @@ import {
 } from '../../services/nearbySearchSettings';
 import { useAuth } from '../../context/AuthContext';
 import { useTranslation } from 'react-i18next';
+import PageHead from '../../components/PageHead';
 import { BrandFonts } from '../../constants/brand';
 import useGridColumns, { MAX_CONTENT_WIDTH } from '../../hooks/use-grid-columns';
 
@@ -1593,6 +1594,10 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
 
   return (
     <FadeInView style={styles.container}>
+      <PageHead
+        title="Explorer les restaurants et commerces africains | AfroEat"
+        description="Parcourez les restaurants, épiceries et boutiques africains près de chez vous et commandez auprès des partenaires qui proposent la commande en ligne."
+      />
       <StatusBar barStyle="dark-content" backgroundColor="#FBF6EC" />
 
       <FlatList
