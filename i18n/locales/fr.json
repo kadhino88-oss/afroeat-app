@@ -2440,5 +2440,31 @@
     "terms": "Conditions d’utilisation",
     "privacy": "Politique de confidentialité",
     "linksTitle": "Informations légales"
+  },
+  "landing": {
+    "trustSecure": "Paiement sécurisé par Stripe",
+    "stepsEyebrow": "COMMENT ÇA MARCHE",
+    "stepsTitle": "Trois étapes pour un repas qui vous ressemble",
+    "step1Title": "Choisissez",
+    "step1Text": "Parcourez les restaurants partenaires et composez votre panier.",
+    "step2Title": "Payez en sécurité",
+    "step2Text": "Réglez en ligne par carte : le paiement est traité par Stripe.",
+    "step3Title": "Recevez ou retirez",
+    "step3Text": "Faites-vous livrer ou passez retirer votre commande sur place.",
+    "faqEyebrow": "QUESTIONS FRÉQUENTES",
+    "faqTitle": "Tout savoir avant de commander",
+    "faq1Q": "Comment commander sur AfroEat ?",
+    "faq1A": "Choisissez un restaurant partenaire qui propose la commande en ligne, composez votre panier, payez par carte, puis suivez votre commande. Vous pouvez choisir la livraison ou le retrait sur place.",
+    "faq2Q": "Le paiement est-il sécurisé ?",
+    "faq2A": "Oui. Le paiement par carte est traité par Stripe : AfroEat ne voit ni ne conserve vos données de carte.",
+    "faq3Q": "Que se passe-t-il si le restaurant n’accepte pas ma commande ?",
+    "faq3A": "Si le restaurant n’accepte pas votre commande dans le délai prévu, elle est annulée et vous êtes remboursé automatiquement.",
+    "faq4Q": "Tous les commerces permettent-ils de commander en ligne ?",
+    "faq4A": "Non. Seuls les partenaires qui ont activé la commande en ligne prennent des commandes. Les autres adresses de l’annuaire (restaurants, épiceries, boutiques) sont listées pour vous aider à les trouver.",
+    "faq5Q": "Je suis commerçant : comment rejoindre AfroEat ?",
+    "faq5A": "Déposez votre candidature depuis la page « Devenir partenaire ». Notre équipe vérifie votre dossier, puis vous invite à créer votre compte.",
+    "stickyCta": "Voir les restaurants",
+    "soundOn": "Activer le son de la vidéo",
+    "soundOff": "Couper le son de la vidéo"
   }
 }

@@ -2440,5 +2440,31 @@
     "terms": "Terms of Use",
     "privacy": "Privacy Policy",
     "linksTitle": "Legal information"
+  },
+  "landing": {
+    "trustSecure": "Secure payment by Stripe",
+    "stepsEyebrow": "HOW IT WORKS",
+    "stepsTitle": "Three steps to a meal that feels like home",
+    "step1Title": "Choose",
+    "step1Text": "Browse partner restaurants and build your basket.",
+    "step2Title": "Pay securely",
+    "step2Text": "Pay online by card: the payment is processed by Stripe.",
+    "step3Title": "Get it or pick it up",
+    "step3Text": "Have it delivered, or collect your order in person.",
+    "faqEyebrow": "FREQUENTLY ASKED QUESTIONS",
+    "faqTitle": "Everything to know before you order",
+    "faq1Q": "How do I order on AfroEat?",
+    "faq1A": "Choose a partner restaurant that offers online ordering, build your basket, pay by card, then follow your order. You can choose delivery or in-person pickup.",
+    "faq2Q": "Is payment secure?",
+    "faq2A": "Yes. Card payments are processed by Stripe: AfroEat never sees or stores your card details.",
+    "faq3Q": "What happens if the restaurant does not accept my order?",
+    "faq3A": "If the restaurant does not accept your order within the allowed time, it is cancelled and you are refunded automatically.",
+    "faq4Q": "Can I order online from every business?",
+    "faq4A": "No. Only partners who have enabled online ordering take orders. Other directory listings (restaurants, grocery stores, shops) are there to help you find them.",
+    "faq5Q": "I run a business: how do I join AfroEat?",
+    "faq5A": "Apply from the “Become a partner” page. Our team reviews your application, then invites you to create your account.",
+    "stickyCta": "See restaurants",
+    "soundOn": "Turn video sound on",
+    "soundOff": "Turn video sound off"
   }
 }

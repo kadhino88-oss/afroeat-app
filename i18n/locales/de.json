@@ -2440,5 +2440,31 @@
     "terms": "Nutzungsbedingungen",
     "privacy": "Datenschutzerklärung",
     "linksTitle": "Rechtliche Hinweise"
+  },
+  "landing": {
+    "trustSecure": "Sichere Zahlung über Stripe",
+    "stepsEyebrow": "SO FUNKTIONIERT’S",
+    "stepsTitle": "Drei Schritte zu einer Mahlzeit, die nach Zuhause schmeckt",
+    "step1Title": "Auswählen",
+    "step1Text": "Stöbern Sie bei den Partnerrestaurants und stellen Sie Ihren Warenkorb zusammen.",
+    "step2Title": "Sicher bezahlen",
+    "step2Text": "Bezahlen Sie online per Karte: Die Zahlung wird von Stripe abgewickelt.",
+    "step3Title": "Liefern lassen oder abholen",
+    "step3Text": "Lassen Sie sich Ihre Bestellung liefern oder holen Sie sie vor Ort ab.",
+    "faqEyebrow": "HÄUFIGE FRAGEN",
+    "faqTitle": "Alles Wissenswerte vor der Bestellung",
+    "faq1Q": "Wie bestelle ich bei AfroEat?",
+    "faq1A": "Wählen Sie ein Partnerrestaurant mit Online-Bestellung, stellen Sie Ihren Warenkorb zusammen, bezahlen Sie per Karte und verfolgen Sie Ihre Bestellung. Sie können Lieferung oder Abholung vor Ort wählen.",
+    "faq2Q": "Ist die Zahlung sicher?",
+    "faq2A": "Ja. Kartenzahlungen werden von Stripe abgewickelt: AfroEat sieht oder speichert Ihre Kartendaten nicht.",
+    "faq3Q": "Was passiert, wenn das Restaurant meine Bestellung nicht annimmt?",
+    "faq3A": "Nimmt das Restaurant Ihre Bestellung nicht innerhalb der vorgesehenen Zeit an, wird sie storniert und Sie erhalten automatisch eine Rückerstattung.",
+    "faq4Q": "Kann ich bei jedem Geschäft online bestellen?",
+    "faq4A": "Nein. Nur Partner, die die Online-Bestellung aktiviert haben, nehmen Bestellungen entgegen. Die übrigen Einträge im Verzeichnis (Restaurants, Lebensmittelgeschäfte, Läden) helfen Ihnen, sie zu finden.",
+    "faq5Q": "Ich führe ein Geschäft: Wie werde ich Partner von AfroEat?",
+    "faq5A": "Bewerben Sie sich über die Seite „Partner werden“. Unser Team prüft Ihre Unterlagen und lädt Sie dann ein, Ihr Konto zu erstellen.",
+    "stickyCta": "Restaurants ansehen",
+    "soundOn": "Videoton einschalten",
+    "soundOff": "Videoton ausschalten"
   }
 }

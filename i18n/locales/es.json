@@ -2440,5 +2440,31 @@
     "terms": "Condiciones de uso",
     "privacy": "Política de privacidad",
     "linksTitle": "Información legal"
+  },
+  "landing": {
+    "trustSecure": "Pago seguro con Stripe",
+    "stepsEyebrow": "CÓMO FUNCIONA",
+    "stepsTitle": "Tres pasos para una comida que sabe a casa",
+    "step1Title": "Elige",
+    "step1Text": "Explora los restaurantes asociados y arma tu cesta.",
+    "step2Title": "Paga con seguridad",
+    "step2Text": "Paga en línea con tarjeta: el pago lo procesa Stripe.",
+    "step3Title": "Recíbelo o recógelo",
+    "step3Text": "Pide que te lo entreguen o pasa a recoger tu pedido.",
+    "faqEyebrow": "PREGUNTAS FRECUENTES",
+    "faqTitle": "Todo lo que debes saber antes de pedir",
+    "faq1Q": "¿Cómo pido en AfroEat?",
+    "faq1A": "Elige un restaurante asociado que ofrezca pedidos en línea, arma tu cesta, paga con tarjeta y sigue tu pedido. Puedes elegir entrega a domicilio o recogida en el local.",
+    "faq2Q": "¿Es seguro el pago?",
+    "faq2A": "Sí. Los pagos con tarjeta los procesa Stripe: AfroEat no ve ni guarda los datos de tu tarjeta.",
+    "faq3Q": "¿Qué pasa si el restaurante no acepta mi pedido?",
+    "faq3A": "Si el restaurante no acepta tu pedido en el plazo previsto, se cancela y se te reembolsa automáticamente.",
+    "faq4Q": "¿Se puede pedir en línea en todos los comercios?",
+    "faq4A": "No. Solo aceptan pedidos los socios que han activado el pedido en línea. Los demás lugares del directorio (restaurantes, tiendas de alimentación, boutiques) aparecen para ayudarte a encontrarlos.",
+    "faq5Q": "Tengo un negocio: ¿cómo me uno a AfroEat?",
+    "faq5A": "Envía tu solicitud desde la página «Ser socio». Nuestro equipo revisa tu expediente y después te invita a crear tu cuenta.",
+    "stickyCta": "Ver restaurantes",
+    "soundOn": "Activar el sonido del vídeo",
+    "soundOff": "Silenciar el vídeo"
   }
 }
