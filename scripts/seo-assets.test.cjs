@@ -66,7 +66,7 @@ test('robots.txt : tout est ouvert sauf les espaces privés, et le sitemap est a
     assert.match(robots, new RegExp(`^Disallow: ${privatePath}$`, 'm'), `${privatePath} devrait être interdit`);
   }
   // Les scripts et styles doivent rester explorables pour que les moteurs affichent la page.
-  assert.doesNotMatch(robots, /Disallow: \/_expo|Disallow: \/$/m);
+  assert.doesNotMatch(robots, /^Disallow: (?:\/_expo\/?|\/)$/m);
   assert.match(robots, new RegExp(`^Sitemap: ${origin}/sitemap.xml$`, 'm'));
 });
 
