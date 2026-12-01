@@ -298,8 +298,8 @@ export default function WebDiscoveryHome() {
 
         <View style={[styles.hero, compact && styles.heroCompact]}>
           <Image source={{ uri: HERO_IMAGE }} style={[styles.heroImage, compact && styles.heroImageCompact]} contentFit="cover" transition={180} />
-          <HeroVideo compact={compact} />
           <View style={[styles.heroShade, compact && styles.heroShadeCompact]} />
+          <HeroVideo compact={compact} />
           <View style={[styles.heroCopy, compact && styles.heroCopyCompact]}>
             <View style={styles.eyebrowRow}>
               <View style={styles.eyebrowDot} />
@@ -611,7 +611,7 @@ const styles = StyleSheet.create({
   signupButtonText: { color: COLORS.cream, fontSize: 12, fontWeight: '800' },
   mobileNavScroll: { width: '100%', flexGrow: 0, borderBottomWidth: 1, borderBottomColor: COLORS.border, backgroundColor: COLORS.paper },
   mobileNav: { minWidth: '100%', paddingHorizontal: 20, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 26 },
-  hero: { width: '100%', minHeight: 640, paddingVertical: 68, paddingHorizontal: 'max(36px, calc((100% - 1300px) / 2 + 36px))', justifyContent: 'center', backgroundColor: COLORS.cocoa, overflow: 'hidden', position: 'relative' },
+  hero: { width: '100%', minHeight: 'clamp(640px, 46vw, 820px)', paddingVertical: 68, paddingHorizontal: 'max(36px, calc((100% - 1300px) / 2 + 36px))', justifyContent: 'center', backgroundColor: COLORS.cocoa, overflow: 'hidden', position: 'relative' },
   heroImage: { position: 'absolute', right: 0, top: 0, bottom: 0, width: '50%', height: '100%', opacity: 0.68 },
   heroImageCompact: { width: '100%', opacity: 0.34 },
   heroShade: { position: 'absolute', top: 0, bottom: 0, right: '25%', width: '30%', backgroundColor: 'rgba(8,68,36,0.64)' },

@@ -91,7 +91,10 @@ test('page d\'accueil : un seul titre de niveau 1, des sous-titres, FAQ structur
   assert.match(landing, /t\(key, \{ lng: 'fr' \}\)/);
   assert.doesNotMatch(landing, /\{t\('landing\./);
   // La vidéo est sous l'ombrage du texte (le texte reste lisible) et au-dessus de l'image de secours.
-  assert.ok(landing.indexOf('<HeroVideo compact={compact} />') > landing.indexOf('HERO_IMAGE }}') && landing.indexOf('<HeroVideo compact={compact} />') < landing.indexOf('styles.heroShade'));
+  // La vidéo recouvre l'image de secours et son panneau décoratif (sinon un rectangle vert se dessine sur la vidéo) ;
+  // c'est son propre voile qui garde le texte lisible.
+  assert.ok(landing.indexOf('<HeroVideo compact={compact} />') > landing.indexOf('styles.heroShade'));
+  assert.ok(landing.indexOf('<HeroVideo compact={compact} />') < landing.indexOf('styles.heroCopy'));
 });
 
 test('transitions : apparition douce limitée à opacity/transform et désactivée si « réduire les animations »', () => {
@@ -104,6 +107,10 @@ test('transitions : apparition douce limitée à opacity/transform et désactiv�
 test('vidéo d\'accueil : budget de poids, fichiers présents, repli sans vidéo, respect des préférences', () => {
   const { HERO_VIDEO, shouldPlayHeroVideo } = require('../constants/heroVideo');
   assert.ok(Array.isArray(HERO_VIDEO.sources));
+  if (HERO_VIDEO.sources.length) {
+    assert.deepEqual(HERO_VIDEO.sources.map((s) => s.type), ['video/webm', 'video/mp4'], 'WebM d\'abord, MP4 en secours');
+    assert.ok(HERO_VIDEO.poster, 'image d\'attente obligatoire avec une vidéo');
+  }
   let total = 0;
   for (const source of HERO_VIDEO.sources) {
     assert.match(source.type, /^video\/(mp4|webm)$/);
@@ -128,6 +135,8 @@ test('vidéo d\'accueil : budget de poids, fichiers présents, repli sans vidéo
   assert.match(component, /preload: 'metadata'/);
   assert.match(component, /'aria-hidden': true/);
   assert.match(component, /linear-gradient/); // voile de lisibilité sous le texte
+  assert.match(component, /!compact/); // pas de vidéo sur téléphone (plan 16:9 recadré, données mobiles)
+  assert.match(component, /objectPosition/); // cadrage qui garde les visages
 });
 
 test('textes de la page : toutes les clés « landing » existent dans les six langues', () => {

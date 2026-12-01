@@ -11,10 +11,14 @@
 //   ],
 //   poster: '/media/afroeat-hero-poster.jpg',   // image affichée avant la lecture (et pour le plus gros élément visible)
 //   hasAudio: true,                             // true seulement si la vidéo a une piste son : affiche le bouton « son »
+// Film de 15 s généré avec Canva (personnages fictifs, musique originale d'inspiration afrobeat). Voir docs/SEO_CRO_AUDIT.md.
 const HERO_VIDEO = {
-  sources: [],
-  poster: '',
-  hasAudio: false,
+  sources: [
+    { src: '/media/afroeat-hero.webm', type: 'video/webm' },
+    { src: '/media/afroeat-hero.mp4', type: 'video/mp4' },
+  ],
+  poster: '/media/afroeat-hero-poster.jpg',
+  hasAudio: true,
 };
 
 // Pas de lecture automatique en mode économie de données ni sur une connexion très lente.
