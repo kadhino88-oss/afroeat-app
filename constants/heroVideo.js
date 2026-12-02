@@ -19,10 +19,22 @@ const HERO_VIDEO = {
   ],
   poster: '/media/afroeat-hero-poster.jpg',
   hasAudio: true,
+  // Version verticale 9:16 (540 px de large, 1,4 Mo) pour téléphone : un plan 16:9 recadré sur un hero haut perdrait les personnages.
+  portrait: {
+    sources: [
+      { src: '/media/afroeat-hero-v.webm', type: 'video/webm' },
+      { src: '/media/afroeat-hero-v.mp4', type: 'video/mp4' },
+    ],
+    poster: '/media/afroeat-hero-v-poster.jpg',
+    hasAudio: true,
+  },
 };
+
+// Version à jouer : verticale sur téléphone (`compact`), horizontale sinon ; repli sur l'horizontale si la verticale manque.
+const pickHeroVideo = (compact) => (compact && HERO_VIDEO.portrait ? HERO_VIDEO.portrait : HERO_VIDEO);
 
 // Pas de lecture automatique en mode économie de données ni sur une connexion très lente.
 const shouldPlayHeroVideo = ({ saveData = false, effectiveType = '' } = {}) =>
   !saveData && !['slow-2g', '2g'].includes(String(effectiveType || '').toLowerCase());
 
-module.exports = { HERO_VIDEO, shouldPlayHeroVideo };
+module.exports = { HERO_VIDEO, pickHeroVideo, shouldPlayHeroVideo };

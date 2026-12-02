@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 import useReduceMotion from '../hooks/use-reduce-motion';
-import { HERO_VIDEO, shouldPlayHeroVideo } from '../constants/heroVideo';
+import { pickHeroVideo, shouldPlayHeroVideo } from '../constants/heroVideo';
 
 /**
  * Vidéo de fond de l'accueil, en grand, sous le texte. Pensée pour ne jamais gêner :
@@ -23,11 +23,11 @@ export default function HeroVideo({ compact = false }) {
   const [muted, setMuted] = useState(true);
 
   // Éligibilité : calculée au rendu (aucune lecture si pas de vidéo configurée, « réduire les animations », économie de données).
+  const media = pickHeroVideo(compact); // verticale 9:16 sur téléphone, horizontale 16:9 ailleurs
   const connection = typeof navigator !== 'undefined' ? navigator.connection : null;
   const eligible =
     typeof window !== 'undefined' &&
-    HERO_VIDEO.sources.length > 0 &&
-    !compact && // téléphone : un plan 16:9 recadré sur un hero haut perdrait les personnages (et économise les données)
+    media.sources.length > 0 &&
     !reduceMotion &&
     shouldPlayHeroVideo({ saveData: connection?.saveData, effectiveType: connection?.effectiveType });
 
@@ -92,7 +92,7 @@ export default function HeroVideo({ compact = false }) {
           loop: true,
           playsInline: true,
           preload: 'metadata',
-          poster: HERO_VIDEO.poster || undefined,
+          poster: media.poster || undefined,
           'aria-hidden': true,
           tabIndex: -1,
           disablePictureInPicture: true,
@@ -105,13 +105,13 @@ export default function HeroVideo({ compact = false }) {
             width: '100%',
             height: '100%',
             objectFit: 'cover',
-            objectPosition: 'center 22%', // le recadrage sacrifie le bas du plan, les visages restent visibles
+            objectPosition: compact ? 'center 30%' : 'center 22%', // le recadrage sacrifie le bas du plan, les visages restent visibles
             opacity: ready ? 1 : 0,
             transition: 'opacity 900ms ease',
             pointerEvents: 'none',
           },
         },
-        HERO_VIDEO.sources.map((source) =>
+        media.sources.map((source) =>
           React.createElement('source', { key: source.src, src: source.src, type: source.type })
         )
       )}
@@ -120,16 +120,16 @@ export default function HeroVideo({ compact = false }) {
         pointerEvents="none"
         style={[
           styles.scrim,
-          styles.scrimWide,
+          compact ? styles.scrimTall : styles.scrimWide,
           { opacity: ready ? 1 : 0 },
         ]}
       />
-      {HERO_VIDEO.hasAudio && ready ? (
+      {media.hasAudio && ready ? (
         <Pressable
           onPress={toggleSound}
           accessibilityRole="button"
           accessibilityLabel={muted ? t('landing.soundOn') : t('landing.soundOff')}
-          style={styles.soundButton}
+          style={[styles.soundButton, compact && styles.soundButtonCompact]}
         >
           <Ionicons name={muted ? 'volume-mute' : 'volume-high'} size={22} color="#FFFFFF" />
         </Pressable>
@@ -143,6 +143,11 @@ const styles = StyleSheet.create({
   scrimWide: {
     backgroundImage:
       'linear-gradient(90deg, rgba(5,34,18,0.88) 0%, rgba(5,34,18,0.68) 40%, rgba(5,34,18,0.4) 70%, rgba(5,34,18,0.1) 100%), linear-gradient(0deg, rgba(5,34,18,0.45) 0%, rgba(5,34,18,0) 32%)',
+  },
+  // Téléphone : le texte occupe toute la hauteur, donc le voile est plus couvrant (blanc lisible, contraste visé ≥ 4,5:1).
+  scrimTall: {
+    backgroundImage:
+      'linear-gradient(180deg, rgba(5,34,18,0.8) 0%, rgba(5,34,18,0.72) 42%, rgba(5,34,18,0.5) 62%, rgba(5,34,18,0.55) 88%, rgba(5,34,18,0.85) 100%)',
   },
   soundButton: {
     position: 'absolute',
@@ -158,4 +163,5 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255,255,255,0.35)',
     zIndex: 6,
   },
+  soundButtonCompact: { right: 14, top: 14, bottom: undefined }, // en haut : le bas est occupé par la barre d'action collée
 });

@@ -62,14 +62,16 @@ Non mesuré : les performances réelles sur réseau mobile et sur Safari/iPhone 
 
 ## 5. Vidéo d'accueil
 
-**Publiée.** Film de 15 secondes (`public/media/afroeat-hero.webm` 2,3 Mo et `.mp4` 2,1 Mo, image d'attente 58 Ko ; 4,4 Mo au total, budget testé de 6 Mo),
-généré avec Canva à partir du cahier des charges ci-dessous : la restauratrice remet la commande au livreur, il la range dans sa caisse verte et dorée,
+**Publiée, en deux versions.** Film de 15 secondes généré avec Canva : la restauratrice remet la commande au livreur, il la range dans sa caisse verte et dorée,
 traverse une rue animée au soleil couchant, la remet au client qui sourit en la découvrant.
+- **Horizontale 16:9** (ordinateur, tablette) : `public/media/afroeat-hero.webm` 2,3 Mo et `.mp4` 2,1 Mo, image d'attente 58 Ko.
+- **Verticale 9:16** (téléphone) : `afroeat-hero-v.webm` 1,4 Mo et `.mp4` 1,3 Mo, 540 px de large, image d'attente 34 Ko. Un visiteur ne télécharge qu'une version ;
+  le budget testé est de 6 Mo par version.
 
-Fonctionnement (`components/HeroVideo.web.js`) : plein écran derrière le texte actuel, voile dégradé pour garder le texte lisible, démarrage différé (la page s'affiche
-d'abord), pause hors écran et onglet caché, aucune lecture en économie de données, connexion très lente ou « réduire les animations », **muette par défaut** (les navigateurs
-bloquent le son automatique), bouton « son » de 48 px (la vidéo a une piste audio). **Pas de vidéo sur téléphone** : un plan 16:9 recadré sur un écran haut perdrait les personnages,
-et cela économise les données mobiles ; le téléphone garde l'image fixe. Une version verticale 9:16 règlerait cela (nouvelle génération).
+Fonctionnement (`components/HeroVideo.web.js`) : plein écran derrière le texte actuel, voile dégradé pour garder le texte lisible (voile vertical plus couvrant sur téléphone, où le texte
+occupe toute la hauteur), démarrage différé (la page s'affiche d'abord), pause hors écran et onglet caché, aucune lecture en économie de données, connexion très lente ou « réduire les animations »,
+**muette par défaut** (les navigateurs bloquent le son automatique), bouton « son » de 48 px (en haut à droite sur téléphone, pour ne pas chevaucher la barre d'action).
+Vérifié dans Chromium à 390×780 et 1380×900 : bonne version choisie, lecture, aucune erreur. Non testé : Safari/iPhone et réseau mobile réel.
 
 À savoir, honnêtement :
 - Les personnages sont **fictifs** (générés par IA) : ne pas les présenter comme de vrais livreurs, clients ou restaurateurs AfroEat.
@@ -83,7 +85,7 @@ et cela économise les données mobiles ; le téléphone garde l'image fixe. Une
 Pour remplacer la vidéo : déposer les nouveaux fichiers dans `public/media/` et ajuster `constants/heroVideo.js` ; un test refuse de passer si les fichiers manquent,
 si l'image d'attente manque, ou si le total dépasse 6 Mo.
 
-Cahier des charges utilisé (15 s, 16:9) :
+Cahier des charges utilisé (15 s, 16:9 puis 9:16) :
 1. 0-3 s : la restauratrice remet un sac scellé au livreur par la fenêtre de la cuisine.
 2. 3-6 s : le livreur range le sac dans la caisse verte et dorée et démarre.
 3. 6-9 s : il traverse une rue animée de marché au soleil couchant.

@@ -745,6 +745,7 @@ const styles = StyleSheet.create({
   marqueeWrap: { backgroundColor: '#FBF6EC', paddingVertical: 10, width: '100%', maxWidth: '100%', overflow: 'hidden', alignSelf: 'stretch' },
   heroTitleCompact: { fontSize: 39, lineHeight: 46 },
   // Sur téléphone le formulaire est transparent : le champ garde son propre fond clair (texte lisible sur le vert).
-  searchInputWrapCompact: { backgroundColor: COLORS.card, borderRadius: 10 },
+  // Colonne : sans hauteur explicite le champ (flex: 1) s'effondre en fine pastille.
+  searchInputWrapCompact: { flexGrow: 0, flexShrink: 0, flexBasis: 'auto', width: '100%', height: 50, backgroundColor: COLORS.card, borderRadius: 10 },
   searchFormCompact: { flexDirection: 'column', alignItems: 'stretch', backgroundColor: 'transparent', padding: 0 },
 });
