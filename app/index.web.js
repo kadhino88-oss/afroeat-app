@@ -55,12 +55,28 @@ const EXPLORE_CATEGORIES = [
   },
 ];
 
+// Motifs inspirés des textiles et décors de chaque région (tracés simples, sans fichier image : rien à télécharger).
+const tile = (body) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='56' height='56' viewBox='0 0 56 56'>${body}</svg>`)}")`;
+const GOLD = "stroke='rgb(255,226,150)' fill='none' stroke-width='2'";
+const PATTERNS = {
+  // Ouest : bogolan (tissu de boue malien), croix et zigzags
+  west: tile(`<g ${GOLD} opacity='.34'><path d='M0 28h56M28 0v56'/><path d='M0 8l7 7 7-7 7 7 7-7 7 7 7-7 7 7 7-7'/></g><rect x='24' y='24' width='8' height='8' fill='rgb(255,226,150)' opacity='.34'/>`),
+  // Centre : étoffes kuba, losanges emboîtés
+  central: tile(`<g ${GOLD} opacity='.34'><path d='M28 3l25 25-25 25L3 28z'/><path d='M28 17l11 11-11 11-11-11z'/></g>`),
+  // Est : chevrons des tissus éthiopiens
+  east: tile(`<g ${GOLD} opacity='.34'><path d='M0 14l28 14 28-14M0 38l28 14 28-14'/><path d='M0 -4l28 14 28-14'/></g>`),
+  // Nord : étoile à huit branches des zelliges
+  north: tile(`<g ${GOLD} opacity='.34'><rect x='14' y='14' width='28' height='28'/><rect x='14' y='14' width='28' height='28' transform='rotate(45 28 28)'/><circle cx='28' cy='28' r='5'/></g>`),
+  // Australe : triangles à gradins des maisons ndebele
+  south: tile(`<g fill='rgb(255,226,150)' opacity='.3'><path d='M0 56L28 4l28 52z'/></g><g fill='rgb(10,60,64)' opacity='.5'><path d='M14 56l14-26 14 26z'/></g>`),
+};
+
 const CUISINE_REGIONS = [
-  { title: "Afrique de l'Ouest", subtitle: 'Thieboudienne · Jollof · Mafé', query: 'thieboudienne' },
-  { title: 'Afrique centrale', subtitle: 'Ndolé · Pondu · Poulet DG', query: 'ndolé' },
-  { title: "Afrique de l'Est", subtitle: 'Injera · Doro wat · Grillades', query: 'injera' },
-  { title: 'Afrique du Nord', subtitle: 'Tajines · Couscous · Harira', query: 'tajine' },
-  { title: 'Afrique australe', subtitle: 'Braai · Peri-peri · Bobotie', query: 'peri-peri' },
+  { title: "Afrique de l'Ouest", countries: "Sénégal · Côte d'Ivoire · Nigeria · Ghana", dishes: ['Thieboudienne', 'Jollof', 'Mafé'], query: 'thieboudienne', from: '#0B4F2E', to: '#1F7A45', pattern: 'west' },
+  { title: 'Afrique centrale', countries: 'Cameroun · RD Congo · Gabon · Congo', dishes: ['Ndolé', 'Pondu', 'Poulet DG'], query: 'ndolé', from: '#7A2E0E', to: '#B4491B', pattern: 'central' },
+  { title: "Afrique de l'Est", countries: 'Éthiopie · Érythrée · Kenya · Tanzanie', dishes: ['Injera', 'Doro wat', 'Grillades'], query: 'injera', from: '#6B1D2A', to: '#9E2B3D', pattern: 'east' },
+  { title: 'Afrique du Nord', countries: 'Maroc · Algérie · Tunisie · Égypte', dishes: ['Tajines', 'Couscous', 'Harira'], query: 'tajine', from: '#14306B', to: '#2447A0', pattern: 'north' },
+  { title: 'Afrique australe', countries: 'Afrique du Sud · Mozambique · Zimbabwe · Namibie', dishes: ['Braai', 'Peri-peri', 'Bobotie'], query: 'peri-peri', from: '#0A5C63', to: '#0F7A80', pattern: 'south' },
 ];
 
 const normalizeText = (value, fallback = '') => {
@@ -456,11 +472,32 @@ export default function WebDiscoveryHome() {
             </View>
             <View style={[styles.regionsGrid, compact && styles.regionsGridCompact, tablet && styles.regionsGridTablet]}>
               {CUISINE_REGIONS.map((region, index) => (
-                <Pressable key={region.title} style={({ pressed }) => [styles.regionCard, index === 0 && styles.regionCardFeatured, pressed && styles.offerCardPressed, { width: compact ? '100%' : tablet ? '48.5%' : '31.8%' }]} onPress={() => openExplorer('', region.query)}>
-                  <View style={styles.regionIndex}><Text style={styles.regionIndexText}>0{index + 1}</Text></View>
-                  <Text style={[styles.regionTitle, index === 0 && styles.regionTitleFeatured]}>{region.title}</Text>
-                  <Text style={[styles.regionSubtitle, index === 0 && styles.regionSubtitleFeatured]}>{region.subtitle}</Text>
-                  <View style={styles.regionArrow}><Ionicons name="arrow-forward" size={18} color={index === 0 ? COLORS.cream : COLORS.gold} /></View>
+                <Pressable
+                  key={region.title}
+                  accessibilityRole="link"
+                  accessibilityLabel={`${region.title} : ${region.dishes.join(', ')}`}
+                  style={({ pressed, hovered }) => [
+                    styles.regionCard,
+                    { backgroundImage: `${PATTERNS[region.pattern]}, linear-gradient(135deg, ${region.from} 0%, ${region.to} 100%)`, backgroundColor: region.from },
+                    hovered && styles.regionCardHover,
+                    pressed && styles.offerCardPressed,
+                    { width: compact ? '100%' : tablet ? (index < 4 ? '48.5%' : '100%') : (index < 3 ? '32.26%' : '49.2%') },
+                  ]}
+                  onPress={() => openExplorer('', region.query)}
+                >
+                  <Text style={styles.regionCountries}>{region.countries}</Text>
+                  <Text role="heading" aria-level={3} style={styles.regionTitle}>{region.title}</Text>
+                  <View style={styles.regionFooter}>
+                    <View style={styles.regionDishes}>
+                      {region.dishes.map((dish) => (
+                        <View key={dish} style={styles.regionDish}><Text style={styles.regionDishText}>{dish}</Text></View>
+                      ))}
+                    </View>
+                    <View style={styles.regionGo}>
+                      <Text style={styles.regionGoText}>{tl('landing.regionCta')}</Text>
+                      <View style={styles.regionArrow}><Ionicons name="arrow-forward" size={18} color={COLORS.ink} /></View>
+                    </View>
+                  </View>
                 </Pressable>
               ))}
             </View>
@@ -710,18 +747,31 @@ const styles = StyleSheet.create({
   nearbyEmptyAction: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   nearbyEmptyActionText: { color: COLORS.ink, fontSize: 10, fontWeight: '800' },
   originsSection: { marginBottom: 72 },
-  regionsGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-start', columnGap: '1.6%', rowGap: 14 },
+  regionsGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-start', columnGap: '1.6%', rowGap: 16 },
   regionsGridCompact: { flexDirection: 'column' },
   regionsGridTablet: { justifyContent: 'space-between' },
-  regionCard: { minHeight: 154, padding: 19, borderRadius: 11, backgroundColor: COLORS.cream, borderWidth: 1, borderColor: COLORS.border, position: 'relative' },
-  regionCardFeatured: { backgroundColor: COLORS.cocoa, borderColor: COLORS.cocoa },
-  regionIndex: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: '#F3E7CA' },
-  regionIndexText: { color: COLORS.ink, fontSize: 10, fontWeight: '800' },
-  regionTitle: { marginTop: 20, color: COLORS.ink, fontFamily: BrandFonts.display, fontSize: 18 },
-  regionSubtitle: { marginTop: 6, color: COLORS.muted, fontSize: 10, lineHeight: 16 },
-  regionTitleFeatured: { color: COLORS.cream },
-  regionSubtitleFeatured: { color: 'rgba(251,246,236,0.82)' },
-  regionArrow: { position: 'absolute', right: 16, top: 20 },
+  regionCard: {
+    minHeight: 208,
+    padding: 22,
+    borderRadius: 16,
+    overflow: 'hidden',
+    justifyContent: 'space-between',
+    backgroundSize: '56px 56px, 100% 100%',
+    transitionProperty: 'transform, box-shadow',
+    transitionDuration: '220ms',
+    transitionTimingFunction: 'cubic-bezier(0.22, 1, 0.36, 1)',
+    boxShadow: '0 6px 16px rgba(8,68,36,0.14)',
+  },
+  regionCardHover: { transform: [{ translateY: -6 }], boxShadow: '0 18px 34px rgba(8,68,36,0.28)' },
+  regionCountries: { color: 'rgba(255,255,255,0.86)', fontSize: 12, lineHeight: 18, fontWeight: '700', letterSpacing: 0.4 },
+  regionTitle: { marginTop: 8, color: '#FFFFFF', fontFamily: BrandFonts.display, fontSize: 28, lineHeight: 34 },
+  regionFooter: { marginTop: 18, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' },
+  regionDishes: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, flexShrink: 1 },
+  regionDish: { paddingVertical: 6, paddingHorizontal: 12, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.18)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.38)' },
+  regionDishText: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
+  regionGo: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  regionGoText: { color: COLORS.gold, fontSize: 13, fontWeight: '800' },
+  regionArrow: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.gold },
   partnerBanner: { marginBottom: 72, padding: 30, flexDirection: 'row', alignItems: 'center', gap: 20, borderRadius: 13, backgroundColor: '#F3E7CA' },
   partnerBannerCompact: { flexDirection: 'column', alignItems: 'flex-start', padding: 21 },
   partnerBannerIcon: { width: 54, height: 54, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.cream },

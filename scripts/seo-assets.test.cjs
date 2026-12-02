@@ -136,6 +136,29 @@ test('page d\'accueil : un seul titre de niveau 1, des sous-titres, FAQ structur
   assert.ok(landing.indexOf('<HeroVideo compact={compact} />') < landing.indexOf('styles.heroCopy'));
 });
 
+test('régions d\'Afrique : cartes colorées avec motif, pays et plats, texte blanc lisible (contraste ≥ 4,5:1)', () => {
+  const block = (landing.match(/const CUISINE_REGIONS = \[([\s\S]*?)\n\];/) || [])[1] || '';
+  const entries = [...block.matchAll(/\{ title: [^\n]*?from: '(#[0-9A-Fa-f]{6})', to: '(#[0-9A-Fa-f]{6})', pattern: '(\w+)' \}/g)];
+  assert.equal(entries.length, 5, 'cinq régions : Ouest, Centre, Est, Nord, Australe');
+  const luminance = (hex) => {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const contrastWithWhite = (hex) => 1.05 / (luminance(hex) + 0.05);
+  const patterns = new Set();
+  for (const [, from, to, pattern] of entries) {
+    // Le dégradé va de `from` (sombre) à `to` (le plus clair) : les deux doivent porter du texte blanc.
+    assert.ok(contrastWithWhite(from) >= 4.5 && contrastWithWhite(to) >= 4.5, `${from} → ${to} : contraste insuffisant`);
+    assert.match(landing, new RegExp(`${pattern}: tile\\(`), `motif « ${pattern} » manquant`);
+    patterns.add(pattern);
+  }
+  assert.equal(patterns.size, 5, 'un motif différent par région');
+  assert.equal((block.match(/countries: ['"]/g) || []).length, 5, 'pays cités sur chaque carte');
+  assert.equal((block.match(/dishes: \[/g) || []).length, 5, 'plats cités sur chaque carte');
+  assert.match(landing, /accessibilityRole="link"/); // carte cliquable annoncée comme lien
+  assert.match(landing, /tl\('landing\.regionCta'\)/); // libellé du bouton traduit
+});
+
 test('transitions : apparition douce limitée à opacity/transform et désactivée si « réduire les animations »', () => {
   const reveal = read('components', 'Reveal.web.js');
   assert.match(reveal, /useReduceMotion/);
