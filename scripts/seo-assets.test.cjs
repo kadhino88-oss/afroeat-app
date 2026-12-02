@@ -46,7 +46,7 @@ test('pré-rendu : export statique, 404 réelle, routes dynamiques et page cach�
   assert.match(vercel.buildCommand, /dist\/\+not-found\.html.*dist\/404\.html/);
   const rewrites = new Map((vercel.rewrites || []).map((r) => [r.source, r.destination]));
   for (const route of ['restaurant', 'order', 'place', 'livraison']) {
-    assert.equal(rewrites.get(`/${route}/:id`), `/${route}/[id].html`, `réécriture /${route}/:id`);
+    assert.equal(rewrites.get(`/${route}/:id`), `/${route}/__id`, `réécriture /${route}/:id`);
   }
   // Pas de saut visuel : racine masquée tant que la classe « hydrated » n'est pas posée, visible sans JavaScript.
   assert.match(html, /html:not\(\.hydrated\) #root\{opacity:0\}/);

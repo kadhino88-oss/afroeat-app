@@ -36,6 +36,7 @@ Vidéo : lecteur prêt (voir § 5) ; **aucune vidéo n'est encore publiée**, la
    (`vercel.json`), accueil lisible sans JavaScript. Limites connues : (a) titre et description propres à chaque page sont posés côté navigateur
    seulement (`expo-router/head` n'écrit pas dans le HTML statique avec cette version) : toutes les pages partagent le titre par défaut dans le HTML brut ;
    (b) pas de canonique par page pour la même raison ; (c) la page est masquée une fraction de seconde jusqu'à l'hydratation (pas de saut de mise en page, CLS 0,000 mesuré).
+   (d) **Routes dynamiques sur Vercel** : une destination de réécriture avec crochets (`/restaurant/[id].html`) ne correspond pas au fichier et renvoie 404 en production (constaté après la mise en ligne de #217). Le build copie donc chaque `[id].html` vers `__id.html` (`scripts/prepare-web-dist.cjs`) et `vercel.json` vise `/restaurant/__id`.
    Pour des titres statiques par page (restaurants, villes) : migrer vers une version d'expo-router qui les émet, ou générer ces pages à part.
 2. **Pages par ville et par cuisine** (SEO local) : « restaurants africains à Genève », « à Annemasse », « à Thonon-les-Bains »… Elles ne valent que si elles listent de
    vrais commerces. Aujourd'hui un seul restaurant est ouvert à la commande ; des pages vides seraient du contenu pauvre, pénalisé par Google. À lancer quand l'offre existe.
