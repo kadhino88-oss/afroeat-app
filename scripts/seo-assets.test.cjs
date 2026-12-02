@@ -137,22 +137,32 @@ test('transitions : apparition douce limitée à opacity/transform et désactiv�
 });
 
 test('vidéo d\'accueil : budget de poids, fichiers présents, repli sans vidéo, respect des préférences', () => {
-  const { HERO_VIDEO, shouldPlayHeroVideo } = require('../constants/heroVideo');
+  const { HERO_VIDEO, pickHeroVideo, shouldPlayHeroVideo } = require('../constants/heroVideo');
   assert.ok(Array.isArray(HERO_VIDEO.sources));
   if (HERO_VIDEO.sources.length) {
     assert.deepEqual(HERO_VIDEO.sources.map((s) => s.type), ['video/webm', 'video/mp4'], 'WebM d\'abord, MP4 en secours');
     assert.ok(HERO_VIDEO.poster, 'image d\'attente obligatoire avec une vidéo');
   }
-  let total = 0;
-  for (const source of HERO_VIDEO.sources) {
-    assert.match(source.type, /^video\/(mp4|webm)$/);
-    assert.ok(source.src.startsWith('/media/'), 'vidéo servie depuis public/media');
-    assert.ok(exists('public', source.src), `${source.src} introuvable dans public/`);
-    total += fs.statSync(path.join(root, 'public', source.src)).size;
-  }
-  assert.ok(total <= 6 * 1024 * 1024, `vidéos de ${(total / 1048576).toFixed(1)} Mo : budget de 6 Mo dépassé`);
-  if (HERO_VIDEO.poster) assert.ok(exists('public', HERO_VIDEO.poster), 'image d\'attente introuvable');
-  if (HERO_VIDEO.hasAudio) assert.ok(HERO_VIDEO.sources.length > 0, 'bouton « son » sans vidéo');
+  // Un visiteur ne télécharge qu'une version (horizontale OU verticale) : le budget de 6 Mo s'applique à chacune.
+  const check = (media, label) => {
+    let total = 0;
+    assert.deepEqual(media.sources.map((x) => x.type), ['video/webm', 'video/mp4'], `${label} : WebM d'abord, MP4 en secours`);
+    assert.ok(media.poster, `${label} : image d'attente obligatoire`);
+    for (const source of media.sources) {
+      assert.match(source.type, /^video\/(mp4|webm)$/);
+      assert.ok(source.src.startsWith('/media/'), 'vidéo servie depuis public/media');
+      assert.ok(exists('public', source.src), `${source.src} introuvable dans public/`);
+      total += fs.statSync(path.join(root, 'public', source.src)).size;
+    }
+    assert.ok(total <= 6 * 1024 * 1024, `${label} : ${(total / 1048576).toFixed(1)} Mo, budget de 6 Mo dépassé`);
+    assert.ok(exists('public', media.poster), `${label} : image d'attente introuvable`);
+    if (media.hasAudio) assert.ok(media.sources.length > 0, `${label} : bouton « son » sans vidéo`);
+  };
+  check(HERO_VIDEO, 'horizontale');
+  assert.ok(HERO_VIDEO.portrait, 'version verticale 9:16 pour téléphone');
+  check(HERO_VIDEO.portrait, 'verticale');
+  assert.equal(pickHeroVideo(true), HERO_VIDEO.portrait, 'téléphone : version verticale');
+  assert.equal(pickHeroVideo(false), HERO_VIDEO, 'ordinateur : version horizontale');
 
   assert.equal(shouldPlayHeroVideo({}), true);
   assert.equal(shouldPlayHeroVideo({ saveData: true }), false);
@@ -167,7 +177,9 @@ test('vidéo d\'accueil : budget de poids, fichiers présents, repli sans vidéo
   assert.match(component, /preload: 'metadata'/);
   assert.match(component, /'aria-hidden': true/);
   assert.match(component, /linear-gradient/); // voile de lisibilité sous le texte
-  assert.match(component, /!compact/); // pas de vidéo sur téléphone (plan 16:9 recadré, données mobiles)
+  assert.match(component, /pickHeroVideo\(compact\)/); // téléphone : version verticale 9:16
+  assert.doesNotMatch(component, /!compact/); // la vidéo joue aussi sur téléphone
+  assert.match(component, /scrimTall/); // voile vertical plus couvrant : le texte occupe toute la hauteur
   assert.match(component, /objectPosition/); // cadrage qui garde les visages
 });
 
