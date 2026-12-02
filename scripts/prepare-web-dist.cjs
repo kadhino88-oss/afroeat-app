@@ -1,0 +1,39 @@
+'use strict';
+
+// Après l'export web statique : copie chaque gabarit de route dynamique `[param].html` vers un nom sans crochets (`__param.html`).
+// Les réécritures de vercel.json visent ces copies : sur Vercel, une destination contenant des crochets ne correspond pas au fichier
+// (les crochets y sont des caractères spéciaux), ce qui renvoyait 404 sur /restaurant/<id>, /order/<id>, etc.
+// L'application lit l'identifiant dans l'URL du navigateur ; le fichier ne sert que de coquille HTML, son nom importe peu.
+const fs = require('node:fs');
+const path = require('node:path');
+
+const TEMPLATE = /^\[([A-Za-z0-9_]+)\]\.html$/;
+
+const prepareDist = (dir) => {
+  const copies = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      copies.push(...prepareDist(full));
+      continue;
+    }
+    const match = TEMPLATE.exec(entry.name);
+    if (!match) continue;
+    const target = path.join(dir, `__${match[1]}.html`);
+    fs.copyFileSync(full, target);
+    copies.push(target);
+  }
+  return copies;
+};
+
+if (require.main === module) {
+  const dist = path.resolve(process.argv[2] || 'dist');
+  if (!fs.existsSync(dist)) {
+    console.error(`Dossier introuvable : ${dist}`);
+    process.exit(1);
+  }
+  const copies = prepareDist(dist);
+  console.log(`${copies.length} gabarit(s) de route dynamique copié(s) sans crochets.`);
+}
+
+module.exports = { prepareDist, TEMPLATE };

@@ -1,49 +1,49 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "installCommand": "npm ci --legacy-peer-deps",
-  "buildCommand": "npx expo export -p web && cp \"dist/+not-found.html\" dist/404.html",
+  "buildCommand": "npx expo export -p web && node scripts/prepare-web-dist.cjs dist && cp \"dist/+not-found.html\" dist/404.html",
   "outputDirectory": "dist",
   "cleanUrls": true,
   "rewrites": [
     {
       "source": "/admin/audit-log-details/:id",
-      "destination": "/admin/audit-log-details/[id].html"
+      "destination": "/admin/audit-log-details/__id"
     },
     {
       "source": "/admin/drivers-details/:id",
-      "destination": "/admin/drivers-details/[id].html"
+      "destination": "/admin/drivers-details/__id"
     },
     {
       "source": "/admin/orders-details/:id",
-      "destination": "/admin/orders-details/[id].html"
+      "destination": "/admin/orders-details/__id"
     },
     {
       "source": "/admin/restaurants-details/:id",
-      "destination": "/admin/restaurants-details/[id].html"
+      "destination": "/admin/restaurants-details/__id"
     },
     {
       "source": "/admin/users-details/:id",
-      "destination": "/admin/users-details/[id].html"
+      "destination": "/admin/users-details/__id"
     },
     {
       "source": "/livraison/:id",
-      "destination": "/livraison/[id].html"
+      "destination": "/livraison/__id"
     },
     {
       "source": "/order/:id",
-      "destination": "/order/[id].html"
+      "destination": "/order/__id"
     },
     {
       "source": "/place/:id",
-      "destination": "/place/[id].html"
+      "destination": "/place/__id"
     },
     {
       "source": "/restaurant/restaurant-orders-details/:id",
-      "destination": "/restaurant/restaurant-orders-details/[id].html"
+      "destination": "/restaurant/restaurant-orders-details/__id"
     },
     {
       "source": "/restaurant/:id",
-      "destination": "/restaurant/[id].html"
+      "destination": "/restaurant/__id"
     }
   ],
   "headers": [
