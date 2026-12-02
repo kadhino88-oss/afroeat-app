@@ -57,6 +57,13 @@ test('pré-rendu : export statique, 404 réelle, routes dynamiques et page cach�
   assert.match(width, /SSR_WINDOW_WIDTH/);
   assert.match(read('app', '_sitemap.js'), /not-found/);
   assert.match(read('app', 'index.web.js'), /useHydratedWindowWidth/);
+  // Tout ce qui choisit sa mise en page selon la largeur utilise la largeur stable : sinon le HTML pré-rendu et le premier
+  // rendu du navigateur divergent (erreur React #418 constatée en production sur les pages autres que l'accueil).
+  for (const file of [['components', 'WebNavBar.web.js'], ['hooks', 'use-grid-columns.js']]) {
+    const source = read(...file);
+    assert.match(source, /useHydratedWindowWidth/, `${file.join('/')} doit utiliser la largeur stable`);
+    assert.doesNotMatch(source, /useWindowDimensions\(\)/, `${file.join('/')} : pas de largeur brute au rendu`);
+  }
   assert.match(read('app', 'index.web.js'), /searchInputWrapCompact/); // champ de recherche lisible sur téléphone
 });
 
