@@ -1,5 +1,6 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import useHydratedWindowWidth from '../hooks/use-hydrated-window-width';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { router, usePathname } from 'expo-router';
@@ -75,7 +76,7 @@ const LOGO = require('../assets/images/icon.png');
 export default function WebNavBar() {
   const { t } = useTranslation();
   const pathname = usePathname() || '/';
-  const { width } = useWindowDimensions();
+  const width = useHydratedWindowWidth(); // même largeur que le HTML pré-rendu à l'hydratation, puis la vraie
   const { isAuthenticated, role, user, logout } = useAuth() || {};
   const currentRole = norm(role || user?.role);
   const isAdmin = Boolean(isAuthenticated) && currentRole === 'admin';
