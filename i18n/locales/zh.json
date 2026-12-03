@@ -2275,7 +2275,7 @@
     "payout": "每笔订单送达后，您的收入会自动转入您的 Stripe 账户。",
     "offerNote": "完整条款见服务条款，并会在您的店铺激活前向您确认。",
     "selfDeliveryRate": "自行配送？佣金仅 {{rate}}%，配送费 100% 归您。",
-    "firstMonth": "前 {{days}} 天：AFROEAT 0% 佣金（仅收 {{fee}}% 支付手续费）。",
+    "firstMonth": "前 {{days}} 天：AFROEAT 收取 {{rate}}% 佣金。Stripe 处理费（如有）另行计算。",
     "courierOffer": "骑手：每单最低 {{eur}} 欧元 / {{chf}} 瑞郎，小费 100% 归骑手。",
     "country": "商家所在国家",
     "countryRequired": "请选择您的商家所在国家。",

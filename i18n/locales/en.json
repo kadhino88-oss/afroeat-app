@@ -2275,7 +2275,7 @@
     "payout": "Your earnings are paid automatically to your Stripe account for every delivered order.",
     "offerNote": "The full terms are set out in the terms and conditions and confirmed to you before your business is activated.",
     "selfDeliveryRate": "Do your own deliveries? Only {{rate}}% commission, and you keep 100% of the delivery fee.",
-    "firstMonth": "First {{days}} days: 0% AFROEAT commission (only {{fee}}% payment fees).",
+    "firstMonth": "First {{days}} days: {{rate}}% AFROEAT commission. Any Stripe processing fees are separate.",
     "courierOffer": "Couriers: minimum €{{eur}} / CHF {{chf}} per delivery and 100% of tips.",
     "country": "Business country",
     "countryRequired": "Choose your business’s country.",

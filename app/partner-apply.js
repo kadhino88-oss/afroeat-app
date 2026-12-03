@@ -168,7 +168,7 @@ export default function PartnerApplyScreen() {
                   <Text style={styles.benefitText}>
                     {t('partnerApply.firstMonth', {
                       days: terms.offer.firstMonth?.days,
-                      fee: terms.offer.firstMonth?.paymentFeePercent,
+                      rate: terms.offer.firstMonth?.commissionPercent,
                     })}
                   </Text>
                 </View>

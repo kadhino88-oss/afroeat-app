@@ -2275,7 +2275,7 @@
     "payout": "I vostri guadagni vengono versati automaticamente sul vostro conto Stripe per ogni ordine consegnato.",
     "offerNote": "Le condizioni complete sono indicate nelle condizioni generali e vi vengono confermate prima dell'attivazione della vostra attività.",
     "selfDeliveryRate": "Consegnate voi? Solo il {{rate}}% di commissione e tenete il 100% delle spese di consegna.",
-    "firstMonth": "Primi {{days}} giorni: 0% di commissione AFROEAT (solo {{fee}}% di costi di pagamento).",
+    "firstMonth": "Primi {{days}} giorni: commissione AFROEAT del {{rate}}%. Eventuali commissioni Stripe sono separate.",
     "courierOffer": "Corrieri: minimo {{eur}} € / {{chf}} CHF a consegna e il 100% delle mance.",
     "country": "Paese dell’attività",
     "countryRequired": "Scegli il paese della tua attività.",
