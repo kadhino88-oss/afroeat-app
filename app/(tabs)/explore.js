@@ -13,16 +13,16 @@ import {
 } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
-import { router, Redirect, useLocalSearchParams } from 'expo-router';
+import { router, Redirect, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import * as Location from 'expo-location';
 import FadeInView from '../../components/FadeInView';
 import HomeHeader from '../../components/HomeHeader';
 import { PlaceLogo } from '../../components/PlaceCover';
 import OwnImage from '../../components/OwnImage';
-import { getAllMenuItems } from '../../services/menuService';
-import { getNearbyPlacesAdaptive } from '../../services/placeService';
+import { mergeNearbyCatalogue, nearbyMenuItems } from '../../services/nearbyCatalogue';
+import { getNearbyPlaces } from '../../services/placeService';
 import { matchesAfricanPlaceSearch } from '../../services/placeSearch';
-import { getAllRestaurants, searchRestaurants, getNearbyRestaurants } from '../../services/restaurantService';
+import { getNearbyRestaurants } from '../../services/restaurantService';
 import {
   DEFAULT_NEARBY_CENTER,
   DEFAULT_NEARBY_RADIUS,
@@ -526,52 +526,35 @@ const normalizePublicPlace = (item = {}, category) => {
   };
 };
 
-const isSameDirectoryPlace = (partner, publicPlace) => {
-  if (normalizeSearch(partner?.name) !== normalizeSearch(publicPlace?.name)) {
-    return false;
-  }
-
-  const partnerAddress = normalizeSearch(partner?.address);
-  const publicAddress = normalizeSearch(publicPlace?.address);
-  if (
-    partnerAddress &&
-    publicAddress &&
-    partnerAddress !== 'adresse non disponible' &&
-    publicAddress !== 'adresse non disponible' &&
-    partnerAddress === publicAddress
-  ) {
-    return true;
-  }
-
-  const readCoordinate = (value) => {
-    if (value === null || value === undefined || value === '') return null;
-    const parsed = Number(value);
-    return Number.isFinite(parsed) ? parsed : null;
-  };
-  const partnerLatitude = readCoordinate(partner?.latitude ?? partner?.location?.latitude);
-  const partnerLongitude = readCoordinate(partner?.longitude ?? partner?.location?.longitude);
-  const publicLatitude = readCoordinate(publicPlace?.latitude);
-  const publicLongitude = readCoordinate(publicPlace?.longitude);
-  if (![partnerLatitude, partnerLongitude, publicLatitude, publicLongitude].every(Number.isFinite)) {
-    return false;
-  }
-
-  const radians = (degrees) => (degrees * Math.PI) / 180;
-  const deltaLatitude = radians(publicLatitude - partnerLatitude);
-  const deltaLongitude = radians(publicLongitude - partnerLongitude);
-  const haversine =
-    Math.sin(deltaLatitude / 2) ** 2 +
-    Math.cos(radians(partnerLatitude)) *
-      Math.cos(radians(publicLatitude)) *
-      Math.sin(deltaLongitude / 2) ** 2;
-  return 6371 * 2 * Math.atan2(Math.sqrt(haversine), Math.sqrt(1 - haversine)) < 0.25;
-};
-
 /**
  * =========================================================
  * SCREEN
  * =========================================================
  */
+
+function matchesExploreCategory(normalizedFilter, item) {
+  const cuisine = normalizeSearch(item?.cuisine);
+  const businessType = normalizeSearch(item?.businessType);
+  const category = { epicerie: 'grocery', boissons: 'drinks', boutique: 'shop' }[normalizedFilter];
+  if (category && businessType && !isPublicDirectoryPlace(item)) return businessType === category;
+  const isRestaurantCategory = isPublicDirectoryPlace(item)
+    ? ['restaurant', 'african-fast-food'].includes(item?.category)
+    : businessType === '' || businessType === 'restaurant';
+  return (
+    normalizedFilter === 'tous' ||
+    (cuisine.includes(normalizedFilter) && (normalizedFilter !== 'africaine' || isRestaurantCategory)) ||
+    (normalizedFilter === 'africaine' && isRestaurantCategory && (
+      cuisine.includes('afric') ||
+      AFRICAN_CUISINE_FILTERS.some((label) => cuisine.includes(normalizeSearch(label))) ||
+      !isPublicDirectoryPlace(item)
+    )) ||
+    (normalizedFilter === 'epicerie' && item?.category === 'african-grocery') ||
+    (normalizedFilter === 'boutique' && ['african-business', 'african-salon'].includes(item?.category)) ||
+    (normalizedFilter === 'fast-food' && item?.category === 'african-fast-food') ||
+    (normalizedFilter === 'salon afro' && item?.category === 'african-salon') ||
+    matchesExtendedFilter(normalizedFilter, item)
+  );
+}
 
 export default function ExploreScreen() {
   const routeParams = useLocalSearchParams();
@@ -608,8 +591,7 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
   const [partnersOnly, setPartnersOnly] = useState(() => String(routePartners || '') === '1');
   const [restaurants, setRestaurants] = useState([]);
   const [publicPlaces, setPublicPlaces] = useState([]);
-  const [expandedRadius, setExpandedRadius] = useState(null);
-  const [allDishes, setAllDishes] = useState([]);
+  const [publicPlacesUnavailable, setPublicPlacesUnavailable] = useState(false);
   const [loading, setLoading] = useState(true);
   const [publicPlacesLoading, setPublicPlacesLoading] = useState(false);
   const [needsLocationPermission, setNeedsLocationPermission] = useState(false);
@@ -674,6 +656,7 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
   const loadPublicPlaces = useCallback(async (radiusOverride = null) => {
     const requestId = ++publicPlacesRequestId.current;
     setPublicPlacesLoading(true);
+    setPublicPlacesUnavailable(false);
 
     try {
       const radiusKm = normalizeNearbyRadius(
@@ -687,13 +670,13 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
       setNeedsLocationPermission(!searchContext.permissionGranted);
       setUsingDefaultArea(searchContext.usingDefaultArea);
 
-      const payload = await getNearbyPlacesAdaptive({
+      setPublicPlaces([]);
+      const payload = await getNearbyPlaces({
         ...searchContext.coordinates,
         radius: radiusKm,
         token: tokenRef.current,
       });
       if (requestId !== publicPlacesRequestId.current) return;
-      setExpandedRadius(payload?.expanded ? payload.effectiveRadius : null);
 
       const foundPlaces = [
         ...(Array.isArray(payload?.restaurants) ? payload.restaurants : []).map((item) =>
@@ -710,8 +693,11 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
         ),
       ].filter(Boolean);
 
+      setPublicPlacesUnavailable(payload?.partial === true);
       setPublicPlaces(foundPlaces);
     } catch (error) {
+      if (requestId !== publicPlacesRequestId.current) return;
+      setPublicPlacesUnavailable(true);
       console.log('Commerces africains publics indisponibles :', error);
     } finally {
       if (requestId === publicPlacesRequestId.current) {
@@ -741,6 +727,7 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
       setNeedsLocationPermission(!searchContext.permissionGranted);
       setUsingDefaultArea(searchContext.usingDefaultArea);
 
+      setRestaurants([]);
       const data = await getNearbyRestaurants({
         ...searchContext.coordinates,
         maxDistance: radiusKm,
@@ -772,48 +759,7 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
     }
   }, [getSearchCoordinates]);
 
-  // Épiceries, boissons et boutiques : filtrées côté serveur (par type de commerce),
-  // avec repli sur la liste complète si le serveur ne sait pas filtrer.
-  const [categoryRestaurants, setCategoryRestaurants] = useState(null);
-  const loadCategoryRestaurants = useCallback(async () => {
-    const businessTypeByFilter = {
-      'Épicerie': 'grocery',
-      'Boissons': 'drinks',
-      'Boutique': 'shop',
-    };
-    const businessType = businessTypeByFilter[activeFilter];
-    if (!businessType) {
-      setCategoryRestaurants(null);
-      return;
-    }
-
-    try {
-      let data;
-      try {
-        data = await searchRestaurants({ businessType, token: tokenRef.current });
-      } catch {
-        data = await getAllRestaurants(tokenRef.current);
-      }
-      setCategoryRestaurants(
-        extractRestaurantsFromResponse(data)
-          .map((item) => normalizeRestaurant(item))
-          .filter((item) => item?._id)
-      );
-    } catch (error) {
-      console.log('Erreur explore catégorie :', error);
-      setCategoryRestaurants(null);
-    }
-  }, [activeFilter]);
-
-  useEffect(() => {
-    if (redirectPath) return undefined;
-    const categoryTimer = setTimeout(() => {
-      loadCategoryRestaurants();
-    }, 0);
-    return () => clearTimeout(categoryTimer);
-  }, [loadCategoryRestaurants, redirectPath]);
-
-  useEffect(() => {
+  useFocusEffect(useCallback(() => {
     if (redirectPath) return undefined;
 
     const startupTimer = setTimeout(() => {
@@ -821,71 +767,33 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
       loadPublicPlaces();
     }, 0);
 
-    return () => clearTimeout(startupTimer);
-  }, [loadRestaurants, loadPublicPlaces, redirectPath]);
-
-  useEffect(() => {
-    if (redirectPath) return undefined;
-
-    let isMounted = true;
-
-    getAllMenuItems(tokenRef.current)
-      .then((items) => {
-        if (isMounted) setAllDishes(Array.isArray(items) ? items : []);
-      })
-      .catch((error) => {
-        console.log('Impossible de charger les plats à explorer :', error);
-      });
-
     return () => {
-      isMounted = false;
+      clearTimeout(startupTimer);
+      restaurantsRequestId.current += 1;
+      publicPlacesRequestId.current += 1;
     };
-  }, [redirectPath]);
+  }, [loadRestaurants, loadPublicPlaces, redirectPath]));
 
-  /**
-   * =========================================================
-   * DERIVED STATE
-   * =========================================================
-   */
+  const allDishes = useMemo(() => nearbyMenuItems(restaurants), [restaurants]);
 
   const restaurantsById = useMemo(
     () => new Map(restaurants.map((restaurant) => [String(restaurant._id), restaurant])),
     [restaurants]
   );
 
-  const directoryItems = useMemo(() => {
-    const partners = categoryRestaurants ?? restaurants;
-    const uniquePublicPlaces = publicPlaces.filter(
-      (place) => !partners.some((partner) => isSameDirectoryPlace(partner, place))
-    );
-    return [...partners, ...uniquePublicPlaces];
-  }, [publicPlaces, restaurants, categoryRestaurants]);
+  const directoryItems = useMemo(
+    () => mergeNearbyCatalogue(restaurants, publicPlaces),
+    [restaurants, publicPlaces]
+  );
 
   const filteredRestaurants = useMemo(() => {
     const normalizedFilter = normalizeSearch(activeFilter);
 
     return directoryItems
       .filter((item) => {
-        const cuisine = normalizeSearch(item?.cuisine);
         const matchesQuery = matchesAfricanPlaceSearch(item, query, t);
 
-        const businessType = normalizeSearch(item?.businessType);
-        const isRestaurantCategory = isPublicDirectoryPlace(item)
-          ? ['restaurant', 'african-fast-food'].includes(item?.category)
-          : businessType === '' || businessType === 'restaurant';
-        const matchesFilter =
-          normalizedFilter === 'tous' ||
-          (cuisine.includes(normalizedFilter) && (normalizedFilter !== 'africaine' || isRestaurantCategory)) ||
-          (normalizedFilter === 'africaine' && isRestaurantCategory && (
-            cuisine.includes('afric') ||
-            AFRICAN_CUISINE_FILTERS.some((label) => cuisine.includes(normalizeSearch(label))) ||
-            !isPublicDirectoryPlace(item)
-          )) ||
-          (normalizedFilter === 'epicerie' && item?.category === 'african-grocery') ||
-          (normalizedFilter === 'boutique' && ['african-business', 'african-salon'].includes(item?.category)) ||
-          (normalizedFilter === 'fast-food' && item?.category === 'african-fast-food') ||
-          (normalizedFilter === 'salon afro' && item?.category === 'african-salon') ||
-          matchesExtendedFilter(normalizedFilter, item);
+        const matchesFilter = matchesExploreCategory(normalizedFilter, item);
         const matchesAvailability =
           !openOnly || (!isPublicDirectoryPlace(item) && item?.isOpen === true);
         const matchesPartner = !partnersOnly || !isPublicDirectoryPlace(item);
@@ -960,13 +868,7 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
         const matchesQuery =
           searchableText.includes(normalizedQuery) ||
           queryWords.every((word) => searchableText.includes(word));
-        const dishCuisine = normalizeSearch(
-          restaurantRef?.cuisine || restaurant?.cuisine || dish?.cuisine
-        );
-        const matchesFilter =
-          normalizedFilter === 'tous' ||
-          dishCuisine.includes(normalizedFilter) ||
-          (normalizedFilter === 'africaine' && dishCuisine.includes('afric'));
+        const matchesFilter = matchesExploreCategory(normalizedFilter, restaurant);
 
         return matchesQuery && matchesFilter;
       })
@@ -993,6 +895,9 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
   }, [allDishes, query, activeFilter, openOnly, restaurantsById]);
 
   const resultCount = filteredRestaurants.length;
+  const nextRadius = !loading && !refreshing && !publicPlacesLoading && resultCount < 10
+    ? NEARBY_RADIUS_OPTIONS.find((km) => km > selectedDistance)
+    : null;
 
   const displayName = useMemo(() => {
     return normalizeText(
@@ -1113,8 +1018,8 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
     setSelectedDistance(safeRadius);
     setRestaurants([]);
     setPublicPlaces([]);
-    await saveNearbyRadius(safeRadius);
     await Promise.all([
+      saveNearbyRadius(safeRadius),
       loadRestaurants(true, safeRadius),
       loadPublicPlaces(safeRadius),
     ]);
@@ -1390,10 +1295,13 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
             {partnersOnly ? (
               <Text style={styles.resultsSubtitle}>{t('explore.partnersOnlyHint')}</Text>
             ) : null}
-            {expandedRadius ? (
-              <Text style={styles.resultsSubtitle}>
-                {t('explore.zoneExpanded', { km: expandedRadius })}
-              </Text>
+            {publicPlacesUnavailable ? (
+              <Text style={styles.resultsSubtitle}>{t('map.nearbyLoadError')}</Text>
+            ) : null}
+            {nextRadius ? (
+              <Pressable accessibilityRole="button" style={styles.expandRadiusButton} onPress={() => handleDistanceChange(nextRadius)}>
+                <Text style={styles.expandRadiusText}>{t('explore.expandRadius', { km: nextRadius })}</Text>
+              </Pressable>
             ) : null}
           </View>
 
@@ -1417,7 +1325,8 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
     displayName,
     handleDistanceChange,
     errorMessage,
-    expandedRadius,
+    nextRadius,
+    publicPlacesUnavailable,
     getDishCurrency,
     directoryItems.length,
     handleEnableNearbySearch,
@@ -2032,6 +1941,8 @@ const styles = StyleSheet.create({
     color: '#0D1C11',
   },
 
+  expandRadiusButton: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' },
+  expandRadiusText: { color: '#084424', fontWeight: '700', textDecorationLine: 'underline' },
   resultsSubtitle: {
     marginTop: 4,
     fontSize: 12,

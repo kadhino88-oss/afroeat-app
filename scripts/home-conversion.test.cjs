@@ -21,7 +21,8 @@ test('accueil web : inscription partenaire via la candidature existante', () => 
 });
 
 test('accueil web : annuaire public distinct des établissements commandables', () => {
-  assert.match(homepage, /leur présence ici/i);
-  assert.match(homepage, /ne signifie pas qu’ils acceptent des commandes/);
+  assert.match(homepage, /landing\.nearbyDescription/);
+  assert.match(homepage, /if \(place\.source === 'afroeat-partner'\)[\s\S]*?pathname: '\/restaurant\/\[id\]'/);
+  assert.match(homepage, /pathname: '\/place\/\[id\]'/);
   assert.match(homepage, /Commandez chez les restaurants partenaires/);
 });

@@ -13,7 +13,7 @@ import {
   Platform,
 } from 'react-native';
 import { Image } from 'expo-image';
-import { router, Redirect } from 'expo-router';
+import { router, Redirect, useFocusEffect } from 'expo-router';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import FadeInView from '../../components/FadeInView';
 import HomeHeader from '../../components/HomeHeader';
@@ -29,7 +29,7 @@ import {
   DEFAULT_NEARBY_RADIUS,
   loadNearbyRadius,
 } from '../../services/nearbySearchSettings';
-import { getAllMenuItems } from '../../services/menuService';
+import { mergeNearbyCatalogue, nearbyMenuItems } from '../../services/nearbyCatalogue';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../context/AuthContext';
 import { PlaceLogo } from '../../components/PlaceCover';
@@ -264,13 +264,6 @@ const isPublicDirectoryPlace = (item) =>
   item?.isPublicListing === true ||
   ['openstreetmap', 'public-directory'].includes(item?.source);
 
-const getDishRestaurantId = (dish) =>
-  normalizeText(
-    dish?.restaurant?._id ||
-      dish?.restaurantId ||
-      (typeof dish?.restaurant === 'string' ? dish.restaurant : '')
-  );
-
 const resolveHomeSearchArea = async () => {
   try {
     const { status } = await Location.getForegroundPermissionsAsync();
@@ -307,22 +300,6 @@ const sortNearbyRestaurants = (items) =>
       : Number.POSITIVE_INFINITY;
     return firstDistance - secondDistance;
   });
-
-const getNearbyRestaurantKey = (item) => {
-  const name = normalizeSearch(item?.name);
-  const location = normalizeSearch(item?.address || item?.city);
-  return `${name}|${location}`;
-};
-
-const uniqueNearbyRestaurants = (items) => {
-  const seen = new Set();
-  return items.filter((item) => {
-    const key = getNearbyRestaurantKey(item);
-    if (key === '|' || seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
-};
 
 const formatDeliveryFee = (value, currency, freeLabel) => {
   if (value === null || value === undefined || value === '') return '';
@@ -390,7 +367,7 @@ export default function HomeScreen() {
   const [errorMessage, setErrorMessage] = useState('');
   const [usingDefaultSearchArea, setUsingDefaultSearchArea] = useState(true);
   const [searchRadius, setSearchRadius] = useState(DEFAULT_NEARBY_RADIUS);
-  const [allDishes, setAllDishes] = useState([]);
+  const previousSearch = useRef('');
   const [selectedMood, setSelectedMood] = useState(null);
   const restaurantsRequestId = useRef(0);
   const hasSearchQuery = normalizeSearch(search).length > 0;
@@ -470,14 +447,8 @@ export default function HomeScreen() {
     [restaurantCurrencies]
   );
 
-  const nearbyPartnerIds = useMemo(
-    () =>
-      new Set(
-        restaurants
-          .filter((restaurant) => !isPublicDirectoryPlace(restaurant))
-          .map((restaurant) => String(restaurant?._id || ''))
-          .filter(Boolean)
-      ),
+  const allDishes = useMemo(
+    () => nearbyMenuItems(restaurants.filter((place) => !isPublicDirectoryPlace(place))),
     [restaurants]
   );
 
@@ -520,6 +491,9 @@ export default function HomeScreen() {
       ]);
       if (requestId !== restaurantsRequestId.current) return;
 
+      const searchKey = [radius, searchArea.coordinates.latitude, searchArea.coordinates.longitude].join('/');
+      if (previousSearch.current !== searchKey) setRestaurants([]);
+      previousSearch.current = searchKey;
       setSearchRadius(radius);
       setUsingDefaultSearchArea(searchArea.usingDefaultArea);
 
@@ -541,15 +515,7 @@ export default function HomeScreen() {
           setRestaurants((current) => {
             if (requestId !== restaurantsRequestId.current) return current;
             const publicPlaces = current.filter(isPublicDirectoryPlace);
-            const partnerKeys = new Set(
-              partners.map(getNearbyRestaurantKey).filter((key) => key !== '|')
-            );
-            return sortNearbyRestaurants(uniqueNearbyRestaurants([
-              ...partners,
-              ...publicPlaces.filter(
-                (item) => !partnerKeys.has(getNearbyRestaurantKey(item))
-              ),
-            ]));
+            return sortNearbyRestaurants(mergeNearbyCatalogue(partners, publicPlaces));
           });
         })
         .catch((error) => {
@@ -588,15 +554,7 @@ export default function HomeScreen() {
             const partners = current.filter(
               (item) => !isPublicDirectoryPlace(item)
             );
-            const partnerKeys = new Set(
-              partners.map(getNearbyRestaurantKey).filter((key) => key !== '|')
-            );
-            return sortNearbyRestaurants([
-              ...partners,
-              ...uniqueNearbyRestaurants(publicPlaces).filter(
-                (item) => !partnerKeys.has(getNearbyRestaurantKey(item))
-              ),
-            ]);
+            return sortNearbyRestaurants(mergeNearbyCatalogue(partners, publicPlaces));
           });
         })
         .catch((error) => {
@@ -634,33 +592,14 @@ export default function HomeScreen() {
     }
   }, []);
 
-  useEffect(() => {
-    if (!redirectPath) {
-      const timer = setTimeout(() => loadRestaurants(), 0);
-      return () => clearTimeout(timer);
-    }
-    return undefined;
-  }, [loadRestaurants, redirectPath]);
-
-  // Charge tous les plats une fois, pour alimenter "Envie du moment".
-  // Echec silencieux : c'est un bonus de decouverte, pas un ecran critique.
-  useEffect(() => {
-    if (redirectPath) return;
-
-    let isMounted = true;
-
-    getAllMenuItems(tokenRef.current)
-      .then((items) => {
-        if (isMounted) setAllDishes(Array.isArray(items) ? items : []);
-      })
-      .catch((error) => {
-        console.log('Erreur chargement plats (Envie du moment) :', error);
-      });
-
+  useFocusEffect(useCallback(() => {
+    if (redirectPath) return undefined;
+    const timer = setTimeout(() => loadRestaurants(), 0);
     return () => {
-      isMounted = false;
+      clearTimeout(timer);
+      restaurantsRequestId.current += 1;
     };
-  }, [redirectPath]);
+  }, [loadRestaurants, redirectPath]));
 
   const moodDishes = useMemo(() => {
     if (!selectedMood) return [];
@@ -671,7 +610,6 @@ export default function HomeScreen() {
     return allDishes
       .filter((dish) => {
         if (dish?.available === false) return false;
-        if (!nearbyPartnerIds.has(getDishRestaurantId(dish))) return false;
 
         const haystack = normalizeSearch(
           [dish?.name, dish?.description, dish?.category, dish?.story]
@@ -682,7 +620,7 @@ export default function HomeScreen() {
         return mood.keywords.some((keyword) => haystack.includes(keyword));
       })
       .slice(0, 10);
-  }, [allDishes, nearbyPartnerIds, selectedMood]);
+  }, [allDishes, selectedMood]);
 
   const matchingDishes = useMemo(() => {
     const query = normalizeSearch(search);
@@ -695,7 +633,6 @@ export default function HomeScreen() {
         if (dish?.available === false || dish?.isAvailable === false) {
           return false;
         }
-        if (!nearbyPartnerIds.has(getDishRestaurantId(dish))) return false;
 
         const searchableText = normalizeSearch(
           [
@@ -717,7 +654,7 @@ export default function HomeScreen() {
         );
       })
       .slice(0, 8);
-  }, [allDishes, nearbyPartnerIds, search]);
+  }, [allDishes, search]);
 
   const handleMoodPress = useCallback((moodId) => {
     setSelectedMood((current) => (current === moodId ? null : moodId));

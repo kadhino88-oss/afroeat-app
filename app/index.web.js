@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -17,7 +17,9 @@ import { isAdminHost } from '../services/adminHost';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { getNearbyPlaces } from '../services/placeService';
-import { NEARBY_RADIUS_OPTIONS } from '../services/nearbySearchSettings';
+import { DEFAULT_NEARBY_RADIUS, loadNearbyRadius, NEARBY_RADIUS_OPTIONS, saveNearbyRadius } from '../services/nearbySearchSettings';
+import { getNearbyRestaurants } from '../services/restaurantService';
+import { mergeNearbyCatalogue } from '../services/nearbyCatalogue';
 import { PlaceLogo } from '../components/PlaceCover';
 import DishMarquee from '../components/DishMarquee';
 import useHydratedWindowWidth from '../hooks/use-hydrated-window-width';
@@ -108,10 +110,15 @@ export default function WebDiscoveryHome() {
   const compactActions = width < 1360;
   const tablet = width >= 720 && width < 1080;
   const [search, setSearch] = useState('');
-  const [distance, setDistance] = useState(10);
-  const [nearby, setNearby] = useState([]);
-  const [nearbyLoading, setNearbyLoading] = useState(false);
-  const [nearbySearched, setNearbySearched] = useState(false);
+  const [distance, setDistance] = useState(DEFAULT_NEARBY_RADIUS);
+  const distanceTouched = useRef(false);
+  const [position, setPosition] = useState(null);
+  const [locating, setLocating] = useState(false);
+  const [nearbyResult, setNearbyResult] = useState(null);
+  const current = nearbyResult?.position === position && nearbyResult?.radius === distance ? nearbyResult : null;
+  const nearby = useMemo(() => current ? mergeNearbyCatalogue(current.partners, current.places) : [], [current]);
+  const nearbyLoading = locating || Boolean(position && (!current || current.pending > 0));
+  const nearbySearched = Boolean(current && current.pending === 0);
   const [notice, setNotice] = useState('');
 
 
@@ -155,48 +162,74 @@ export default function WebDiscoveryHome() {
     setTimeout(() => setNotice(''), 3600);
   }, []);
 
+  useEffect(() => {
+    let active = true;
+    loadNearbyRadius().then((km) => {
+      if (active && !distanceTouched.current) setDistance(km);
+    });
+    return () => { active = false; };
+  }, []);
+
+  const changeDistance = (km) => {
+    distanceTouched.current = true;
+    setDistance(km);
+    void saveNearbyRadius(km);
+  };
+
+  useEffect(() => {
+    if (!position) return undefined;
+    let active = true;
+    const result = { position, radius: distance, partners: [], places: [], pending: 2, incomplete: false };
+    const params = { ...position, token: auth.token || null };
+    // Chaque source devient visible dès sa réponse. Une ancienne recherche ne peut pas remplacer la nouvelle.
+    const publish = async (key, request) => {
+      try {
+        result[key] = await request;
+      } catch {
+        result.incomplete = true;
+      } finally {
+        result.pending -= 1;
+        if (active) setNearbyResult({ ...result });
+      }
+    };
+    void publish('partners', getNearbyRestaurants({ ...params, maxDistance: distance }).then((partners) =>
+      partners.filter((p) => p._id).map((p) => ({ ...p, source: 'afroeat-partner' }))
+    ));
+    void publish('places', getNearbyPlaces({ ...params, radius: distance }).then((directory) => {
+      if (directory.partial) result.incomplete = true;
+      return [...directory.restaurants, ...directory.fastFoods, ...directory.groceries, ...directory.businesses]
+        .filter(isRealDirectoryPlace).sort((a, b) => (a.distanceKm ?? Infinity) - (b.distanceKm ?? Infinity));
+    }));
+    return () => { active = false; };
+  }, [auth.token, distance, position]);
+
   const findNearby = useCallback(() => {
     const geolocation = globalThis?.navigator?.geolocation;
     if (!geolocation) {
       showNotice('La géolocalisation n’est pas disponible dans ce navigateur.');
       return;
     }
-
-    setNearbyLoading(true);
+    setLocating(true);
     geolocation.getCurrentPosition(
-      async ({ coords }) => {
-        try {
-          const result = await getNearbyPlaces({
-            latitude: coords.latitude,
-            longitude: coords.longitude,
-            radius: distance,
-            token: auth.token || null,
-          });
-          const places = [
-            ...(Array.isArray(result?.restaurants) ? result.restaurants : []),
-            ...(Array.isArray(result?.fastFoods) ? result.fastFoods : []),
-            ...(Array.isArray(result?.groceries) ? result.groceries : []),
-            ...(Array.isArray(result?.businesses) ? result.businesses : []),
-          ].filter(isRealDirectoryPlace);
-          setNearby(places);
-          setNearbySearched(true);
-        } catch (error) {
-          showNotice(error?.message || 'Les commerces proches sont momentanément indisponibles.');
-        } finally {
-          setNearbyLoading(false);
-        }
+      ({ coords }) => {
+        setPosition({ latitude: coords.latitude, longitude: coords.longitude });
+        setLocating(false);
       },
       (error) => {
-        setNearbyLoading(false);
+        setLocating(false);
         showNotice(error?.code === 1
           ? 'Autorisez la localisation pour afficher les adresses africaines près de vous.'
           : 'Impossible de récupérer votre position. Vous pouvez aussi rechercher une ville.');
       },
       { enableHighAccuracy: false, timeout: 15000, maximumAge: 300000 }
     );
-  }, [auth.token, distance, showNotice]);
+  }, [showNotice]);
 
   const openPlace = useCallback((place) => {
+    if (place.source === 'afroeat-partner') {
+      router.push({ pathname: '/restaurant/[id]', params: { id: String(place._id) } });
+      return;
+    }
     router.push({
       pathname: '/place/[id]',
       params: {
@@ -362,7 +395,7 @@ export default function WebDiscoveryHome() {
               La commande en ligne est proposée uniquement par les partenaires qui l’ont activée.
             </Text>
 
-            <Pressable style={styles.locationAction} onPress={findNearby} accessibilityRole="button">
+            <Pressable style={styles.locationAction} onPress={findNearby} disabled={locating} accessibilityRole="button">
               <Ionicons name="navigate-outline" size={16} color="#EAB02F" />
               <Text style={styles.locationActionText}>Trouver les adresses africaines autour de moi</Text>
             </Pressable>
@@ -419,7 +452,7 @@ export default function WebDiscoveryHome() {
               <View style={styles.nearbyHeadingCopy}>
                 <Text style={styles.sectionEyebrow}>AUTOUR DE VOUS</Text>
                 <Text style={styles.nearbyTitle}>Les adresses africaines à découvrir</Text>
-                <Text style={styles.nearbySubtitle}>Les lieux affichés viennent de l’annuaire public selon votre position. Leur présence ici ne signifie pas qu’ils acceptent des commandes sur AFROEAT.</Text>
+                <Text style={styles.nearbySubtitle}>{tl('landing.nearbyDescription')}</Text>
               </View>
               <Pressable style={styles.nearbyButton} onPress={findNearby} disabled={nearbyLoading}>
                 {nearbyLoading ? <ActivityIndicator size="small" color={COLORS.ink} /> : <Ionicons name="locate-outline" size={17} color={COLORS.ink} />}
@@ -430,12 +463,13 @@ export default function WebDiscoveryHome() {
             <View style={styles.distanceRow}>
               <Text style={styles.distanceLabel}>Rayon</Text>
               {NEARBY_RADIUS_OPTIONS.map((km) => (
-                <Pressable key={km} style={[styles.distanceChip, distance === km && styles.distanceChipActive]} onPress={() => setDistance(km)} accessibilityRole="button" accessibilityState={{ selected: distance === km }}>
+                <Pressable key={km} style={[styles.distanceChip, distance === km && styles.distanceChipActive]} onPress={() => changeDistance(km)} accessibilityRole="button" accessibilityState={{ selected: distance === km }}>
                   <Text style={[styles.distanceChipText, distance === km && styles.distanceChipTextActive]}>{km} km</Text>
                 </Pressable>
               ))}
             </View>
 
+            {current?.incomplete ? <Text accessibilityLiveRegion="polite" style={styles.nearbySubtitle}>{tl('map.nearbyLoadError')}</Text> : null}
             {nearby.length > 0 ? (
               <View style={[styles.nearbyGrid, compact && styles.nearbyGridCompact]}>
                 {nearby.slice(0, 6).map((place) => (
@@ -444,15 +478,17 @@ export default function WebDiscoveryHome() {
                       <PlaceLogo place={place} size={80} />
                     </View>
                     <View style={styles.placeBody}>
-                      <Text style={styles.placeTypeInline}>{getCategoryLabel(place)}</Text>
+                      <Text style={styles.placeTypeInline}>{place.source === 'afroeat-partner' ? tl('explore.partnerBadge') : getCategoryLabel(place)}</Text>
                       <Text style={styles.placeName} numberOfLines={1}>{place.name}</Text>
-                      <Text style={styles.placeAddress} numberOfLines={1}>{place.city || place.address || place.country || 'Adresse répertoriée'}</Text>
+                      <Text style={styles.placeAddress} numberOfLines={1}>{place.address || place.city || place.country || 'Adresse répertoriée'}</Text>
                       {place.distanceKm != null ? <Text style={styles.placeDistance}>{Number(place.distanceKm).toFixed(1)} km</Text> : null}
                     </View>
                   </Pressable>
                 ))}
               </View>
-            ) : (
+            ) : nearbyLoading ? (
+              <Text accessibilityLiveRegion="polite" style={styles.nearbySubtitle}>{tl('explore.publicSearchLoading')}</Text>
+            ) : current?.incomplete ? null : (
               <View style={[styles.nearbyEmpty, compact && styles.nearbyEmptyCompact]}>
                 <View style={styles.nearbyEmptyIcon}><Ionicons name={nearbySearched ? 'search-outline' : 'map-outline'} size={23} color={COLORS.gold} /></View>
                 <View style={styles.nearbyEmptyCopy}>

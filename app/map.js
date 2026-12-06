@@ -14,9 +14,9 @@ import * as Location from 'expo-location';
 import { Ionicons } from '@expo/vector-icons';
 import FadeInView from '../components/FadeInView';
 import {
-  getAllRestaurants,
   getNearbyRestaurants,
 } from '../services/restaurantService';
+import { mergeNearbyCatalogue } from '../services/nearbyCatalogue';
 import { getNearbyPlaces } from '../services/placeService';
 import {
   DEFAULT_NEARBY_CENTER,
@@ -325,26 +325,7 @@ export default function MapScreen() {
   const fetchNearbyPlaces = useCallback(async (coords, radiusKm) => {
     const requestId = ++nearbyPlacesRequestIdRef.current;
 
-    if (!coords) {
-      setNearbyPlacesLoading(false);
-      setDiscoveredRestaurants([]);
-      setGroceries([]);
-      setBusinesses([]);
-      setNearbyPlacesLoadFailed(false);
-      try {
-        // Keep the saved restaurant locations visible if GPS permission is off.
-        const data = await getAllRestaurants();
-        setRestaurants(
-          extractRestaurantsFromResponse(data)
-            .map(normalizeRestaurant)
-            .filter((item) => item?._id && item.hasValidCoordinates)
-        );
-      } catch (error) {
-        console.log('Erreur restaurants sans position GPS :', error);
-        setRestaurants([]);
-      }
-      return;
-    }
+    const center = coords || DEFAULT_NEARBY_CENTER;
 
     setNearbyPlacesLoading(true);
     setNearbyPlacesLoadFailed(false);
@@ -354,8 +335,8 @@ export default function MapScreen() {
     setBusinesses([]);
 
     const partnerRestaurantsPromise = getNearbyRestaurants({
-        latitude: coords.latitude,
-        longitude: coords.longitude,
+        latitude: center.latitude,
+        longitude: center.longitude,
         maxDistance: radiusKm,
       });
 
@@ -363,8 +344,8 @@ export default function MapScreen() {
     // OpenStreetMap discovery continues in the background so an overloaded
     // upstream service cannot hold the whole screen behind a spinner.
     getNearbyPlaces({
-        latitude: coords.latitude,
-        longitude: coords.longitude,
+        latitude: center.latitude,
+        longitude: center.longitude,
         radius: radiusKm,
       })
       .then((payload) => {
@@ -388,7 +369,7 @@ export default function MapScreen() {
             .map((business) => normalizeGrocery(business, t('map.africanBusinessLabel')))
             .filter((item) => item?.id && item.hasValidCoordinates)
         );
-        setNearbyPlacesLoadFailed(false);
+        setNearbyPlacesLoadFailed(payload?.partial === true);
       })
       .catch((error) => {
         if (nearbyPlacesRequestIdRef.current !== requestId) return;
@@ -452,6 +433,22 @@ export default function MapScreen() {
     }
   }, [fetchNearbyPlaces, searchCenter, selectedDistance]);
 
+  const handleMapRegionChange = useCallback((region) => {
+    const latitude = normalizeNumber(region?.latitude, null);
+    const longitude = normalizeNumber(region?.longitude, null);
+    if (latitude === null || longitude === null) return;
+
+    const movedEnough =
+      Math.abs(latitude - searchCenter.latitude) > 0.0001 ||
+      Math.abs(longitude - searchCenter.longitude) > 0.0001;
+    if (!movedEnough) return;
+
+    const center = { latitude, longitude };
+    setSearchCenter(center);
+    setUsingDefaultArea(false);
+    fetchNearbyPlaces(center, selectedDistance);
+  }, [fetchNearbyPlaces, searchCenter, selectedDistance]);
+
   useEffect(() => {
     if (roleRedirect) return undefined;
 
@@ -462,7 +459,7 @@ export default function MapScreen() {
   }, [initializeMap, roleRedirect]);
 
   const geoRestaurants = useMemo(() => {
-    return [...restaurants, ...discoveredRestaurants].filter(
+    return mergeNearbyCatalogue(restaurants, discoveredRestaurants).filter(
       (restaurant) => restaurant?.hasValidCoordinates
     );
   }, [restaurants, discoveredRestaurants]);
@@ -702,6 +699,21 @@ export default function MapScreen() {
           style={styles.map}
           showsUserLocation={!!location}
           showsMyLocationButton
+          onRegionChangeComplete={handleMapRegionChange}
+          {...(Platform.OS === 'web'
+            ? {
+                userLocation: location,
+                onRecenterPress: handleRefresh,
+                accessibilityLabels: {
+                  zoomIn: t('map.zoomIn'),
+                  zoomOut: t('map.zoomOut'),
+                  recenter: t('map.recenter'),
+                  userLocation: t('map.userLocation'),
+                  openPlace: (name) => t('map.openPlace', { name }),
+                  cluster: (count) => t('map.markerCluster', { count }),
+                },
+              }
+            : {})}
           initialRegion={mapRegion}
         >
           {visibleRestaurants.map((restaurant) => (
@@ -711,6 +723,7 @@ export default function MapScreen() {
                 latitude: restaurant.latitude,
                 longitude: restaurant.longitude,
               }}
+              title={restaurant.name}
               pinColor="#C8331A"
             >
               <Callout tooltip onPress={() => openRestaurant(restaurant)}>
@@ -741,6 +754,7 @@ export default function MapScreen() {
                 latitude: grocery.latitude,
                 longitude: grocery.longitude,
               }}
+              title={grocery.name}
               pinColor="#084424"
             >
               <Callout tooltip onPress={() => openGrocery(grocery)}>
@@ -772,6 +786,7 @@ export default function MapScreen() {
                 latitude: business.latitude,
                 longitude: business.longitude,
               }}
+              title={business.name}
               pinColor="#084424"
             >
               <Callout tooltip onPress={() => openGrocery(business)}>
@@ -800,7 +815,7 @@ export default function MapScreen() {
         {visibleRestaurants.length === 0 &&
           visibleGroceries.length === 0 &&
           visibleBusinesses.length === 0 && (
-          <View style={styles.mapOverlayEmpty}>
+          <View pointerEvents="none" style={styles.mapOverlayEmpty}>
             {nearbyPlacesLoading ? (
               <ActivityIndicator size="large" color="#EAB02F" />
             ) : (

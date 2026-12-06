@@ -7,12 +7,11 @@ const read = (...p) => fs.readFileSync(path.join(__dirname, '..', ...p), 'utf8')
 const service = read('services', 'placeService.js');
 const explore = read('app', '(tabs)', 'explore.js');
 
-test('zone élargie automatiquement quand il y a peu de résultats', () => {
-  assert.match(service, /getNearbyPlacesAdaptive/);
-  assert.match(service, /MIN_ADAPTIVE_RESULTS = 10/);
-  assert.match(service, /NEARBY_RADIUS_OPTIONS\.filter\(\(km\) => km >= requested\)/);
-  assert.match(explore, /getNearbyPlacesAdaptive\(/);
-  assert.match(explore, /explore\.zoneExpanded/);
+test('Explorer utilise le rayon choisi et propose le rayon suivant au clic', () => {
+  assert.doesNotMatch(service, /getNearbyPlacesAdaptive/);
+  assert.match(explore, /getNearbyPlaces\(\{[\s\S]*?radius: radiusKm/);
+  assert.match(explore, /getNearbyRestaurants\(\{[\s\S]*?maxDistance: radiusKm/);
+  assert.match(explore, /onPress=\{\(\) => handleDistanceChange\(nextRadius\)\}/);
 });
 
 test('ouverts d\'abord, puis le plus proche à égalité', () => {
@@ -23,7 +22,7 @@ test('ouverts d\'abord, puis le plus proche à égalité', () => {
 test('le message d\'élargissement existe dans les 6 langues', () => {
   for (const l of ['de', 'en', 'es', 'fr', 'it', 'zh']) {
     const json = JSON.parse(read('i18n', 'locales', `${l}.json`));
-    assert.ok(json.explore.zoneExpanded.includes('{{km}}'), l);
+    assert.ok(json.explore.expandRadius.includes('{{km}}'), l);
   }
 });
 
