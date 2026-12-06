@@ -38,10 +38,11 @@ const tintFor = (name) => {
  * Utilisé par les cartes compactes de l'annuaire.
  */
 export function PlaceLogo({ place, size = 84 }) {
-  if (place?.logoUrl || place?.website) {
+  const logoUrl = place?.logoUrl || place?.logo;
+  if (logoUrl || place?.website) {
     return (
       <PlaceBrandMark
-        logoUrl={place?.logoUrl}
+        logoUrl={logoUrl}
         website={place?.website}
         category={place?.category}
         size={size}

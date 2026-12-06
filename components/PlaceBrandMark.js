@@ -60,7 +60,7 @@ export default function PlaceBrandMark({
       {imageUri ? (
         <Image
           source={{ uri: imageUri }}
-          style={{ width: size * 0.78, height: size * 0.78 }}
+          style={{ width: '100%', height: '100%' }}
           contentFit="contain"
           cachePolicy="memory-disk"
           transition={120}

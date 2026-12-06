@@ -894,7 +894,7 @@
     "noResultsText": "Versuche ein anderes Stichwort oder ändere den Filter.",
     "noRestaurantsText": "Noch kein Partner verfügbar. Lade die Liste neu oder überprüfe das Backend.",
     "publicSearchLoading": "Afrikanische Geschäfte in deiner Nähe werden gesucht …",
-    "zoneExpanded": "Wenige Treffer: Suchradius auf {{km}} km erweitert",
+    "expandRadius": "Im Umkreis von {{km}} km suchen",
     "distance": "Entfernung",
     "distanceOption": "Im Umkreis von {{distance}} km suchen",
     "nearbyPermissionText": "Annemasse-Vorschau im Umkreis von {{distance}} km. Aktiviere den Standort, um in deiner Umgebung zu suchen.",
@@ -2442,6 +2442,7 @@
     "linksTitle": "Rechtliche Hinweise"
   },
   "landing": {
+    "nearbyDescription": "Auf der Partnerseite finden Sie die Speisekarte oder den Katalog. Das Verzeichnis zeigt auch weitere afrikanische Geschäfte in der Nähe.",
     "trustSecure": "Sichere Zahlung über Stripe",
     "stepsEyebrow": "SO FUNKTIONIERT’S",
     "stepsTitle": "Drei Schritte zu einer Mahlzeit, die nach Zuhause schmeckt",

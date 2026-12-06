@@ -61,7 +61,7 @@ export default function PublicPlaceScreen() {
       : place.category === 'african-grocery'
         ? t('publicPlace.grocery')
         : t('publicPlace.business');
-  const catalogueUrl = place.menuUrl || place.website;
+  const catalogueUrl = place.menuUrl;
   const catalogueAction = ['restaurant', 'african-fast-food'].includes(place.category)
     ? t('publicPlace.viewMenu')
     : t('publicPlace.viewCatalog');

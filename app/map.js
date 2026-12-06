@@ -14,9 +14,9 @@ import * as Location from 'expo-location';
 import { Ionicons } from '@expo/vector-icons';
 import FadeInView from '../components/FadeInView';
 import {
-  getAllRestaurants,
   getNearbyRestaurants,
 } from '../services/restaurantService';
+import { mergeNearbyCatalogue } from '../services/nearbyCatalogue';
 import { getNearbyPlaces } from '../services/placeService';
 import {
   DEFAULT_NEARBY_CENTER,
@@ -325,26 +325,7 @@ export default function MapScreen() {
   const fetchNearbyPlaces = useCallback(async (coords, radiusKm) => {
     const requestId = ++nearbyPlacesRequestIdRef.current;
 
-    if (!coords) {
-      setNearbyPlacesLoading(false);
-      setDiscoveredRestaurants([]);
-      setGroceries([]);
-      setBusinesses([]);
-      setNearbyPlacesLoadFailed(false);
-      try {
-        // Keep the saved restaurant locations visible if GPS permission is off.
-        const data = await getAllRestaurants();
-        setRestaurants(
-          extractRestaurantsFromResponse(data)
-            .map(normalizeRestaurant)
-            .filter((item) => item?._id && item.hasValidCoordinates)
-        );
-      } catch (error) {
-        console.log('Erreur restaurants sans position GPS :', error);
-        setRestaurants([]);
-      }
-      return;
-    }
+    const center = coords || DEFAULT_NEARBY_CENTER;
 
     setNearbyPlacesLoading(true);
     setNearbyPlacesLoadFailed(false);
@@ -354,8 +335,8 @@ export default function MapScreen() {
     setBusinesses([]);
 
     const partnerRestaurantsPromise = getNearbyRestaurants({
-        latitude: coords.latitude,
-        longitude: coords.longitude,
+        latitude: center.latitude,
+        longitude: center.longitude,
         maxDistance: radiusKm,
       });
 
@@ -363,8 +344,8 @@ export default function MapScreen() {
     // OpenStreetMap discovery continues in the background so an overloaded
     // upstream service cannot hold the whole screen behind a spinner.
     getNearbyPlaces({
-        latitude: coords.latitude,
-        longitude: coords.longitude,
+        latitude: center.latitude,
+        longitude: center.longitude,
         radius: radiusKm,
       })
       .then((payload) => {
@@ -388,7 +369,7 @@ export default function MapScreen() {
             .map((business) => normalizeGrocery(business, t('map.africanBusinessLabel')))
             .filter((item) => item?.id && item.hasValidCoordinates)
         );
-        setNearbyPlacesLoadFailed(false);
+        setNearbyPlacesLoadFailed(payload?.partial === true);
       })
       .catch((error) => {
         if (nearbyPlacesRequestIdRef.current !== requestId) return;
@@ -462,7 +443,7 @@ export default function MapScreen() {
   }, [initializeMap, roleRedirect]);
 
   const geoRestaurants = useMemo(() => {
-    return [...restaurants, ...discoveredRestaurants].filter(
+    return mergeNearbyCatalogue(restaurants, discoveredRestaurants).filter(
       (restaurant) => restaurant?.hasValidCoordinates
     );
   }, [restaurants, discoveredRestaurants]);
