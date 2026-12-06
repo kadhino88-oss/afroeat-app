@@ -433,6 +433,22 @@ export default function MapScreen() {
     }
   }, [fetchNearbyPlaces, searchCenter, selectedDistance]);
 
+  const handleMapRegionChange = useCallback((region) => {
+    const latitude = normalizeNumber(region?.latitude, null);
+    const longitude = normalizeNumber(region?.longitude, null);
+    if (latitude === null || longitude === null) return;
+
+    const movedEnough =
+      Math.abs(latitude - searchCenter.latitude) > 0.0001 ||
+      Math.abs(longitude - searchCenter.longitude) > 0.0001;
+    if (!movedEnough) return;
+
+    const center = { latitude, longitude };
+    setSearchCenter(center);
+    setUsingDefaultArea(false);
+    fetchNearbyPlaces(center, selectedDistance);
+  }, [fetchNearbyPlaces, searchCenter, selectedDistance]);
+
   useEffect(() => {
     if (roleRedirect) return undefined;
 
@@ -683,6 +699,21 @@ export default function MapScreen() {
           style={styles.map}
           showsUserLocation={!!location}
           showsMyLocationButton
+          onRegionChangeComplete={handleMapRegionChange}
+          {...(Platform.OS === 'web'
+            ? {
+                userLocation: location,
+                onRecenterPress: handleRefresh,
+                accessibilityLabels: {
+                  zoomIn: t('map.zoomIn'),
+                  zoomOut: t('map.zoomOut'),
+                  recenter: t('map.recenter'),
+                  userLocation: t('map.userLocation'),
+                  openPlace: (name) => t('map.openPlace', { name }),
+                  cluster: (count) => t('map.markerCluster', { count }),
+                },
+              }
+            : {})}
           initialRegion={mapRegion}
         >
           {visibleRestaurants.map((restaurant) => (
@@ -692,6 +723,7 @@ export default function MapScreen() {
                 latitude: restaurant.latitude,
                 longitude: restaurant.longitude,
               }}
+              title={restaurant.name}
               pinColor="#C8331A"
             >
               <Callout tooltip onPress={() => openRestaurant(restaurant)}>
@@ -722,6 +754,7 @@ export default function MapScreen() {
                 latitude: grocery.latitude,
                 longitude: grocery.longitude,
               }}
+              title={grocery.name}
               pinColor="#084424"
             >
               <Callout tooltip onPress={() => openGrocery(grocery)}>
@@ -753,6 +786,7 @@ export default function MapScreen() {
                 latitude: business.latitude,
                 longitude: business.longitude,
               }}
+              title={business.name}
               pinColor="#084424"
             >
               <Callout tooltip onPress={() => openGrocery(business)}>
@@ -781,7 +815,7 @@ export default function MapScreen() {
         {visibleRestaurants.length === 0 &&
           visibleGroceries.length === 0 &&
           visibleBusinesses.length === 0 && (
-          <View style={styles.mapOverlayEmpty}>
+          <View pointerEvents="none" style={styles.mapOverlayEmpty}>
             {nearbyPlacesLoading ? (
               <ActivityIndicator size="large" color="#EAB02F" />
             ) : (
