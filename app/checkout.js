@@ -426,7 +426,7 @@ export default function CheckoutScreen() {
   }, []);
 
   const handleGoToLogin = useCallback(() => {
-    router.push('/auth/role');
+    router.push({ pathname: '/auth/login', params: { role: 'client', intent: 'checkout' } });
   }, []);
 
   const handleGoToExplore = useCallback(() => {
@@ -458,7 +458,7 @@ export default function CheckoutScreen() {
         t('checkout.alertLoginRequiredBody')
       );
 
-      router.push('/auth/role');
+      router.push({ pathname: '/auth/login', params: { role: 'client', intent: 'checkout' } });
       return;
     }
 

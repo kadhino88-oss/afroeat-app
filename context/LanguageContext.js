@@ -84,6 +84,12 @@ export function LanguageProvider({ children }) {
     };
   }, []);
 
+  useEffect(() => {
+    if (typeof document !== 'undefined' && document.documentElement) {
+      document.documentElement.lang = language;
+    }
+  }, [language]);
+
   const setLanguage = useCallback(async (nextLanguage) => {
     if (!SUPPORTED_LANGUAGES.includes(nextLanguage)) {
       return;
