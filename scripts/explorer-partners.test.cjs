@@ -10,8 +10,8 @@ const explore = fs.readFileSync(path.join(root, 'app', '(tabs)', 'explore.js'), 
 const webHome = fs.readFileSync(path.join(root, 'app', 'index.web.js'), 'utf8');
 const nativeHome = fs.readFileSync(path.join(root, 'app', '(tabs)', 'index.js'), 'utf8');
 
-test('le bouton Commander ouvre les partenaires sans masquer définitivement l\'annuaire', () => {
-  assert.match(webHome, /openExplorer\('Africaine', '', true\)/);
+test('le web ouvre le catalogue sans exclure l’annuaire', () => {
+  assert.match(webHome, /openExplorer\('Africaine'\)/);
   assert.match(webHome, /if \(partnersOnly\) params\.partners = '1'/);
   assert.match(nativeHome, /category=restaurants&partners=1/);
   assert.match(explore, /routeParams\.partners/);
@@ -23,8 +23,7 @@ test('Explorer préserve les annuaires mais privilégie les établissements part
   assert.match(explore, /const matchesPartner = !partnersOnly \|\| !isPublicDirectoryPlace\(item\)/);
   assert.match(explore, /matchesQuery && matchesFilter && matchesAvailability && matchesPartner/);
   assert.match(explore, /if \(aDirectory !== bDirectory\) return aDirectory - bDirectory/);
-  assert.match(explore, /!isPublicPlace \? \(/);
-  assert.match(explore, /explore\.partnerBadge/);
+  assert.doesNotMatch(explore, /explore\.partnerBadge/);
 });
 
 test('La sélection restaurant ne se transforme pas en sélection de toutes les épiceries partenaires', () => {

@@ -306,7 +306,7 @@ export default function CartScreen() {
     }
 
     if (!isLoggedIn) {
-      router.push('/auth/role');
+      router.push({ pathname: '/auth/login', params: { role: 'client', intent: 'checkout' } });
       return;
     }
 

@@ -132,9 +132,9 @@ export default function WebDiscoveryHome() {
   // Le reste de l'accueil est rédigé en français : les nouveaux textes suivent, pour ne jamais mélanger deux langues
   // sur une même page (les traductions sont prêtes dans i18n/locales/*.json pour le jour où toute la page sera traduite).
   const tl = useCallback((key) => t(key, { lng: 'fr' }), [t]);
-  const [openFaq, setOpenFaq] = useState(0);
+  const [openFaq, setOpenFaq] = useState(-1);
   const faqItems = useMemo(
-    () => [1, 2, 3, 4, 5].map((n) => ({ question: tl(`landing.faq${n}Q`), answer: tl(`landing.faq${n}A`) })),
+    () => [4, 5].map((n) => ({ question: tl(`landing.faq${n}Q`), answer: tl(`landing.faq${n}A`) })),
     [tl]
   );
   const faqJsonLd = useMemo(
@@ -307,15 +307,11 @@ export default function WebDiscoveryHome() {
           <View style={[styles.heroShade, compact && styles.heroShadeCompact]} />
           <HeroVideo compact={compact} />
           <View style={[styles.heroCopy, compact && styles.heroCopyCompact]}>
-            <View style={styles.eyebrowRow}>
-              <View style={styles.eyebrowDot} />
-              <Text style={styles.eyebrow}>LES SAVEURS DE CHEZ NOUS, EN UN CLIC</Text>
-            </View>
             <Text role="heading" aria-level={1} style={[styles.heroTitle, compact && styles.heroTitleCompact]}>
               Les saveurs d’Afrique, <Text style={styles.heroTitleAccent}>à portée de clic.</Text>
             </Text>
             <Text style={styles.heroDescription}>
-              Commandez auprès des restaurants partenaires disponibles, ou découvrez les épiceries et commerces africains près de chez vous.
+              Restaurants, épiceries et boutiques africaines près de chez vous.
             </Text>
 
             <View style={[styles.searchForm, compact && styles.searchFormCompact]}>
@@ -342,12 +338,12 @@ export default function WebDiscoveryHome() {
             <View style={[styles.heroCtas, compact && styles.heroCtasCompact]}>
               <Pressable
                 style={styles.heroOrderButton}
-                onPress={() => openExplorer('Africaine', '', true)}
+                onPress={() => openExplorer('Africaine')}
                 accessibilityRole="button"
-                accessibilityLabel="Découvrir les restaurants partenaires pour commander"
+                accessibilityLabel="Voir les restaurants"
               >
                 <Ionicons name="restaurant-outline" size={18} color={COLORS.ink} />
-                <Text style={styles.heroOrderButtonText}>Voir les restaurants pour commander</Text>
+                <Text style={styles.heroOrderButtonText}>Voir les restaurants</Text>
                 <Ionicons name="arrow-forward" size={16} color={COLORS.ink} />
               </Pressable>
               <Pressable
@@ -355,21 +351,13 @@ export default function WebDiscoveryHome() {
                 onPress={() => router.push('/partner-apply')}
                 accessibilityRole="link"
               >
-                <Text style={styles.heroPartnerLinkText}>Vous êtes commerçant ? Rejoignez-nous</Text>
+                <Text style={styles.heroPartnerLinkText}>Devenir partenaire</Text>
               </Pressable>
             </View>
-            <Text style={styles.heroAvailabilityNote}>
-              La commande en ligne est proposée uniquement par les partenaires qui l’ont activée.
-            </Text>
-
             <Pressable style={styles.locationAction} onPress={findNearby} accessibilityRole="button">
               <Ionicons name="navigate-outline" size={16} color="#EAB02F" />
-              <Text style={styles.locationActionText}>Trouver les adresses africaines autour de moi</Text>
+              <Text style={styles.locationActionText}>Autour de moi</Text>
             </Pressable>
-          </View>
-          <View style={styles.heroImageCaption}>
-            <Ionicons name="restaurant-outline" size={16} color="#EAB02F" />
-            <Text style={styles.heroImageCaptionText}>Restaurants & commerces africains</Text>
           </View>
           <View style={styles.heroOrnament} />
         </View>
@@ -379,17 +367,8 @@ export default function WebDiscoveryHome() {
         </View>
 
         <View style={[styles.content, compact && styles.contentCompact]}>
-          <View style={[styles.trustRow, compact && styles.trustRowCompact]}>
-            <View style={styles.trustItem}><Ionicons name="earth-outline" size={19} color={COLORS.gold} /><Text style={styles.trustText}>Des cuisines de tout le continent</Text></View>
-            <View style={styles.trustItem}><Ionicons name="location-outline" size={19} color={COLORS.gold} /><Text style={styles.trustText}>Des adresses proches de vous</Text></View>
-            <View style={styles.trustItem}><Ionicons name="storefront-outline" size={19} color={COLORS.gold} /><Text style={styles.trustText}>Restaurants, épiceries & boutiques</Text></View>
-            <View style={styles.trustItem}><Ionicons name="shield-checkmark-outline" size={19} color={COLORS.gold} /><Text style={styles.trustText}>{tl('landing.trustSecure')}</Text></View>
-          </View>
-
           <View style={styles.sectionHeading}>
-            <Text style={styles.sectionEyebrow}>DÉCOUVREZ AFROEAT</Text>
-            <Text role="heading" aria-level={2} style={styles.sectionTitle}>Découvrez. Choisissez. <Text style={styles.sectionTitleAccent}>Commandez.</Text></Text>
-            <Text style={styles.sectionSubtitle}>Commandez chez les restaurants partenaires proposant ce service et explorez l’annuaire des commerces africains de votre région.</Text>
+            <Text role="heading" aria-level={2} style={styles.sectionTitle}>Explorer par catégorie</Text>
           </View>
 
           <Reveal delay={80}><View style={[styles.offerGrid, compact && styles.offerGridCompact, tablet && styles.offerGridTablet]}>
@@ -505,24 +484,7 @@ export default function WebDiscoveryHome() {
 
           <Reveal>
             <View style={styles.sectionHeading}>
-              <Text style={styles.sectionEyebrow}>{tl('landing.stepsEyebrow')}</Text>
-              <Text role="heading" aria-level={2} style={styles.sectionTitle}>{tl('landing.stepsTitle')}</Text>
-            </View>
-            <View style={[styles.stepsRow, compact && styles.stepsRowCompact]}>
-              {[1, 2, 3].map((n) => (
-                <View key={n} style={[styles.stepCard, compact && styles.stepCardCompact]}>
-                  <View style={styles.stepNumber}><Text style={styles.stepNumberText}>{n}</Text></View>
-                  <Text role="heading" aria-level={3} style={styles.stepTitle}>{tl(`landing.step${n}Title`)}</Text>
-                  <Text style={styles.stepText}>{tl(`landing.step${n}Text`)}</Text>
-                </View>
-              ))}
-            </View>
-          </Reveal>
-
-          <Reveal>
-            <View style={styles.sectionHeading}>
-              <Text style={styles.sectionEyebrow}>{tl('landing.faqEyebrow')}</Text>
-              <Text role="heading" aria-level={2} style={styles.sectionTitle}>{tl('landing.faqTitle')}</Text>
+              <Text role="heading" aria-level={2} style={styles.sectionTitle}>Questions fréquentes</Text>
             </View>
             <View style={styles.faqList}>
               {faqItems.map((item, index) => {
@@ -548,9 +510,8 @@ export default function WebDiscoveryHome() {
           <Reveal><View style={[styles.partnerBanner, compact && styles.partnerBannerCompact]}>
             <View style={styles.partnerBannerIcon}><Ionicons name="storefront-outline" size={26} color={COLORS.gold} /></View>
             <View style={styles.partnerBannerCopy}>
-              <Text style={styles.partnerBannerEyebrow}>VOUS ÊTES COMMERÇANT ?</Text>
-              <Text style={styles.partnerBannerTitle}>Développez votre activité avec AFROEAT.</Text>
-              <Text style={styles.partnerBannerText}>Restaurant, épicerie, salon ou boutique afro ? Déposez votre candidature pour rejoindre notre plateforme. Notre équipe étudie chaque demande.</Text>
+              <Text style={styles.partnerBannerTitle}>Vous êtes commerçant ?</Text>
+              <Text style={styles.partnerBannerText}>Proposez votre établissement sur AfroEat.</Text>
             </View>
             <Pressable style={styles.partnerBannerButton} onPress={() => router.push('/partner-apply')} accessibilityRole="link">
               <Text style={styles.partnerBannerButtonText}>Déposer ma candidature</Text>
@@ -560,7 +521,7 @@ export default function WebDiscoveryHome() {
         </View>
 
         <View style={[styles.footer, compact && styles.footerCompact]}>
-          <View style={styles.footerBrand}><Text style={styles.footerBrandName}>AFROEAT</Text><Text style={styles.footerTagline}>Les saveurs de chez nous, chez vous.</Text></View>
+          <View style={styles.footerBrand}><Text style={styles.footerBrandName}>AFROEAT</Text></View>
           <View style={styles.footerLinks}>
             <Link href="/(tabs)/explore" style={styles.footerLink}>Restaurants</Link>
             <Link href={{ pathname: '/(tabs)/explore', params: { category: 'Épicerie' } }} style={styles.footerLink}>Épiceries</Link>
@@ -572,19 +533,6 @@ export default function WebDiscoveryHome() {
           <Text style={styles.footerCopy}>© {new Date().getFullYear()} AFROEAT</Text>
         </View>
       </ScrollView>
-
-      {compact ? (
-        <View style={styles.stickyCta} pointerEvents="box-none">
-          <Pressable
-            style={styles.stickyCtaButton}
-            onPress={() => openExplorer('Africaine', '', true)}
-            accessibilityRole="button"
-          >
-            <Text style={styles.stickyCtaText}>{tl('landing.stickyCta')}</Text>
-            <Ionicons name="arrow-forward" size={17} color={COLORS.ink} />
-          </Pressable>
-        </View>
-      ) : null}
 
       {notice ? (
         <View style={styles.notice} accessibilityRole="alert"><Ionicons name="information-circle-outline" size={18} color="#EAB02F" /><Text style={styles.noticeText}>{notice}</Text></View>
@@ -616,8 +564,6 @@ const styles = StyleSheet.create({
   accountPlaceholderCompact: { width: 110, height: 42 },
   scrollContent: { width: '100%', alignItems: 'center' },
   scrollContentCompact: { paddingBottom: 84 },
-  loading: { flex: 1, minHeight: 500, justifyContent: 'center', alignItems: 'center', gap: 12, backgroundColor: COLORS.paper },
-  loadingText: { color: COLORS.muted, fontSize: 14 },
   header: { width: '100%', maxWidth: 1440, minHeight: 82, paddingHorizontal: 36, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: 1, borderBottomColor: COLORS.border, backgroundColor: COLORS.paper, zIndex: 5 },
   headerCompact: { minHeight: 68, paddingHorizontal: 16 },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 11, minWidth: 185 },
@@ -646,9 +592,6 @@ const styles = StyleSheet.create({
   heroShade: { position: 'absolute', top: 0, bottom: 0, right: '25%', width: '30%', backgroundColor: 'rgba(8,68,36,0.64)' },
   heroShadeCompact: { left: 0, right: 0, width: '100%', backgroundColor: 'rgba(8,68,36,0.6)' },
   heroCopy: { width: '60%', maxWidth: 760, zIndex: 2 },
-  eyebrowRow: { flexDirection: 'row', alignItems: 'center', gap: 9, marginBottom: 19 },
-  eyebrowDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: COLORS.goldLight },
-  eyebrow: { fontSize: 10, letterSpacing: 2, color: COLORS.goldLight, fontWeight: '800' },
   heroTitle: { maxWidth: 720, fontSize: 58, lineHeight: 66, color: COLORS.cream, fontFamily: BrandFonts.display, letterSpacing: -1.5 },
   heroTitleAccent: { color: COLORS.goldLight, fontStyle: 'italic' },
   heroDescription: { maxWidth: 570, marginTop: 16, color: '#F3E7CA', fontSize: 15, lineHeight: 25 },
@@ -663,34 +606,16 @@ const styles = StyleSheet.create({
   heroOrderButtonText: { flexShrink: 1, color: COLORS.ink, fontSize: 12, fontWeight: '800' },
   heroPartnerLink: { minHeight: 42, justifyContent: 'center', paddingHorizontal: 5 },
   heroPartnerLinkText: { color: COLORS.cream, fontSize: 12, fontWeight: '700', textDecorationLine: 'underline' },
-  heroAvailabilityNote: { marginTop: 12, maxWidth: 520, color: '#F3E7CA', fontSize: 11, lineHeight: 17 },
   locationAction: { alignSelf: 'flex-start', marginTop: 17, paddingVertical: 7, flexDirection: 'row', alignItems: 'center', gap: 8 },
   locationActionText: { color: COLORS.cream, fontSize: 12, fontWeight: '700', textDecorationLine: 'underline' },
-  heroImageCaption: { position: 'absolute', bottom: 29, right: 45, flexDirection: 'row', alignItems: 'center', gap: 8, zIndex: 2 },
-  heroImageCaptionText: { color: COLORS.cream, fontSize: 11, fontWeight: '700' },
   heroOrnament: { position: 'absolute', width: 260, height: 260, borderRadius: 130, borderWidth: 1, borderColor: 'rgba(201,161,74,0.22)', right: '40%', top: -145 },
   content: { width: '100%', maxWidth: 1300, paddingHorizontal: 36 },
-  stepsRow: { marginTop: 26, flexDirection: 'row', gap: 20 },
-  stepsRowCompact: { flexDirection: 'column', gap: 14 },
-  stepCard: { flex: 1, padding: 24, borderRadius: 14, backgroundColor: COLORS.card, borderWidth: 1, borderColor: COLORS.border },
-  stepCardCompact: { flex: 0 },
-  stepNumber: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.cocoa },
-  stepNumberText: { color: COLORS.gold, fontSize: 17, fontWeight: '800' },
-  stepTitle: { marginTop: 14, color: COLORS.ink, fontFamily: BrandFonts.display, fontSize: 22, lineHeight: 28 },
-  stepText: { marginTop: 6, color: COLORS.muted, fontSize: 15, lineHeight: 23 },
   faqList: { marginTop: 22, maxWidth: 860, width: '100%', alignSelf: 'center' },
   faqItem: { borderBottomWidth: 1, borderBottomColor: COLORS.border },
   faqQuestion: { minHeight: 56, paddingVertical: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 16 },
   faqQuestionText: { flex: 1, color: COLORS.ink, fontSize: 17, lineHeight: 24, fontWeight: '700' },
   faqAnswer: { paddingBottom: 18, paddingRight: 36, color: COLORS.muted, fontSize: 15, lineHeight: 24 },
-  stickyCta: { position: 'fixed', left: 16, right: 16, bottom: 16, zIndex: 12, alignItems: 'center' },
-  stickyCtaButton: { minHeight: 52, width: '100%', maxWidth: 480, paddingHorizontal: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, borderRadius: 12, backgroundColor: COLORS.goldLight, shadowColor: '#000', shadowOpacity: 0.28, shadowRadius: 14, shadowOffset: { width: 0, height: 6 } },
-  stickyCtaText: { color: COLORS.ink, fontSize: 16, fontWeight: '800' },
   contentCompact: { paddingHorizontal: 20 },
-  trustRow: { paddingVertical: 25, flexDirection: 'row', justifyContent: 'space-around', flexWrap: 'wrap', gap: 16, borderBottomWidth: 1, borderBottomColor: COLORS.border },
-  trustRowCompact: { flexDirection: 'column', gap: 12 },
-  trustItem: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  trustText: { color: COLORS.ink, fontSize: 12, fontWeight: '700' },
   sectionHeading: { maxWidth: 740, marginTop: 70, marginBottom: 28 },
   sectionEyebrow: { color: COLORS.gold, fontSize: 10, fontWeight: '800', letterSpacing: 2 },
   sectionTitle: { marginTop: 9, color: COLORS.ink, fontFamily: BrandFonts.display, fontSize: 38, lineHeight: 45 },
@@ -729,11 +654,6 @@ const styles = StyleSheet.create({
   placeCard: { width: '31.8%', minWidth: 235, overflow: 'hidden', borderRadius: 10, borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.card, flexDirection: 'row', alignItems: 'center', paddingLeft: 14, paddingVertical: 12 },
   placeLogoWrap: { alignItems: 'center', justifyContent: 'center' },
   placeTypeInline: { color: COLORS.gold, fontSize: 9, fontWeight: '800', marginBottom: 4 },
-  placeImageWrap: { height: 145, position: 'relative', backgroundColor: '#F3E7CA' },
-  placeImage: { width: '100%', height: '100%' },
-  placeFallback: { width: '100%', height: '100%', alignItems: 'center', justifyContent: 'center' },
-  placeType: { position: 'absolute', left: 10, bottom: 10, paddingHorizontal: 9, paddingVertical: 6, borderRadius: 5, backgroundColor: COLORS.card },
-  placeTypeText: { color: COLORS.ink, fontSize: 9, fontWeight: '800' },
   placeBody: { flex: 1, padding: 13 },
   placeName: { color: COLORS.ink, fontFamily: BrandFonts.display, fontSize: 16 },
   placeAddress: { marginTop: 5, color: COLORS.muted, fontSize: 10 },
@@ -776,7 +696,6 @@ const styles = StyleSheet.create({
   partnerBannerCompact: { flexDirection: 'column', alignItems: 'flex-start', padding: 21 },
   partnerBannerIcon: { width: 54, height: 54, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.cream },
   partnerBannerCopy: { flex: 1 },
-  partnerBannerEyebrow: { color: COLORS.gold, fontSize: 9, fontWeight: '800', letterSpacing: 1.6 },
   partnerBannerTitle: { marginTop: 7, color: COLORS.ink, fontFamily: BrandFonts.display, fontSize: 21 },
   partnerBannerText: { marginTop: 5, color: COLORS.muted, fontSize: 11, lineHeight: 17 },
   partnerBannerButton: { minHeight: 43, paddingHorizontal: 15, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 7, backgroundColor: COLORS.goldLight },
@@ -784,7 +703,6 @@ const styles = StyleSheet.create({
   footer: { width: '100%', paddingHorizontal: 42, paddingVertical: 38, backgroundColor: COLORS.cocoa },
   footerCompact: { paddingHorizontal: 20 },
   footerBrandName: { color: COLORS.cream, fontSize: 17, fontWeight: '900', letterSpacing: 3 },
-  footerTagline: { marginTop: 6, color: '#606D5D', fontSize: 11 },
   footerLinks: { marginTop: 24, flexDirection: 'row', flexWrap: 'wrap', gap: 21 },
   footerLink: { color: '#F3E7CA', fontSize: 10 },
   footerCopy: { marginTop: 24, paddingTop: 16, borderTopWidth: 1, borderTopColor: '#0D1C11', color: '#606D5D', fontSize: 9 },

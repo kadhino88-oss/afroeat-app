@@ -111,7 +111,7 @@ test('robots.txt : tout est ouvert sauf les espaces privés, et le sitemap est a
 
 test('sitemap : adresses uniques, sur le domaine canonique, sans espace privé', () => {
   const urls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]);
-  assert.ok(urls.length >= 4);
+  assert.ok(urls.length >= 3);
   assert.equal(new Set(urls).size, urls.length, 'adresses en double');
   for (const url of urls) {
     assert.ok(url.startsWith(`${origin}/`), `${url} hors du domaine canonique`);
@@ -122,10 +122,10 @@ test('sitemap : adresses uniques, sur le domaine canonique, sans espace privé',
 
 test('page d\'accueil : un seul titre de niveau 1, des sous-titres, FAQ structurée, vrais liens dans le pied de page', () => {
   assert.equal((landing.match(/aria-level=\{1\}/g) || []).length, 1);
-  assert.ok((landing.match(/aria-level=\{2\}/g) || []).length >= 4);
+  assert.ok((landing.match(/aria-level=\{2\}/g) || []).length >= 3);
   assert.match(landing, /'@type': 'FAQPage'/);
   assert.match(landing, /<Link href=/);
-  assert.match(landing, /tl\('landing\.stickyCta'\)/);
+  assert.doesNotMatch(landing, /landing\.stickyCta/);
   // Une page en français : les nouveaux textes restent en français (pas de mélange de langues).
   assert.match(landing, /t\(key, \{ lng: 'fr' \}\)/);
   assert.doesNotMatch(landing, /\{t\('landing\./);
@@ -215,10 +215,9 @@ test('vidéo d\'accueil : budget de poids, fichiers présents, repli sans vidéo
 
 test('textes de la page : toutes les clés « landing » existent dans les six langues', () => {
   const used = new Set([...landing.matchAll(/tl\('landing\.([A-Za-z0-9]+)'\)/g)].map((m) => m[1]));
-  for (const n of [1, 2, 3]) { used.add(`step${n}Title`); used.add(`step${n}Text`); }
-  for (const n of [1, 2, 3, 4, 5]) { used.add(`faq${n}Q`); used.add(`faq${n}A`); }
+  for (const n of [4, 5]) { used.add(`faq${n}Q`); used.add(`faq${n}A`); }
   used.add('soundOn'); used.add('soundOff');
-  assert.ok(used.size >= 20);
+  assert.ok(used.size >= 6);
   for (const lang of ['fr', 'en', 'de', 'es', 'it', 'zh']) {
     const block = JSON.parse(read('i18n', 'locales', `${lang}.json`)).landing || {};
     for (const key of used) assert.ok(typeof block[key] === 'string' && block[key].length > 1, `${lang}.landing.${key} manquant`);

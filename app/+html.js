@@ -38,7 +38,7 @@ export default function Root({ children }) {
         <title>AfroEat – Restaurants et commerces africains près de chez vous</title>
         <meta
           name="description"
-          content="Commandez auprès de restaurants africains partenaires (livraison ou à emporter, paiement sécurisé) et trouvez épiceries et boutiques afro près de chez vous."
+          content="Trouvez des restaurants, des épiceries et des boutiques africaines près de chez vous."
         />
         <meta name="theme-color" content="#084424" />
         <meta name="robots" content="index, follow, max-image-preview:large" />
@@ -49,7 +49,7 @@ export default function Root({ children }) {
         <meta property="og:title" content="AfroEat – Les saveurs d’Afrique, à portée de clic" />
         <meta
           property="og:description"
-          content="Restaurants partenaires, épiceries et commerces africains près de chez vous. Paiement sécurisé, livraison ou à emporter."
+          content="Restaurants, épiceries et commerces africains près de chez vous."
         />
         <meta property="og:image" content={`${SITE_URL}/og-image.jpg`} />
         <meta property="og:image:width" content="1200" />
@@ -57,7 +57,7 @@ export default function Root({ children }) {
         <meta property="og:image:alt" content="AfroEat – Les saveurs de chez nous, chez vous" />
         <meta name="twitter:card" content="summary_large_image" />
         <meta name="twitter:title" content="AfroEat – Les saveurs d’Afrique, à portée de clic" />
-        <meta name="twitter:description" content="Restaurants partenaires, épiceries et commerces africains près de chez vous." />
+        <meta name="twitter:description" content="Restaurants, épiceries et commerces africains près de chez vous." />
         <meta name="twitter:image" content={`${SITE_URL}/og-image.jpg`} />
 
         <link rel="apple-touch-icon" href="/icon-512.png" />

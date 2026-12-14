@@ -830,6 +830,9 @@ export default function RestaurantScreen() {
                   styles.buttonPressed,
                 item?.available === false && styles.addBtnDisabled,
               ]}
+              accessibilityRole="button"
+              accessibilityLabel={t('restaurant.addItemToCart', { item: item.name })}
+              accessibilityState={{ disabled: isAdding || item?.available === false, busy: isAdding }}
               onPress={() => handleAddToCart(item)}
               disabled={isAdding || item?.available === false}
             >

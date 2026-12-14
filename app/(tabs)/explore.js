@@ -1387,9 +1387,6 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
               {t('explore.resultsSubtitle', { count: directoryItems.length })}
               {publicPlacesLoading ? ` · ${t('explore.publicSearchLoading')}` : ''}
             </Text>
-            {partnersOnly ? (
-              <Text style={styles.resultsSubtitle}>{t('explore.partnersOnlyHint')}</Text>
-            ) : null}
             {expandedRadius ? (
               <Text style={styles.resultsSubtitle}>
                 {t('explore.zoneExpanded', { km: expandedRadius })}
@@ -1519,12 +1516,6 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
               {item?.cuisine || publicPlaceType}
             </Text>
 
-            {!isPublicPlace ? (
-              <View style={styles.partnerLabelRow}>
-                <Ionicons name="checkmark-circle" size={14} color="#084424" />
-                <Text style={styles.partnerLabelText}>{t('explore.partnerBadge')}</Text>
-              </View>
-            ) : null}
 
             <View style={styles.cardMetaRow}>
               <Ionicons name="location-outline" size={14} color="#606D5D" />
@@ -1596,7 +1587,7 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
     <FadeInView style={styles.container}>
       <PageHead
         title="Explorer les restaurants et commerces africains | AfroEat"
-        description="Parcourez les restaurants, épiceries et boutiques africains près de chez vous et commandez auprès des partenaires qui proposent la commande en ligne."
+        description="Parcourez les restaurants, épiceries et boutiques africains près de chez vous."
       />
       <StatusBar barStyle="dark-content" backgroundColor="#FBF6EC" />
 
@@ -2209,8 +2200,6 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
 
-  partnerLabelRow: { marginTop: 7, flexDirection: 'row', alignItems: 'center', gap: 5 },
-  partnerLabelText: { fontSize: 11, fontWeight: '700', color: '#084424' },
 
   cardMetaRow: {
     flexDirection: 'row',
