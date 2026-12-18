@@ -122,27 +122,35 @@ const createTimeoutSignal = (timeoutMs = DEFAULT_TIMEOUT) => {
   };
 };
 
-const parseResponseBody = async (response) => {
-  const contentType = response?.headers?.get('content-type') || '';
+const invalidResponse = () => Object.assign(
+  new Error('Le serveur a renvoyé une réponse incomplète ou illisible. Réessaie.'),
+  { code: 'API_INVALID_RESPONSE' }
+);
+
+const parseResponseBody = async (response, method) => {
+  if (method === 'HEAD' || [204, 205].includes(response.status)) {
+    return null;
+  }
+
+  const contentType = (response?.headers?.get('content-type') || '').toLowerCase();
+  const isJson = /(?:\/|\+)json(?:\s*;|\s*$)/.test(contentType);
+  const text = await response.text();
+
+  // An intermediary can return a maintenance/error page even with HTTP 200.
+  // Never display its HTML or mistake it for successful API data.
+  if (contentType.includes('text/html') || /^\s*<(?:!doctype\s+html|html|head|body)(?:\s|>)/i.test(text)) {
+    if (response.ok) throw invalidResponse();
+    return null;
+  }
 
   try {
-    if (contentType.includes('application/json')) {
-      return await response.json();
-    }
-
-    const text = await response.text();
-
-    if (!text) {
+    return JSON.parse(text);
+  } catch {
+    if (isJson) {
+      if (response.ok) throw invalidResponse();
       return null;
     }
-
-    try {
-      return JSON.parse(text);
-    } catch {
-      return text;
-    }
-  } catch {
-    return null;
+    return text || null;
   }
 };
 
@@ -228,8 +236,8 @@ const normalizeSuccessResponse = (data, response) => {
   return data;
 };
 
-const handleResponse = async (response) => {
-  const data = await parseResponseBody(response);
+const handleResponse = async (response, method) => {
+  const data = await parseResponseBody(response, method);
 
   if (!response.ok) {
     const message = extractErrorMessage(response, data);
@@ -270,14 +278,16 @@ const request = async (
     isJson = true,
     headers = {},
     timeout = DEFAULT_TIMEOUT,
-    retries = method === 'GET' ? 1 : 0,
+    retries = 1,
   } = {}
 ) => {
   const url = buildUrl(endpoint);
   if (normalizeToken(token) && !isTokenAllowedForUrl(url, API_BASE_URL)) {
     throw new Error("Refus d'envoyer la session à un serveur non autorisé.");
   }
-  const maxRetries = Math.max(0, Math.min(1, Number(retries) || 0));
+  const readOnly = ['GET', 'HEAD'].includes(method);
+  // Never implicitly repeat a mutation after an ambiguous network result.
+  const maxRetries = readOnly ? Math.max(0, Math.min(1, Number(retries) || 0)) : 0;
   let attempt = 0;
 
   while (true) {
@@ -295,14 +305,12 @@ const request = async (
       }
 
       const response = await fetch(url, options);
-      return await handleResponse(response);
+      return await handleResponse(response, method);
     } catch (error) {
-      const isTimeout = error?.name === 'AbortError';
-      const errorMessage = error?.message?.toLowerCase?.() || '';
-      const isNetworkFailure =
-        errorMessage === 'network request failed' ||
-        errorMessage.includes('failed to fetch') ||
-        errorMessage.includes('network');
+      const isTimeout = signal.aborted || error?.name === 'AbortError';
+      const errorMessage = String(error?.message || '').toLowerCase();
+      const isNetworkFailure = !error?.status && error?.code !== 'API_INVALID_RESPONSE' &&
+        /network request failed|networkerror|failed to fetch|fetch failed|load failed|^terminated$/.test(errorMessage);
       const isTransientServerError = [502, 503, 504].includes(
         Number(error?.status)
       );
@@ -338,8 +346,8 @@ const request = async (
       if (unauthorizedHandler && isSessionRejectedError(error, token, url)) {
         try {
           unauthorizedHandler();
-        } catch (handlerError) {
-          console.log('Erreur unauthorizedHandler:', handlerError);
+        } catch {
+          console.warn('Échec du traitement de la session expirée.');
         }
       }
 

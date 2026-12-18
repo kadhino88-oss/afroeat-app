@@ -457,6 +457,7 @@ export default function LoginScreen() {
               <TextInput
                 style={styles.input}
                 value={email}
+                accessibilityLabel={t('auth.login.emailLabel')}
                 onChangeText={setEmail}
                 placeholder="nom@email.com"
                 placeholderTextColor="#606D5D"
@@ -482,6 +483,7 @@ export default function LoginScreen() {
               <TextInput
                 style={styles.input}
                 value={password}
+                accessibilityLabel={t('auth.login.passwordLabel')}
                 onChangeText={setPassword}
                 placeholder={t('auth.login.passwordPlaceholder')}
                 placeholderTextColor="#606D5D"
@@ -498,6 +500,8 @@ export default function LoginScreen() {
 
               <Pressable
                 onPress={() => setShowPassword((prev) => !prev)}
+                accessibilityRole="button"
+                accessibilityLabel={t(showPassword ? 'auth.login.hidePassword' : 'auth.login.showPassword')}
                 style={({ pressed }) => [styles.eyeButton, pressed && styles.buttonPressed]}
                 disabled={submitting}
               >
@@ -793,7 +797,11 @@ const styles = StyleSheet.create({
   },
 
   eyeButton: {
-    marginLeft: 8,
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: 4,
   },
 
   primaryButton: {

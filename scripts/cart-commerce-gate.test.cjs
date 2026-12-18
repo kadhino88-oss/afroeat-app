@@ -1,0 +1,13 @@
+'use strict';
+const fs = require('node:fs');
+const assert = require('node:assert/strict');
+const test = require('node:test');
+const source = fs.readFileSync('app/cart.js', 'utf8');
+
+test('a saved basket checks ordering availability on focus and only explicit true unlocks the CTA', () => {
+  assert.match(source, /useFocusEffect\([\s\S]+?apiGet\(API_ENDPOINTS.restaurants.commerceStatus\)/);
+  assert.match(source, /readMarketplaceCommerceStatus\(payload\)/);
+  assert.match(source, /canStartCheckout = commerceStatus === 'open'/);
+  assert.match(source, /handleCheckout = useCallback\(\(\) => \{\s*if \(!canStartCheckout/);
+  assert.match(source, /\{canStartCheckout \? \([\s\S]+?onPress=\{handleCheckout\}[\s\S]+?restaurant.onlineOrderComingSoon/);
+});

@@ -17,6 +17,7 @@ import { Image } from 'expo-image';
 import RestaurantReviews from '../../components/RestaurantReviews';
 import MerchantLogo from '../../components/MerchantLogo';
 import { restaurantLogo } from '../../services/merchantBrand';
+import { canOrderAtRestaurant, readMarketplaceCommerceStatus } from '../../services/marketplaceCommerce';
 import { useLocalSearchParams, useFocusEffect, router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { apiGet } from '../../services/apiClient';
@@ -404,6 +405,8 @@ export default function RestaurantScreen() {
   const getTotalItems = cart.getTotalItems;
 
   const [restaurant, setRestaurant] = useState(null);
+  const [commerceStatus, setCommerceStatus] = useState('checking');
+  const canOrderHere = canOrderAtRestaurant(commerceStatus, restaurant);
   const [menu, setMenu] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -525,6 +528,23 @@ export default function RestaurantScreen() {
 
   useFocusEffect(
     useCallback(() => {
+      if (!id) return undefined;
+      let active = true;
+      setCommerceStatus('checking');
+      // The catalogue stays usable while the independent ordering check loads.
+      apiGet(API_ENDPOINTS.restaurants.commerceStatus)
+        .then((payload) => {
+          if (active) setCommerceStatus(readMarketplaceCommerceStatus(payload));
+        })
+        .catch(() => {
+          if (active) setCommerceStatus('unavailable');
+        });
+      return () => { active = false; };
+    }, [id])
+  );
+
+  useFocusEffect(
+    useCallback(() => {
       if (!token || !id || favoriteRole !== 'client') {
         setIsFavorite(false);
         return undefined;
@@ -619,7 +639,9 @@ export default function RestaurantScreen() {
         return;
       }
 
-      if (!restaurant?.isOpen) {
+      if (commerceStatus !== 'open') return;
+
+      if (!canOrderHere) {
         Alert.alert(
           t('restaurant.closedTitle'),
           t('restaurant.closedBody')
@@ -666,7 +688,7 @@ export default function RestaurantScreen() {
         setAddingId(null);
       }
     },
-    [addToCart, restaurant, addingId, t]
+    [addToCart, restaurant, addingId, canOrderHere, commerceStatus, t]
   );
 
   /**
@@ -826,7 +848,7 @@ export default function RestaurantScreen() {
               </View>
             </View>
 
-            <Pressable
+            {canOrderHere && <Pressable
               style={({ pressed }) => [
                 styles.addBtn,
                 (pressed || isAdding || item?.available === false) &&
@@ -851,12 +873,12 @@ export default function RestaurantScreen() {
               ) : (
                 <Ionicons name="add" size={20} color="#000000" />
               )}
-            </Pressable>
+            </Pressable>}
           </View>
         </View>
       );
     },
-    [restaurant, addingId, justAddedId, handleAddToCart, t]
+    [canOrderHere, restaurant, addingId, justAddedId, handleAddToCart, t]
   );
 
   /**
@@ -919,6 +941,8 @@ export default function RestaurantScreen() {
               pressed && styles.buttonPressed,
             ]}
             onPress={handleGoBack}
+            accessibilityRole="button"
+            accessibilityLabel={t('nav.back')}
           >
             <Ionicons name="arrow-back" size={20} color="#FFFFFF" />
           </Pressable>
@@ -963,6 +987,8 @@ export default function RestaurantScreen() {
                 pressed && styles.buttonPressed,
               ]}
               onPress={handleOpenCart}
+              accessibilityRole="button"
+              accessibilityLabel={t('nav.cart')}
             >
               <Ionicons name="cart-outline" size={20} color="#FFFFFF" />
               {cartCount > 0 ? (
@@ -1062,7 +1088,7 @@ export default function RestaurantScreen() {
                 <Text style={styles.metaText}>
                   {restaurant.cuisine}
                   {restaurant.city ? ` • ${restaurant.city}` : ''}
-                  {!restaurant.isOpen ? ` • ${t('home.closed')}` : ` • ${t('home.open')}`}
+                  {` • ${t(restaurant.isOpen ? 'restaurant.onPremisesOpen' : 'restaurant.onPremisesClosed')}`}
                 </Text>
               </View>
 
@@ -1073,12 +1099,23 @@ export default function RestaurantScreen() {
                 </View>
               )}
 
-              <View style={styles.metaRow}>
-                <Ionicons name="card-outline" size={16} color="#084424" />
-                <Text style={styles.metaText}>
-                  {t('restaurant.deliveryFee', { amount: formatPrice(restaurant.deliveryFee, restaurant.currency) })}
-                </Text>
-              </View>
+              {canOrderHere ? (
+                <View style={styles.metaRow}>
+                  <Ionicons name="card-outline" size={16} color="#084424" />
+                  <Text style={styles.metaText}>
+                    {t('restaurant.deliveryFee', { amount: formatPrice(restaurant.deliveryFee, restaurant.currency) })}
+                  </Text>
+                </View>
+              ) : commerceStatus !== 'open' ? (
+                <View style={styles.metaRow}>
+                  <Ionicons name="information-circle-outline" size={16} color="#606D5D" />
+                  <Text style={styles.metaText} accessibilityLiveRegion="polite">
+                    {t(commerceStatus === 'checking' ? 'restaurant.onlineOrderChecking' :
+                      commerceStatus === 'not-yet' ? 'restaurant.onlineOrderComingSoon' :
+                        'restaurant.onlineOrderUnavailable')}
+                  </Text>
+                </View>
+              ) : null}
 
               {!!restaurant.description && (
                 <Text style={styles.descriptionBlock}>

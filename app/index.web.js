@@ -251,16 +251,16 @@ export default function WebDiscoveryHome() {
 
           {!compactNav ? (
             <View style={styles.nav}>
-              <Pressable onPress={() => openExplorer()}><Text style={styles.navText}>Explorer</Text></Pressable>
-              <Pressable onPress={() => openExplorer('Africaine')}><Text style={styles.navText}>Restaurants</Text></Pressable>
-              <Pressable onPress={() => openExplorer('Épicerie')}><Text style={styles.navText}>Épiceries</Text></Pressable>
-              <Pressable onPress={() => openExplorer('Boutique')}><Text style={styles.navText}>Boutiques afro</Text></Pressable>
-              <Pressable onPress={() => scrollToSection('origines')}><Text style={styles.navText}>Nos cuisines</Text></Pressable>
+              <Pressable accessibilityRole="link" onPress={() => openExplorer()}><Text style={styles.navText}>Explorer</Text></Pressable>
+              <Pressable accessibilityRole="link" onPress={() => openExplorer('Africaine')}><Text style={styles.navText}>Restaurants</Text></Pressable>
+              <Pressable accessibilityRole="link" onPress={() => openExplorer('Épicerie')}><Text style={styles.navText}>Épiceries</Text></Pressable>
+              <Pressable accessibilityRole="link" onPress={() => openExplorer('Boutique')}><Text style={styles.navText}>Boutiques afro</Text></Pressable>
+              <Pressable accessibilityRole="button" onPress={() => scrollToSection('origines')}><Text style={styles.navText}>Nos cuisines</Text></Pressable>
             </View>
           ) : null}
 
-          <View style={styles.headerActions}>
-            <Pressable style={styles.cartButton} onPress={() => router.push('/cart')} accessibilityRole="button" accessibilityLabel={t('cart.title')}>
+          <View style={[styles.headerActions, compact && styles.headerActionsCompact]}>
+            <Pressable style={styles.cartButton} onPress={() => router.push('/cart')} accessibilityRole="button" accessibilityLabel={t('nav.cart')}>
               <Ionicons name="bag-handle-outline" size={20} color={COLORS.ink} />
               {cartCount > 0 ? <View style={styles.cartBadge}><Text style={styles.cartBadgeText}>{cartCount > 99 ? '99+' : cartCount}</Text></View> : null}
             </Pressable>
@@ -280,8 +280,16 @@ export default function WebDiscoveryHome() {
               )
             ) : (
               <>
-                {!compactActions ? <Pressable style={styles.loginButton} onPress={() => router.push('/auth/login?role=client')}><Text style={styles.loginButtonText}>Connexion</Text></Pressable> : null}
-                <Pressable style={[styles.signupButton, compactActions && styles.signupButtonCompact]} onPress={() => router.push('/auth/register-client')}><Text style={styles.signupButtonText}>S’inscrire</Text></Pressable>
+                <Pressable
+                  style={[styles.loginButton, compact && styles.loginButtonCompact]}
+                  onPress={() => router.push('/auth/login?role=client')}
+                  accessibilityRole="link"
+                  accessibilityLabel={t('nav.signIn')}
+                >
+                  {compact ? <Ionicons name="person-outline" size={20} color={COLORS.ink} /> :
+                    <Text style={styles.loginButtonText}>{t('nav.signIn')}</Text>}
+                </Pressable>
+                <Pressable accessibilityRole="link" style={[styles.signupButton, compactActions && styles.signupButtonCompact]} onPress={() => router.push('/auth/register-client')}><Text style={styles.signupButtonText}>S’inscrire</Text></Pressable>
               </>
             )}
           </View>
@@ -294,11 +302,11 @@ export default function WebDiscoveryHome() {
             style={styles.mobileNavScroll}
             contentContainerStyle={styles.mobileNav}
           >
-            <Pressable onPress={() => openExplorer()}><Text style={styles.navText}>Explorer</Text></Pressable>
-            <Pressable onPress={() => openExplorer('Africaine')}><Text style={styles.navText}>Restaurants</Text></Pressable>
-            <Pressable onPress={() => openExplorer('Épicerie')}><Text style={styles.navText}>Épiceries</Text></Pressable>
-            <Pressable onPress={() => openExplorer('Boutique')}><Text style={styles.navText}>Boutiques afro</Text></Pressable>
-            <Pressable onPress={() => scrollToSection('origines')}><Text style={styles.navText}>Nos cuisines</Text></Pressable>
+            <Pressable accessibilityRole="link" onPress={() => openExplorer()}><Text style={styles.navText}>Explorer</Text></Pressable>
+            <Pressable accessibilityRole="link" onPress={() => openExplorer('Africaine')}><Text style={styles.navText}>Restaurants</Text></Pressable>
+            <Pressable accessibilityRole="link" onPress={() => openExplorer('Épicerie')}><Text style={styles.navText}>Épiceries</Text></Pressable>
+            <Pressable accessibilityRole="link" onPress={() => openExplorer('Boutique')}><Text style={styles.navText}>Boutiques afro</Text></Pressable>
+            <Pressable accessibilityRole="button" onPress={() => scrollToSection('origines')}><Text style={styles.navText}>Nos cuisines</Text></Pressable>
           </ScrollView>
         ) : null}
 
@@ -362,7 +370,7 @@ export default function WebDiscoveryHome() {
           <View style={styles.heroOrnament} />
         </View>
 
-        <View style={styles.marqueeWrap}>
+        <View style={styles.marqueeWrap} aria-hidden>
           <DishMarquee />
         </View>
 
@@ -574,10 +582,12 @@ const styles = StyleSheet.create({
   nav: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 27 },
   navText: { color: COLORS.ink, fontSize: 13, fontWeight: '600' },
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  headerActionsCompact: { gap: 6 },
   cartButton: { position: 'relative', width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.card, borderWidth: 1, borderColor: COLORS.border },
   cartBadge: { position: 'absolute', top: -3, right: -4, minWidth: 18, height: 18, paddingHorizontal: 4, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.gold },
   cartBadgeText: { color: COLORS.cream, fontSize: 9, fontWeight: '800' },
   loginButton: { height: 42, paddingHorizontal: 17, alignItems: 'center', justifyContent: 'center' },
+  loginButtonCompact: { width: 44, height: 44, paddingHorizontal: 0, borderRadius: 22, borderWidth: 1, borderColor: COLORS.border },
   loginButtonText: { color: COLORS.ink, fontSize: 13, fontWeight: '700' },
   accountButton: { height: 42, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, borderRadius: 9, borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.card },
   accountButtonText: { color: COLORS.ink, fontSize: 12, fontWeight: '700' },

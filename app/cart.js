@@ -1,4 +1,4 @@
-import React, { useMemo, useCallback } from 'react';
+import React, { useMemo, useCallback, useState } from 'react';
 import {
   View,
   Text,
@@ -14,9 +14,12 @@ import MerchantLogo from '../components/MerchantLogo';
 import { normalizeMerchantLogo } from '../services/merchantBrand';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import FadeInView from '../components/FadeInView';
+import { API_ENDPOINTS } from '../constants/api';
+import { apiGet } from '../services/apiClient';
+import { readMarketplaceCommerceStatus } from '../services/marketplaceCommerce';
 import { useTranslation } from 'react-i18next';
 
 /**
@@ -148,6 +151,29 @@ export default function CartScreen() {
       }))
       .filter((item) => item?._id);
   }, [cartItems]);
+
+  const [commerceStatus, setCommerceStatus] = useState('checking');
+  const canStartCheckout = commerceStatus === 'open';
+  const hasCartItems = safeCartItems.length > 0;
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!hasCartItems) return undefined;
+      let active = true;
+      setCommerceStatus('checking');
+      apiGet(API_ENDPOINTS.restaurants.commerceStatus)
+        .then((payload) => {
+          if (active) setCommerceStatus(readMarketplaceCommerceStatus(payload));
+        })
+        .catch(() => {
+          if (active) setCommerceStatus('unavailable');
+        });
+      return () => {
+        active = false;
+        setCommerceStatus('checking');
+      };
+    }, [hasCartItems])
+  );
 
   const cartCurrency = useMemo(() => {
     return normalizeText(safeCartItems?.[0]?.currency, 'EUR');
@@ -300,7 +326,7 @@ export default function CartScreen() {
   }, [clearCart, safeCartItems.length]);
 
   const handleCheckout = useCallback(() => {
-    if (safeCartItems.length === 0) {
+    if (!canStartCheckout || safeCartItems.length === 0) {
       return;
     }
 
@@ -318,7 +344,7 @@ export default function CartScreen() {
     }
 
     router.push('/checkout');
-  }, [canCheckoutAsCustomer, isLoggedIn, safeCartItems.length]);
+  }, [canStartCheckout, canCheckoutAsCustomer, isLoggedIn, safeCartItems.length, t]);
 
   const handleExplore = useCallback(() => {
     router.push('/(tabs)/explore');
@@ -515,6 +541,7 @@ export default function CartScreen() {
 
       <FlatList
         data={safeCartItems}
+        style={styles.cartList}
         keyExtractor={(item, index) =>
           `${item?._id || item?.id || 'cart-item'}-${index}`
         }
@@ -546,7 +573,7 @@ export default function CartScreen() {
         }
       />
 
-      <View style={styles.footer}>
+      {safeCartItems.length > 0 && <View style={styles.footer}>
         <View style={styles.summaryRow}>
           <Text style={styles.summaryLabel}>{t('checkout.items')}</Text>
           <Text style={styles.summaryValue}>{totalItems}</Text>
@@ -559,68 +586,78 @@ export default function CartScreen() {
           </Text>
         </View>
 
-        <View style={styles.summaryRow}>
-          <Text style={styles.summaryLabel}>{t('checkout.delivery')}</Text>
-          <Text style={styles.summaryValue}>
-            {delivery === null
-              ? t('checkout.feeAtCheckout')
-              : delivery === 0
-                ? t('checkout.free')
-                : formatPrice(delivery, cartCurrency)}
-          </Text>
-        </View>
+        {canStartCheckout ? (
+          <>
+            <View style={styles.summaryRow}>
+              <Text style={styles.summaryLabel}>{t('checkout.delivery')}</Text>
+              <Text style={styles.summaryValue}>
+                {delivery === null
+                  ? t('checkout.feeAtCheckout')
+                  : delivery === 0
+                    ? t('checkout.free')
+                    : formatPrice(delivery, cartCurrency)}
+              </Text>
+            </View>
 
-        <View style={styles.totalRow}>
-          <Text style={styles.totalLabel}>{t('checkout.total')}</Text>
-          <Text style={styles.totalValue}>
-            {safeTotal === null
-              ? t('checkout.totalAtCheckout')
-              : formatPrice(safeTotal, cartCurrency)}
-          </Text>
-        </View>
+            <View style={styles.totalRow}>
+              <Text style={styles.totalLabel}>{t('checkout.total')}</Text>
+              <Text style={styles.totalValue}>
+                {safeTotal === null
+                  ? t('checkout.totalAtCheckout')
+                  : formatPrice(safeTotal, cartCurrency)}
+              </Text>
+            </View>
 
-        {!isLoggedIn && safeCartItems.length > 0 && (
-          <Text style={styles.footerHelperText}>
-            {t('cart.loginHelperText')}
+            {!isLoggedIn && safeCartItems.length > 0 && (
+              <Text style={styles.footerHelperText}>
+                {t('cart.loginHelperText')}
+              </Text>
+            )}
+
+            {isLoggedIn && role !== 'client' && safeCartItems.length > 0 && (
+              <Text style={styles.footerHelperTextDanger}>
+                {t('cart.roleBlockedText')}
+              </Text>
+            )}
+
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={
+                !canCheckoutAsCustomer
+                  ? t('cart.checkoutBlockedLabel')
+                  : isLoggedIn
+                  ? t('cart.proceedToOrder')
+                  : t('cart.loginToOrder')
+              }
+              style={({ pressed }) => [
+                styles.button,
+                safeCartItems.length === 0 && styles.buttonDisabled,
+                !canCheckoutAsCustomer && styles.buttonDisabled,
+                pressed &&
+                  safeCartItems.length > 0 &&
+                  canCheckoutAsCustomer &&
+                  styles.buttonPressed,
+              ]}
+              onPress={handleCheckout}
+              disabled={safeCartItems.length === 0 || !canCheckoutAsCustomer}
+            >
+              <Text style={styles.buttonText}>
+                {!canCheckoutAsCustomer
+                  ? t('cart.checkoutBlockedButton')
+                  : isLoggedIn
+                  ? t('cart.orderButton')
+                  : t('cart.loginToOrder')}
+              </Text>
+            </Pressable>
+          </>
+        ) : (
+          <Text accessibilityLiveRegion="polite" role="status" style={styles.footerHelperText}>
+            {t(commerceStatus === 'checking' ? 'restaurant.onlineOrderChecking' :
+              commerceStatus === 'not-yet' ? 'restaurant.onlineOrderComingSoon' :
+              'restaurant.onlineOrderUnavailable')}
           </Text>
         )}
-
-        {isLoggedIn && role !== 'client' && safeCartItems.length > 0 && (
-          <Text style={styles.footerHelperTextDanger}>
-            {t('cart.roleBlockedText')}
-          </Text>
-        )}
-
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={
-            !canCheckoutAsCustomer
-              ? t('cart.checkoutBlockedLabel')
-              : isLoggedIn
-              ? t('cart.proceedToOrder')
-              : t('cart.loginToOrder')
-          }
-          style={({ pressed }) => [
-            styles.button,
-            safeCartItems.length === 0 && styles.buttonDisabled,
-            !canCheckoutAsCustomer && styles.buttonDisabled,
-            pressed &&
-              safeCartItems.length > 0 &&
-              canCheckoutAsCustomer &&
-              styles.buttonPressed,
-          ]}
-          onPress={handleCheckout}
-          disabled={safeCartItems.length === 0 || !canCheckoutAsCustomer}
-        >
-          <Text style={styles.buttonText}>
-            {!canCheckoutAsCustomer
-              ? t('cart.checkoutBlockedButton')
-              : isLoggedIn
-              ? t('cart.orderButton')
-              : t('cart.loginToOrder')}
-          </Text>
-        </Pressable>
-      </View>
+      </View>}
     </FadeInView>
   );
 }
@@ -749,9 +786,11 @@ const styles = StyleSheet.create({
     flex: 1,
   },
 
+  cartList: { flex: 1, minHeight: 0 },
+
   listContent: {
     paddingHorizontal: 20,
-    paddingBottom: 240,
+    paddingBottom: 24,
     flexGrow: 1,
   },
 
@@ -887,11 +926,9 @@ const styles = StyleSheet.create({
     color: '#0D1C11',
   },
 
+  // Keep the summary in normal layout: a fixed overlay covered controls on short screens.
   footer: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
+    flexShrink: 0,
     backgroundColor: '#FFFFFF',
     paddingHorizontal: 20,
     paddingTop: 16,
@@ -919,6 +956,9 @@ const styles = StyleSheet.create({
   },
 
   summaryValue: {
+    flexShrink: 1,
+    marginLeft: 10,
+    textAlign: 'right',
     fontSize: 14,
     color: '#0D1C11',
     fontWeight: '800',
@@ -939,6 +979,9 @@ const styles = StyleSheet.create({
   },
 
   totalValue: {
+    flexShrink: 1,
+    marginLeft: 10,
+    textAlign: 'right',
     fontSize: 22,
     color: '#0D1C11',
     fontWeight: '900',

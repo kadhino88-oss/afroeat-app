@@ -5,10 +5,12 @@ import React, {
   useState,
   useCallback,
   useEffect,
+  useRef,
 } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { normalizeMerchantLogo, restaurantLogo } from '../services/merchantBrand';
 import { API_BASE_URL } from '../constants/api';
+import { createCartStorageCoordinator } from '../services/cartStorageCoordinator';
 
 const CartContext = createContext(null);
 
@@ -147,78 +149,30 @@ const normalizeCartItems = (items) => {
     : [];
 };
 
-/**
- * =========================================================
- * STORAGE SAFE
- * =========================================================
- */
-
-const saveCart = async (items) => {
-  try {
-    const normalized = normalizeCartItems(items);
-    await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(normalized));
-    return true;
-  } catch (error) {
-    console.log('SAVE CART ERROR:', error);
-    return false;
-  }
-};
-
-const clearCartStorage = async () => {
-  try {
-    await AsyncStorage.removeItem(STORAGE_KEY);
-    return true;
-  } catch (error) {
-    console.log('CLEAR CART ERROR:', error);
-    return false;
-  }
-};
-
-/**
- * =========================================================
- * PROVIDER
- * =========================================================
- */
-
 export const CartProvider = ({ children }) => {
   const [cartItems, setCartItems] = useState([]);
   const [loading, setLoading] = useState(true);
+  const cartStorageRef = useRef(null);
+  const hydrationCount = useRef(0);
 
-  /**
-   * =========================================================
-   * HYDRATE
-   * =========================================================
-   */
+  if (!cartStorageRef.current) {
+    cartStorageRef.current = createCartStorageCoordinator({
+      storage: AsyncStorage,
+      key: STORAGE_KEY,
+      normalize: normalizeCartItems,
+      onItems: setCartItems,
+      onError: (operation) => console.warn('Panier : stockage local indisponible.', operation),
+    });
+  }
 
   const hydrate = useCallback(async () => {
+    hydrationCount.current += 1;
+    setLoading(true);
     try {
-      setLoading(true);
-
-      const raw = await AsyncStorage.getItem(STORAGE_KEY);
-
-      if (!raw) {
-        setCartItems([]);
-        return;
-      }
-
-      let parsed = [];
-
-      try {
-        parsed = JSON.parse(raw);
-      } catch (parseError) {
-        console.log('HYDRATE PARSE ERROR:', parseError);
-        await clearCartStorage();
-        setCartItems([]);
-        return;
-      }
-
-      setCartItems(normalizeCartItems(parsed));
-    } catch (error) {
-      console.log('HYDRATE ERROR:', error);
-      await clearCartStorage();
-      setCartItems([]);
+      return await cartStorageRef.current.hydrate();
     } finally {
-      setLoading(false);
+      hydrationCount.current -= 1;
+      if (hydrationCount.current === 0) setLoading(false);
     }
   }, []);
 
@@ -265,16 +219,14 @@ export const CartProvider = ({ children }) => {
         throw new Error('Article panier invalide.');
       }
 
-      ensureSingleRestaurant(cartItems, normalizedItem);
+      return cartStorageRef.current.update((currentItems) => {
+        ensureSingleRestaurant(currentItems, normalizedItem);
+        const exists = currentItems.some(
+          (cartItem) => String(cartItem._id) === String(normalizedItem._id)
+        );
+        if (!exists) return [...currentItems, normalizedItem];
 
-      const existingItem = cartItems.find(
-        (cartItem) => String(cartItem._id) === String(normalizedItem._id)
-      );
-
-      let nextCart = [];
-
-      if (existingItem) {
-        nextCart = cartItems.map((cartItem) =>
+        return currentItems.map((cartItem) =>
           String(cartItem._id) === String(normalizedItem._id)
             ? {
                 ...cartItem,
@@ -286,116 +238,42 @@ export const CartProvider = ({ children }) => {
               }
             : cartItem
         );
-      } else {
-        nextCart = [...cartItems, normalizedItem];
-      }
-
-      setCartItems(nextCart);
-      await saveCart(nextCart);
-
-      return nextCart;
+      });
     },
-    [cartItems, ensureSingleRestaurant]
+    [ensureSingleRestaurant]
   );
 
-  /**
-   * =========================================================
-   * REMOVE
-   * =========================================================
-   */
+  const removeFromCart = useCallback(async (id) => {
+    const safeId = normalizeText(id);
+    if (!safeId) return;
+    return cartStorageRef.current.update((currentItems) =>
+      currentItems.filter((item) => String(item._id) !== safeId)
+    );
+  }, []);
 
-  const removeFromCart = useCallback(
-    async (id) => {
-      const safeId = normalizeText(id);
-
-      if (!safeId) {
-        return;
-      }
-
-      const nextCart = cartItems.filter(
-        (item) => String(item._id) !== String(safeId)
-      );
-
-      setCartItems(nextCart);
-
-      if (nextCart.length === 0) {
-        await clearCartStorage();
-      } else {
-        await saveCart(nextCart);
-      }
-
-      return nextCart;
-    },
-    [cartItems]
-  );
-
-  /**
-   * =========================================================
-   * UPDATE QUANTITY
-   * =========================================================
-   */
-
-  const updateQuantity = useCallback(
-    async (id, quantity) => {
-      const safeId = normalizeText(id);
-      const parsedQty = Number(quantity);
-
-      if (!safeId) {
-        return;
-      }
-
-      if (!Number.isFinite(parsedQty) || parsedQty <= 0) {
-        return removeFromCart(safeId);
-      }
-
-      const nextCart = cartItems.map((item) =>
-        String(item._id) === String(safeId)
-          ? {
-              ...item,
-              quantity: normalizeQuantity(parsedQty, 1),
-            }
+  const updateQuantity = useCallback(async (id, quantity) => {
+    const safeId = normalizeText(id);
+    const parsedQty = Number(quantity);
+    if (!safeId) return;
+    if (!Number.isFinite(parsedQty) || parsedQty <= 0) return removeFromCart(safeId);
+    return cartStorageRef.current.update((currentItems) =>
+      currentItems.map((item) =>
+        String(item._id) === safeId
+          ? { ...item, quantity: normalizeQuantity(parsedQty, 1) }
           : item
-      );
-
-      setCartItems(nextCart);
-      await saveCart(nextCart);
-
-      return nextCart;
-    },
-    [cartItems, removeFromCart]
-  );
-
-  /**
-   * =========================================================
-   * CLEAR
-   * =========================================================
-   */
+      )
+    );
+  }, [removeFromCart]);
 
   const clearCart = useCallback(async () => {
-    setCartItems([]);
-    await clearCartStorage();
+    await cartStorageRef.current.update(() => []);
     return true;
   }, []);
 
-  /**
-   * =========================================================
-   * REPLACE
-   * =========================================================
-   */
-
-  const replaceCart = useCallback(async (items) => {
-    const normalized = normalizeCartItems(items);
-
-    setCartItems(normalized);
-
-    if (normalized.length === 0) {
-      await clearCartStorage();
-    } else {
-      await saveCart(normalized);
-    }
-
-    return normalized;
-  }, []);
+  const replaceCart = useCallback(
+    (items) => cartStorageRef.current.update(() => items),
+    []
+  );
 
   /**
    * =========================================================

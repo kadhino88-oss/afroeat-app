@@ -175,6 +175,7 @@ export const API_ENDPOINTS = {
 
   // ─── Restaurants ────────────────────────────────────────
   restaurants: {
+    commerceStatus: '/restaurants/commerce-status',
     all:     '/restaurants',
     my:      '/restaurants/my',
     me:      '/restaurants/my',
