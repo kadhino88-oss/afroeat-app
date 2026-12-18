@@ -65,9 +65,9 @@ export default function Root({ children }) {
 
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: STRUCTURED_DATA }} />
 
-        {/* Invisible tant que l'application n'est pas prête (classe « hydrated » posée par app/_layout.js) ; visible sans JavaScript. */}
-        <style dangerouslySetInnerHTML={{ __html: '#root{transition:opacity .2s ease}html:not(.hydrated) #root{opacity:0}' }} />
-        <noscript dangerouslySetInnerHTML={{ __html: '<style>html:not(.hydrated) #root{opacity:1!important}</style>' }} />
+        {/* Laisser le pré-rendu lisible si le bundle est lent ou indisponible. La courte attente CSS ne dépend pas de React. */}
+        <style dangerouslySetInnerHTML={{ __html: '#root{transition:opacity .2s ease}html:not(.hydrated) #root{opacity:0;animation:afroeat-reveal 1ms steps(1,end) 700ms forwards}@keyframes afroeat-reveal{to{opacity:1}}@media (prefers-reduced-motion:reduce){#root{transition:none}html:not(.hydrated) #root{opacity:1;animation:none}}' }} />
+        <noscript dangerouslySetInnerHTML={{ __html: '<style>html:not(.hydrated) #root{opacity:1!important;animation:none!important}</style>' }} />
 
         {/* Réinitialisation de style recommandée pour react-native-web : corps de page sans défilement, racine pleine hauteur. */}
         <ScrollViewStyleReset />

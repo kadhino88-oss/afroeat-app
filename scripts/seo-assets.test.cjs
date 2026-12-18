@@ -48,8 +48,10 @@ test('pré-rendu : export statique, 404 réelle, routes dynamiques et page cach�
   for (const route of ['restaurant', 'order', 'place', 'livraison']) {
     assert.equal(rewrites.get(`/${route}/:id`), `/${route}/__id`, `réécriture /${route}/:id`);
   }
-  // Pas de saut visuel : racine masquée tant que la classe « hydrated » n'est pas posée, visible sans JavaScript.
-  assert.match(html, /html:not\(\.hydrated\) #root\{opacity:0\}/);
+  // Une brève attente évite un flash de mise en page, sans masquer indéfiniment le pré-rendu si le bundle échoue.
+  assert.match(html, /html:not\(\.hydrated\) #root\{opacity:0;animation:afroeat-reveal 1ms steps\(1,end\) 700ms forwards\}/);
+  assert.match(html, /@keyframes afroeat-reveal\{to\{opacity:1\}/);
+  assert.match(html, /prefers-reduced-motion:reduce/);
   assert.match(html, /<noscript[^>]*dangerouslySetInnerHTML/);
   assert.match(read('app', '_layout.js'), /classList\.add\('hydrated'\)/);
   const width = read('hooks', 'use-hydrated-window-width.js');

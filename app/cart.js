@@ -15,7 +15,7 @@ import { normalizeMerchantLogo } from '../services/merchantBrand';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
 import { router, useFocusEffect } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
+import CartIcon from '../components/CartIcon';
 import FadeInView from '../components/FadeInView';
 import { API_ENDPOINTS } from '../constants/api';
 import { apiGet } from '../services/apiClient';
@@ -390,7 +390,7 @@ export default function CartScreen() {
             </View>
 
             <View style={styles.itemInfo}>
-              <Text style={styles.name} numberOfLines={1}>
+              <Text style={styles.name}>
                 {itemName}
               </Text>
 
@@ -414,7 +414,7 @@ export default function CartScreen() {
                 pressed && styles.buttonPressed,
               ]}
             >
-              <Ionicons name="trash-outline" size={18} color="#C8331A" />
+              <CartIcon name="trash-outline" size={18} color="#C8331A" />
             </Pressable>
           </View>
 
@@ -429,7 +429,7 @@ export default function CartScreen() {
                   pressed && styles.buttonPressed,
                 ]}
               >
-                <Ionicons name="remove" size={18} color="#0D1C11" />
+                <CartIcon name="remove" size={18} color="#0D1C11" />
               </Pressable>
 
               <Text style={styles.quantityText}>{itemQuantity}</Text>
@@ -443,7 +443,7 @@ export default function CartScreen() {
                   pressed && styles.buttonPressed,
                 ]}
               >
-                <Ionicons name="add" size={18} color="#0D1C11" />
+                <CartIcon name="add" size={18} color="#0D1C11" />
               </Pressable>
             </View>
 
@@ -477,7 +477,7 @@ export default function CartScreen() {
             pressed && styles.buttonPressed,
           ]}
         >
-          <Ionicons name="arrow-back" size={22} color="#0D1C11" />
+          <CartIcon name="arrow-back" size={22} color="#0D1C11" />
         </Pressable>
 
         <Text style={styles.title}>{t('cart.title')}</Text>
@@ -510,10 +510,10 @@ export default function CartScreen() {
           onPress={handleOpenRestaurant}
         >
           <MerchantLogo uri={cartRestaurantLogo} name={cartRestaurantName} size={34} testID="cart-brand-logo" />
-          <Text style={styles.restaurantBannerText} numberOfLines={1}>
+          <Text style={styles.restaurantBannerText}>
             {t('checkout.orderingAt', { restaurant: cartRestaurantName })}
           </Text>
-          <Ionicons
+          <CartIcon
             name="chevron-forward-outline"
             size={18}
             color="#084424"
@@ -523,7 +523,7 @@ export default function CartScreen() {
 
       {!isLoggedIn && safeCartItems.length > 0 && (
         <View style={styles.guestBanner}>
-          <Ionicons name="sparkles-outline" size={16} color="#301904" />
+          <CartIcon name="sparkles-outline" size={16} color="#301904" />
           <Text style={styles.guestBannerText}>
             {t('cart.guestBannerText')}
           </Text>
@@ -532,7 +532,7 @@ export default function CartScreen() {
 
       {isLoggedIn && role !== 'client' && safeCartItems.length > 0 && (
         <View style={styles.roleWarningBanner}>
-          <Ionicons name="shield-outline" size={16} color="#C8331A" />
+          <CartIcon name="shield-outline" size={16} color="#C8331A" />
           <Text style={styles.roleWarningText}>
             {t('cart.roleWarningText')}
           </Text>
@@ -550,7 +550,7 @@ export default function CartScreen() {
         contentContainerStyle={styles.listContent}
         ListEmptyComponent={
           <View style={styles.emptyContainer}>
-            <Ionicons name="basket-outline" size={54} color="#606D5D" />
+            <CartIcon name="basket-outline" size={54} color="#606D5D" />
             <Text style={styles.emptyTitle}>{t('checkout.emptyCart')}</Text>
             <Text style={styles.emptyText}>
               {t('cart.emptyText')}
@@ -734,6 +734,8 @@ const styles = StyleSheet.create({
   },
 
   restaurantBannerText: {
+    minWidth: 0,
+    ...(Platform.OS === 'web' ? { overflowWrap: 'anywhere' } : {}),
     marginLeft: 8,
     color: '#084424',
     fontWeight: '700',
@@ -855,6 +857,7 @@ const styles = StyleSheet.create({
   },
 
   name: {
+    ...(Platform.OS === 'web' ? { overflowWrap: 'anywhere' } : {}),
     fontWeight: '800',
     fontSize: 17,
     color: '#0D1C11',
