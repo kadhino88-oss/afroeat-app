@@ -15,10 +15,12 @@ import {
 } from 'react-native';
 import { Image } from 'expo-image';
 import RestaurantReviews from '../../components/RestaurantReviews';
+import MerchantLogo from '../../components/MerchantLogo';
+import { restaurantLogo } from '../../services/merchantBrand';
 import { useLocalSearchParams, useFocusEffect, router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { apiGet } from '../../services/apiClient';
-import { API_ENDPOINTS } from '../../constants/api';
+import { API_BASE_URL, API_ENDPOINTS } from '../../constants/api';
 import { useCart } from '../../context/CartContext';
 import { useAuth } from '../../context/AuthContext';
 import { useTranslation } from 'react-i18next';
@@ -213,7 +215,7 @@ const normalizeRestaurant = (data) => {
     ),
     currency: normalizeText(data?.currency, 'EUR'),
     description: normalizeText(data?.description),
-    logo: normalizeText(data?.logo),
+    logo: restaurantLogo(data, API_BASE_URL),
   };
 };
 
@@ -636,6 +638,7 @@ export default function RestaurantScreen() {
           restaurant: restaurant._id,
           restaurantId: restaurant._id,
           restaurantName: restaurant.name,
+          restaurantLogo: restaurant.logo,
           restaurantImage:
             restaurant.coverImage ||
             restaurant.image ||
@@ -982,16 +985,7 @@ export default function RestaurantScreen() {
           ) : null}
 
           <View style={styles.heroTitleRow}>
-            {restaurant.logo ? (
-              <View style={styles.heroLogo}>
-                <Image
-                  source={{ uri: restaurant.logo }}
-                  style={styles.heroLogoImage}
-                  contentFit="contain"
-                  accessibilityLabel={restaurant.name}
-                />
-              </View>
-            ) : null}
+            <MerchantLogo uri={restaurant.logo} name={restaurant.name} size={60} testID="restaurant-brand-logo" />
             <Text style={[styles.heroTitle, styles.heroTitleFlex]}>{restaurant.name}</Text>
           </View>
 
@@ -1278,19 +1272,6 @@ const styles = StyleSheet.create({
 
   heroTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   heroTitleFlex: { flexShrink: 1 },
-  heroLogo: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: '#FFFFFF',
-    justifyContent: 'center',
-    alignItems: 'center',
-    overflow: 'hidden',
-    borderWidth: 2,
-    borderColor: 'rgba(255,255,255,0.9)',
-  },
-  heroLogoImage: { width: 60, height: 60 },
-
   logoBubble: {
     width: 42,
     height: 42,

@@ -7,6 +7,8 @@ import React, {
   useEffect,
 } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { normalizeMerchantLogo, restaurantLogo } from '../services/merchantBrand';
+import { API_BASE_URL } from '../constants/api';
 
 const CartContext = createContext(null);
 
@@ -100,6 +102,8 @@ const normalizeCartItem = (item) => {
   const restaurantObject =
     isPlainObject(item?.restaurant) ? normalizeRestaurant(item.restaurant) : null;
 
+  const populatedRestaurantLogo = restaurantLogo(item?.restaurant, API_BASE_URL);
+
   const restaurantId =
     item?.restaurantId ||
     restaurantObject?._id ||
@@ -128,6 +132,7 @@ const normalizeCartItem = (item) => {
     restaurantName: normalizeText(
       item?.restaurantName || restaurantObject?.name
     ),
+    restaurantLogo: normalizeMerchantLogo(item?.restaurantLogo) || populatedRestaurantLogo,
     restaurantImage: normalizeText(
       item?.restaurantImage ||
         restaurantObject?.image ||
@@ -273,6 +278,7 @@ export const CartProvider = ({ children }) => {
           String(cartItem._id) === String(normalizedItem._id)
             ? {
                 ...cartItem,
+                restaurantLogo: normalizedItem.restaurantLogo || cartItem.restaurantLogo,
                 quantity: normalizeQuantity(
                   normalizeNumber(cartItem.quantity, 1) +
                     normalizeQuantity(normalizedItem.quantity, 1)

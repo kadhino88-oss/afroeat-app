@@ -10,6 +10,8 @@ import {
   Platform,
 } from 'react-native';
 import OwnImage from '../components/OwnImage';
+import MerchantLogo from '../components/MerchantLogo';
+import { normalizeMerchantLogo } from '../services/merchantBrand';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
 import { router } from 'expo-router';
@@ -158,6 +160,11 @@ export default function CartScreen() {
 
     return normalizeText(safeCartItems?.[0]?.restaurantName);
   }, [getRestaurantName, safeCartItems]);
+
+  const cartRestaurantLogo = useMemo(
+    () => safeCartItems.map((item) => normalizeMerchantLogo(item.restaurantLogo)).find(Boolean) || '',
+    [safeCartItems]
+  );
 
   const cartRestaurantId = useMemo(() => {
     if (typeof getRestaurantId === 'function') {
@@ -476,7 +483,7 @@ export default function CartScreen() {
           ]}
           onPress={handleOpenRestaurant}
         >
-          <Ionicons name="restaurant-outline" size={16} color="#084424" />
+          <MerchantLogo uri={cartRestaurantLogo} name={cartRestaurantName} size={34} testID="cart-brand-logo" />
           <Text style={styles.restaurantBannerText} numberOfLines={1}>
             {t('checkout.orderingAt', { restaurant: cartRestaurantName })}
           </Text>
