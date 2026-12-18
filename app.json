@@ -33,6 +33,10 @@
         "android.permission.ACCESS_COARSE_LOCATION",
         "android.permission.ACCESS_FINE_LOCATION"
       ],
+      "blockedPermissions": [
+        "android.permission.NFC",
+        "android.permission.SYSTEM_ALERT_WINDOW"
+      ],
       "package": "com.bkentreprise.afroeat"
     },
     "web": {

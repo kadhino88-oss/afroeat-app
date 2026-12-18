@@ -80,5 +80,10 @@
         }
       ]
     }
-  ]
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "android-recette-20261218": false
+    }
+  }
 }
