@@ -511,7 +511,7 @@ export default function CartScreen() {
         >
           <MerchantLogo uri={cartRestaurantLogo} name={cartRestaurantName} size={34} testID="cart-brand-logo" />
           <Text style={styles.restaurantBannerText}>
-            {t('checkout.orderingAt', { restaurant: cartRestaurantName })}
+            {canStartCheckout ? t('checkout.orderingAt', { restaurant: cartRestaurantName }) : cartRestaurantName}
           </Text>
           <CartIcon
             name="chevron-forward-outline"
@@ -521,7 +521,7 @@ export default function CartScreen() {
         </Pressable>
       )}
 
-      {!isLoggedIn && safeCartItems.length > 0 && (
+      {canStartCheckout && !isLoggedIn && safeCartItems.length > 0 && (
         <View style={styles.guestBanner}>
           <CartIcon name="sparkles-outline" size={16} color="#301904" />
           <Text style={styles.guestBannerText}>
@@ -530,7 +530,7 @@ export default function CartScreen() {
         </View>
       )}
 
-      {isLoggedIn && role !== 'client' && safeCartItems.length > 0 && (
+      {canStartCheckout && isLoggedIn && role !== 'client' && safeCartItems.length > 0 && (
         <View style={styles.roleWarningBanner}>
           <CartIcon name="shield-outline" size={16} color="#C8331A" />
           <Text style={styles.roleWarningText}>
