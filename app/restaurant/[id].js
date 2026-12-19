@@ -17,6 +17,7 @@ import { Image } from 'expo-image';
 import RestaurantReviews from '../../components/RestaurantReviews';
 import MerchantLogo from '../../components/MerchantLogo';
 import { restaurantLogo } from '../../services/merchantBrand';
+import menuSearchTools from '../../services/menuSearch.cjs';
 import { canOrderAtRestaurant, readMarketplaceCommerceStatus } from '../../services/marketplaceCommerce';
 import { useLocalSearchParams, useFocusEffect, router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -51,12 +52,6 @@ const normalizeText = (value, fallback = '') => {
   const normalized = String(value ?? '').trim();
   return normalized || fallback;
 };
-
-const normalizeSearchText = (value, locale = 'fr') =>
-  String(value ?? '')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLocaleLowerCase(locale);
 
 const normalizeNumber = (value, fallback = 0) => {
   const parsed = Number(value);
@@ -705,7 +700,7 @@ export default function RestaurantScreen() {
 
   const filteredMenu = useMemo(() => {
     const locale = i18n.language || 'fr';
-    const query = normalizeSearchText(menuSearch.trim(), locale);
+    const matches = menuSearchTools.createMenuMatcher(menuSearch, locale);
 
     return menu.filter((item) => {
       if (
@@ -715,11 +710,7 @@ export default function RestaurantScreen() {
         return false;
       }
 
-      if (!query) return true;
-
-      return [item?.name, item?.description, item?.category, item?.story]
-        .filter(Boolean)
-        .some((value) => normalizeSearchText(value, locale).includes(query));
+      return matches(item);
     });
   }, [categoryFilter, i18n.language, menu, menuSearch]);
 
