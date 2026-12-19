@@ -33,6 +33,8 @@ import { getAllMenuItems } from '../../services/menuService';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../context/AuthContext';
 import { PlaceLogo } from '../../components/PlaceCover';
+import { restaurantLogo } from '../../services/merchantBrand';
+import { API_BASE_URL } from '../../constants/api';
 import OwnImage from '../../components/OwnImage';
 import useGridColumns, { MAX_CONTENT_WIDTH } from '../../hooks/use-grid-columns';
 
@@ -370,6 +372,7 @@ const extractRestaurantsPayload = (data) => {
  */
 
 export default function HomeScreen() {
+  const columns = useGridColumns();
   const { t } = useTranslation();
   const auth = useAuth() || {};
 
@@ -836,6 +839,7 @@ export default function HomeScreen() {
   const renderRestaurant = useCallback(
     ({ item }) => {
       const isPublicListing = isPublicDirectoryPlace(item);
+      const compactCard = columns === 1 || isPublicListing;
       const isOpen = item?.isOpen === true;
       const hasOpeningStatus = typeof item?.isOpen === 'boolean';
       const hasRating = normalizeNumber(item?.ratingCount, 0) > 0;
@@ -869,15 +873,15 @@ export default function HomeScreen() {
           accessibilityLabel={`Ouvrir ${item?.name}`}
           style={({ pressed }) => [
             styles.restaurantCard,
-            isPublicListing && styles.restaurantCardRow,
+            compactCard && styles.restaurantCardRow,
             pressed && styles.restaurantCardPressed,
           ]}
           onPress={() => handleOpenRestaurant(item)}
         >
-          {isPublicListing ? (
-            // Annuaire : le logo seul, sans grand cadre rectangulaire.
+          {compactCard ? (
+            // Même gabarit pour l’annuaire et les restaurants AfroEat sur petit écran.
             <View style={styles.publicLogoWrap}>
-              <PlaceLogo place={item} size={84} />
+              <PlaceLogo place={isPublicListing ? item : { ...item, logoUrl: restaurantLogo(item, API_BASE_URL) }} size={76} />
             </View>
           ) : (
           <View style={styles.restaurantImageWrapper}>
@@ -931,7 +935,7 @@ export default function HomeScreen() {
 
           )}
 
-          <View style={[styles.restaurantContent, isPublicListing && styles.restaurantContentRow]}>
+          <View style={[styles.restaurantContent, compactCard && styles.restaurantContentRow]}>
             <View style={styles.restaurantHeaderRow}>
               <Text style={styles.restaurantName} numberOfLines={1}>
                 {item?.name}
@@ -950,8 +954,24 @@ export default function HomeScreen() {
               </Text>
             </View>
 
-            {!!deliveryFee || !!distanceText ? (
+            {!!deliveryFee || !!distanceText || (compactCard && !isPublicListing && (hasOpeningStatus || hasRating || item?.isFeatured)) ? (
               <View style={styles.restaurantFooterRow}>
+                {compactCard && !isPublicListing && hasOpeningStatus && (
+                  <View style={[styles.statusBadge, styles.statusBadgeInline, isOpen ? styles.statusBadgeOpen : styles.statusBadgeClosed]}>
+                    <Text style={[styles.statusBadgeText, isOpen ? styles.statusBadgeTextOpen : styles.statusBadgeTextClosed]}>
+                      {isOpen ? t('home.open') : t('home.closed')}
+                    </Text>
+                  </View>
+                )}
+                {compactCard && !isPublicListing && hasRating && (
+                  <View style={[styles.badge, styles.badgeInline]}>
+                    <Ionicons name="star" size={12} color="#EAB02F" />
+                    <Text style={styles.badgeText}>{rating}</Text>
+                  </View>
+                )}
+                {compactCard && !isPublicListing && !!item?.isFeatured && (
+                  <Text style={styles.featuredBadgeText}>{t('home.featured')}</Text>
+                )}
                 {!!deliveryFee && (
                   <View style={styles.deliveryFeeBadge}>
                     <Ionicons name="bicycle-outline" size={14} color="#084424" />
@@ -970,10 +990,8 @@ export default function HomeScreen() {
         </Pressable>
       );
     },
-    [handleOpenRestaurant, t]
+    [columns, handleOpenRestaurant, t]
   );
-
-  const columns = useGridColumns();
   const renderGridItem = useCallback(
     (info) => (
       // Les cartes apparaissent en glissant l'une après l'autre (délai plafonné).
@@ -1718,7 +1736,7 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
   },
   publicLogoWrap: { alignItems: 'center', justifyContent: 'center' },
-  restaurantContentRow: { flex: 1, paddingVertical: 0 },
+  restaurantContentRow: { flex: 1, minWidth: 0, paddingVertical: 0 },
 
   restaurantCardPressed: {
     opacity: 0.92,
@@ -1784,6 +1802,8 @@ const styles = StyleSheet.create({
     borderRadius: 999,
   },
 
+  badgeInline: { position: 'relative', top: 0, right: 0 },
+
   badgeText: {
     fontSize: 13,
     fontWeight: '800',
@@ -1799,6 +1819,8 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     borderRadius: 999,
   },
+
+  statusBadgeInline: { position: 'relative', left: 0, bottom: 0 },
 
   statusBadgeOpen: {
     backgroundColor: '#E3F0E8',
@@ -1888,6 +1910,9 @@ const styles = StyleSheet.create({
   restaurantFooterRow: {
     marginTop: 12,
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    rowGap: 6,
+    columnGap: 4,
     alignItems: 'center',
   },
 
