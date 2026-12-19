@@ -428,7 +428,7 @@ export default function WebDiscoveryHome() {
                 {nearby.slice(0, 6).map((place) => (
                   <Pressable key={`${place.source}-${place.id || place.osmId}`} style={({ pressed }) => [styles.placeCard, { width: compact ? '100%' : tablet ? '48.5%' : '31.8%', minWidth: compact ? 0 : 235 }, pressed && styles.offerCardPressed]} onPress={() => openPlace(place)} accessibilityRole="button">
                     <View style={styles.placeLogoWrap}>
-                      <PlaceLogo place={place} size={80} />
+                      <PlaceLogo place={place} size={76} />
                     </View>
                     <View style={styles.placeBody}>
                       <Text style={styles.placeTypeInline}>{getCategoryLabel(place)}</Text>

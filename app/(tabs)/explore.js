@@ -19,6 +19,8 @@ import * as Location from 'expo-location';
 import FadeInView from '../../components/FadeInView';
 import HomeHeader from '../../components/HomeHeader';
 import { PlaceLogo } from '../../components/PlaceCover';
+import { restaurantLogo } from '../../services/merchantBrand';
+import { API_BASE_URL } from '../../constants/api';
 import OwnImage from '../../components/OwnImage';
 import { getAllMenuItems } from '../../services/menuService';
 import { getNearbyPlacesAdaptive } from '../../services/placeService';
@@ -587,6 +589,7 @@ export default function ExploreScreen() {
 }
 
 function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
+  const columns = useGridColumns();
   const { t } = useTranslation();
   const auth = useAuth() || {};
   const user = auth.user ?? null;
@@ -1447,7 +1450,7 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
       // Pas de photo propre au commerce : fond neutre + son logo ou l'icône de sa catégorie.
       const showPlaceholder = !imageUri;
       // Annuaire ou sans photo propre : carte compacte avec seulement le logo, sans grand cadre rectangulaire.
-      const compactCard = showPlaceholder || isPublicPlace;
+      const compactCard = columns === 1 || showPlaceholder || isPublicPlace;
       const publicPlaceType = getPublicPlaceTypeLabel(item?.category, t);
 
       return (
@@ -1465,7 +1468,7 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
         >
           {compactCard ? (
             <View style={styles.cardLogoWrap}>
-              <PlaceLogo place={item} size={IS_WEB ? 92 : 84} />
+              <PlaceLogo place={isPublicPlace ? item : { ...item, logoUrl: restaurantLogo(item, API_BASE_URL) }} size={76} />
             </View>
           ) : (
           <View style={[styles.cardImageWrap, IS_WEB && styles.webImageWrap]}>
@@ -1553,10 +1556,8 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
         </Pressable>
       );
     },
-    [handleOpenDirectoryItem, t]
+    [columns, handleOpenDirectoryItem, t]
   );
-
-  const columns = useGridColumns();
   const renderGridItem = useCallback(
     (info) => (
       <FadeInView
@@ -2087,6 +2088,7 @@ const styles = StyleSheet.create({
   },
   cardBodyRow: {
     flex: 1,
+    minWidth: 0,
     paddingVertical: 0,
     paddingLeft: 14,
     paddingRight: 14,
