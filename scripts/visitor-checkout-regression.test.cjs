@@ -24,3 +24,13 @@ test('le bouton d’ajout a un nom dans les six langues et la page annonce sa la
  }
  assert.match(read('context/LanguageContext.js'),/document\.documentElement\.lang = language/);
 });
+test('le panier vide invite à explorer sans promettre une commande',()=>{
+ const cart=read('app/cart.js');
+ const from=cart.indexOf('ListEmptyComponent={');
+ const to=cart.indexOf('{safeCartItems.length > 0 && <View style={styles.footer}>',from);
+ assert.ok(from>=0 && to>from);
+ const empty=cart.slice(from,to);
+ assert.match(empty,/t\('checkout\.emptyCart'\)/);
+ assert.match(empty,/t\('checkout\.exploreRestaurants'\)/);
+ assert.doesNotMatch(empty,/cart\.emptyText|handleCheckout|loginToOrder|orderButton/);
+});
