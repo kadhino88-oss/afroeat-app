@@ -1,3 +1,4 @@
+import cuisineFilters from '../../services/exploreCuisine.cjs';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
@@ -313,14 +314,8 @@ const matchesExtendedFilter = (normalizedFilter, item) => {
   const matchesShops =
     normalizedFilter === 'boutique' &&
     includesAny(['shop', 'store', 'boutique', 'marketplace']);
-  const regionKey = normalizedFilter.replace(/[’']/g, '').replace(/\s+/g, ' ');
+  const regionKey = normalizedFilter.replace(/[’']/g, ' ').replace(/\s+/g, ' ');
   const matchesAfricanRegion = includesAny(AFRICAN_REGION_TERMS[regionKey] || []);
-  const countryCuisineTerms = {
-    malienne: ['malian', 'mali', 'malienne', 'malien'],
-    algerienne: ['algerian', 'algeria', 'algerienne', 'algerien', 'algérienne'],
-    tunisienne: ['tunisian', 'tunisia', 'tunisienne', 'tunisien'],
-  };
-  const matchesCountryCuisine = includesAny(countryCuisineTerms[normalizedFilter] || []);
   const categoryTerms = {
     pizza: ['pizza', 'pizzeria'],
     burgers: ['burger', 'burgers', 'hamburger', 'cheeseburger'],
@@ -336,8 +331,7 @@ const matchesExtendedFilter = (normalizedFilter, item) => {
     matchesBeverages ||
     matchesGroceries ||
     matchesShops ||
-    matchesAfricanRegion ||
-    matchesCountryCuisine
+    matchesAfricanRegion
   );
 };
 
@@ -873,8 +867,9 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
         const isRestaurantCategory = isPublicDirectoryPlace(item)
           ? ['restaurant', 'african-fast-food'].includes(item?.category)
           : businessType === '' || businessType === 'restaurant';
-        const matchesFilter =
-          normalizedFilter === 'tous' ||
+        const matchesFilter = cuisineFilters.isCountryCuisineFilter(normalizedFilter)
+          ? cuisineFilters.matchesRestaurantCuisineCountry(normalizedFilter, item)
+          : normalizedFilter === 'tous' ||
           (cuisine.includes(normalizedFilter) && (normalizedFilter !== 'africaine' || isRestaurantCategory)) ||
           (normalizedFilter === 'africaine' && isRestaurantCategory && (
             cuisine.includes('afric') ||
@@ -963,8 +958,9 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
         const dishCuisine = normalizeSearch(
           restaurantRef?.cuisine || restaurant?.cuisine || dish?.cuisine
         );
-        const matchesFilter =
-          normalizedFilter === 'tous' ||
+        const matchesFilter = cuisineFilters.isCountryCuisineFilter(normalizedFilter)
+          ? cuisineFilters.matchesDishCuisineCountry(normalizedFilter, dish, restaurant, restaurantRef)
+          : normalizedFilter === 'tous' ||
           dishCuisine.includes(normalizedFilter) ||
           (normalizedFilter === 'africaine' && dishCuisine.includes('afric'));
 

@@ -5,6 +5,12 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
+const {
+  isCountryCuisineFilter,
+  matchesRestaurantCuisineCountry,
+  matchesDishCuisineCountry,
+} = require('../services/exploreCuisine.cjs');
+
 const root = path.join(__dirname, '..');
 const explore = fs.readFileSync(path.join(root, 'app', '(tabs)', 'explore.js'), 'utf8');
 
@@ -16,7 +22,7 @@ for (const [label, slug] of [
   test(`Explore exposes the ${label} cuisine filter`, () => {
     assert.ok(explore.includes(`'${label}'`), `missing filter label ${label}`);
     assert.ok(explore.includes(`${label}: '${slug}'`), `missing translation slug for ${label}`);
-    assert.ok(explore.includes(`${slug}:`), `missing country cuisine matching for ${slug}`);
+    assert.equal(isCountryCuisineFilter(slug), true);
   });
 }
 
@@ -83,4 +89,30 @@ test('homepage search includes restaurant categories and descriptions', () => {
   assert.ok(home.includes('item?.businessType,'));
   assert.ok(home.includes('item?.description,'));
   assert.ok(home.includes('discoveryText.includes(query)'));
+});
+
+test('O’Saveurs apparaît selon les spécialités annoncées, pas le pays de l’adresse', () => {
+  const osaveurs = { cuisine: 'Africaine', country: 'France', description: 'Spécialités ivoiriennes et sénégalaises.' };
+  assert.equal(matchesRestaurantCuisineCountry('Ivoirienne', osaveurs), true);
+  assert.equal(matchesRestaurantCuisineCountry('Sénégalaise', osaveurs), true);
+  assert.equal(matchesRestaurantCuisineCountry('Marocaine', osaveurs), false);
+});
+
+test('les langues et circonscriptions distinctes ne sont pas confondues', () => {
+  assert.equal(matchesRestaurantCuisineCountry('Sud-africaine', { cuisine: 'South African' }), true);
+  assert.equal(matchesRestaurantCuisineCountry('Marocaine', { cuisine: 'Moroccan' }), true);
+  assert.equal(matchesRestaurantCuisineCountry('Nigériane', { cuisine: 'Nigérienne' }), false);
+  assert.equal(matchesRestaurantCuisineCountry('Malienne', { name: 'Malibu Pizza', country: 'Mali' }), false);
+  assert.equal(matchesRestaurantCuisineCountry('Ivoirienne', { cuisine: 'Halal et grillades' }), false);
+});
+
+test('un plat ne reçoit pas tous les pays du restaurant mixte', () => {
+  const mixed = { cuisine: 'Africaine', description: 'Spécialités ivoiriennes et sénégalaises' };
+  const clear = { name: 'Plat végétarien', cuisine: 'Ivoirienne' };
+  assert.equal(matchesDishCuisineCountry('Ivoirienne', clear, mixed), true);
+  assert.equal(matchesDishCuisineCountry('Sénégalaise', clear, mixed), false);
+  assert.equal(matchesDishCuisineCountry('Ivoirienne', { name: 'Riz' }, mixed), false);
+  assert.equal(matchesDishCuisineCountry('Ivoirienne', { name: 'Riz' }, { cuisine: 'Ivoirienne' }), true);
+  assert.equal(matchesDishCuisineCountry('Ivoirienne', { name: 'Riz' }, { cuisine: 'Ivoirienne, Sénégalaise' }), false);
+  assert.equal(matchesDishCuisineCountry('Ivoirienne', { name: 'Riz', cuisine: 'Béninoise' }, { cuisine: 'Ivoirienne' }), false);
 });
