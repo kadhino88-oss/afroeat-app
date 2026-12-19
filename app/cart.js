@@ -509,7 +509,7 @@ export default function CartScreen() {
           ]}
           onPress={handleOpenRestaurant}
         >
-          <MerchantLogo uri={cartRestaurantLogo} name={cartRestaurantName} size={34} testID="cart-brand-logo" />
+          <MerchantLogo uri={cartRestaurantLogo} size={34} testID="cart-brand-logo" />
           <Text style={styles.restaurantBannerText}>
             {canStartCheckout ? t('checkout.orderingAt', { restaurant: cartRestaurantName }) : cartRestaurantName}
           </Text>

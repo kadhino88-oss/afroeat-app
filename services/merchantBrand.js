@@ -11,29 +11,22 @@ export function normalizeMerchantLogo(value) {
   }
 }
 
-export function restaurantLogo(restaurant, apiBaseUrl) {
-  const logo = normalizeMerchantLogo(restaurant?.logo);
-  if (logo) return logo;
-  // The existing owner profile saves its square logo upload as "image". Only
-  // trust an upload from this app's configured API, never an imported Google
-  // photo/website image or a cover reused as a legacy card image.
-  const image = normalizeMerchantLogo(restaurant?.image);
-  const pictures = ['coverImage', 'cover', 'banner', 'heroImage'].map((key) => normalizeMerchantLogo(restaurant?.[key]));
-  if (!image || pictures.includes(image)) return '';
-  try {
-    const uploaded = new URL(image);
-    const api = new URL(apiBaseUrl);
-    return uploaded.origin === api.origin && /^\/api\/images\/[a-f0-9]{24}$/i.test(uploaded.pathname) &&
-      !uploaded.search && !uploaded.hash ? image : '';
-  } catch {
-    return '';
-  }
-}
+// Official logo from the merchant’s own site; the old AfroEat upload
+// referenced by this one record no longer exists. A newly registered logo wins.
+const OSAVEURS_ID = '6afd85d73dfb3ecddcef3bf8';
+const OSAVEURS_RETIRED_LOGO = 'https://afroeat-api-staging.vercel.app/api/images/6afcbba8e5024185c0bd1ff0';
+const curatedRestaurantLogos = new Map([
+  [OSAVEURS_ID, 'https://osaveursdafrique.com/assets/logo.webp'],
+  // Official mobile artwork; the listed business matches the official address.
+  ['6b099882046072242ae86236', 'https://nyalabarka.ch/images/NYALA/logoNYALAmobile.png'],
+  // Official square identity from le224.fr; the business matches the published telephone.
+  ['6b099881046072242ae8621e', 'https://framerusercontent.com/images/s6n219TjIwTu5Y3PvDhUTnK3RM.png?scale-down-to=512'],
+]);
 
-export function merchantInitials(name) {
-  const words = typeof name === 'string' ? name.normalize('NFC').match(/[\p{L}\p{N}]+/gu) || [] : [];
-  const letters = words.length > 1
-    ? words.slice(0, 2).map((word) => Array.from(word)[0])
-    : Array.from(words[0] || '').slice(0, 2);
-  return Array.from(letters.join('').toUpperCase()).slice(0, 2).join('') || '—';
+export function restaurantLogo(restaurant) {
+  const id = String(restaurant?._id ?? restaurant?.id ?? '');
+  const explicit = [restaurant?.logo, restaurant?.logoUrl]
+    .map(normalizeMerchantLogo)
+    .find((uri) => uri && !(id === OSAVEURS_ID && uri === OSAVEURS_RETIRED_LOGO));
+  return explicit || curatedRestaurantLogos.get(id) || '';
 }

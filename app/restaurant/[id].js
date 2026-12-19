@@ -22,7 +22,7 @@ import { canOrderAtRestaurant, readMarketplaceCommerceStatus } from '../../servi
 import { useLocalSearchParams, useFocusEffect, router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { apiGet } from '../../services/apiClient';
-import { API_BASE_URL, API_ENDPOINTS } from '../../constants/api';
+import { API_ENDPOINTS } from '../../constants/api';
 import { useCart } from '../../context/CartContext';
 import { useAuth } from '../../context/AuthContext';
 import { useTranslation } from 'react-i18next';
@@ -211,7 +211,7 @@ const normalizeRestaurant = (data) => {
     ),
     currency: normalizeText(data?.currency, 'EUR'),
     description: normalizeText(data?.description),
-    logo: restaurantLogo(data, API_BASE_URL),
+    logo: restaurantLogo(data),
   };
 };
 
@@ -1002,7 +1002,7 @@ export default function RestaurantScreen() {
           ) : null}
 
           <View style={styles.heroTitleRow}>
-            <MerchantLogo uri={restaurant.logo} name={restaurant.name} size={60} testID="restaurant-brand-logo" />
+            <MerchantLogo uri={restaurant.logo} size={60} testID="restaurant-brand-logo" />
             <Text style={[styles.heroTitle, styles.heroTitleFlex]}>{restaurant.name}</Text>
           </View>
 

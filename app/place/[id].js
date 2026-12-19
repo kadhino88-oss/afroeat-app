@@ -12,7 +12,7 @@ import { useLocalSearchParams, router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 import * as WebBrowser from 'expo-web-browser';
-import PlaceBrandMark from '../../components/PlaceBrandMark';
+import { PlaceLogo } from '../../components/PlaceCover';
 import { Image } from 'expo-image';
 import { sanitizeEmail } from '../../services/inputGuards';
 
@@ -109,12 +109,7 @@ export default function PublicPlaceScreen() {
             <Ionicons name="arrow-back" size={21} color="#FFFFFF" />
           </Pressable>
           <View style={styles.heroIcon}>
-            <PlaceBrandMark
-              logoUrl={place.logoUrl}
-              website={place.website}
-              category={place.category}
-              size={68}
-            />
+            <PlaceLogo place={place} size={68} />
           </View>
           <Text style={styles.category}>{categoryLabel}</Text>
           <Text style={styles.title}>{place.name || t('publicPlace.titleFallback')}</Text>
