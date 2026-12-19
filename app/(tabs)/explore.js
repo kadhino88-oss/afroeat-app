@@ -20,7 +20,6 @@ import FadeInView from '../../components/FadeInView';
 import HomeHeader from '../../components/HomeHeader';
 import { PlaceLogo } from '../../components/PlaceCover';
 import { restaurantLogo } from '../../services/merchantBrand';
-import { API_BASE_URL } from '../../constants/api';
 import OwnImage from '../../components/OwnImage';
 import { getAllMenuItems } from '../../services/menuService';
 import { getNearbyPlacesAdaptive } from '../../services/placeService';
@@ -1468,7 +1467,7 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
         >
           {compactCard ? (
             <View style={styles.cardLogoWrap}>
-              <PlaceLogo place={isPublicPlace ? item : { ...item, logoUrl: restaurantLogo(item, API_BASE_URL) }} size={76} />
+              <PlaceLogo place={isPublicPlace ? item : { ...item, logoUrl: restaurantLogo(item) }} size={76} />
             </View>
           ) : (
           <View style={[styles.cardImageWrap, IS_WEB && styles.webImageWrap]}>
@@ -1492,7 +1491,9 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
                 <Text style={styles.publicBadgeText}>{t('publicPlace.publicListing')}</Text>
               </View>
             ) : null}
-            {/* Le visuel (PlaceCover) porte déjà le logo : pas de second badge. */}
+            <View style={styles.placeBrandBadge}>
+              <PlaceLogo place={{ ...item, logoUrl: restaurantLogo(item) }} size={52} />
+            </View>
           </View>
 
           )}
@@ -2151,9 +2152,6 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 14,
     bottom: 14,
-    padding: 4,
-    borderRadius: 18,
-    backgroundColor: 'rgba(255,255,255,0.94)',
   },
 
   cardBody: {

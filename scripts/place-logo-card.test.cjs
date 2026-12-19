@@ -34,7 +34,7 @@ test('Accueil et Explorer gardent le logo officiel et un gabarit compact commun 
   assert.match(home, /const compactCard = columns === 1 \|\| isPublicListing/);
   for (const file of [home, explore]) {
     assert.match(file, /\{compactCard \? \(/);
-    assert.match(file, /logoUrl: restaurantLogo\(item, API_BASE_URL\) \}\} size=\{76\}/);
+    assert.match(file, /logoUrl: restaurantLogo\(item\) \}\} size=\{76\}/);
     assert.match(file, /minWidth: 0/);
   }
   assert.match(home, /compactCard && !isPublicListing && hasOpeningStatus/);

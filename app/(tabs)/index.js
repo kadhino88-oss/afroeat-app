@@ -34,7 +34,6 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../context/AuthContext';
 import { PlaceLogo } from '../../components/PlaceCover';
 import { restaurantLogo } from '../../services/merchantBrand';
-import { API_BASE_URL } from '../../constants/api';
 import OwnImage from '../../components/OwnImage';
 import useGridColumns, { MAX_CONTENT_WIDTH } from '../../hooks/use-grid-columns';
 
@@ -881,7 +880,7 @@ export default function HomeScreen() {
           {compactCard ? (
             // Même gabarit pour l’annuaire et les restaurants AfroEat sur petit écran.
             <View style={styles.publicLogoWrap}>
-              <PlaceLogo place={isPublicListing ? item : { ...item, logoUrl: restaurantLogo(item, API_BASE_URL) }} size={76} />
+              <PlaceLogo place={isPublicListing ? item : { ...item, logoUrl: restaurantLogo(item) }} size={76} />
             </View>
           ) : (
           <View style={styles.restaurantImageWrapper}>
@@ -892,11 +891,9 @@ export default function HomeScreen() {
               iconSize={40}
             />
 
-            {!isPublicListing && item?.logo ? (
-              <View style={styles.cardLogo}>
-                <Image source={{ uri: item.logo }} style={styles.cardLogoImage} contentFit="contain" />
-              </View>
-            ) : null}
+            <View style={styles.cardLogo}>
+              <PlaceLogo place={{ ...item, logoUrl: restaurantLogo(item) }} size={52} />
+            </View>
 
             {hasRating && (
               <View style={styles.badge}>
@@ -1749,17 +1746,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 12,
     top: 12,
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    backgroundColor: '#FFFFFF',
-    justifyContent: 'center',
-    alignItems: 'center',
-    overflow: 'hidden',
-    borderWidth: 2,
-    borderColor: '#FFFFFF',
   },
-  cardLogoImage: { width: 48, height: 48 },
 
   restaurantImage: {
     width: '100%',
