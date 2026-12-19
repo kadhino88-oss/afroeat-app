@@ -552,9 +552,6 @@ export default function CartScreen() {
           <View style={styles.emptyContainer}>
             <CartIcon name="basket-outline" size={54} color="#606D5D" />
             <Text style={styles.emptyTitle}>{t('checkout.emptyCart')}</Text>
-            <Text style={styles.emptyText}>
-              {t('cart.emptyText')}
-            </Text>
 
             <Pressable
               accessibilityRole="button"
