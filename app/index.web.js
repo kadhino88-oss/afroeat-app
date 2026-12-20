@@ -17,6 +17,7 @@ import { isAdminHost } from '../services/adminHost';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { getNearbyPlaces } from '../services/placeService';
+import { uniqueDirectoryPlaces } from '../services/catalogIdentity';
 import { NEARBY_RADIUS_OPTIONS } from '../services/nearbySearchSettings';
 import { PlaceLogo } from '../components/PlaceCover';
 import DishMarquee from '../components/DishMarquee';
@@ -178,7 +179,7 @@ export default function WebDiscoveryHome() {
             ...(Array.isArray(result?.groceries) ? result.groceries : []),
             ...(Array.isArray(result?.businesses) ? result.businesses : []),
           ].filter(isRealDirectoryPlace);
-          setNearby(places);
+          setNearby(uniqueDirectoryPlaces(places));
           setNearbySearched(true);
         } catch (error) {
           showNotice(error?.message || 'Les commerces proches sont momentanément indisponibles.');

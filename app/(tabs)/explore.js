@@ -23,6 +23,7 @@ import { restaurantLogo } from '../../services/merchantBrand';
 import OwnImage from '../../components/OwnImage';
 import { getAllMenuItems } from '../../services/menuService';
 import { getNearbyPlacesAdaptive } from '../../services/placeService';
+import { mergeCatalogPlaces } from '../../services/catalogIdentity';
 import { matchesAfricanPlaceSearch } from '../../services/placeSearch';
 import { getAllRestaurants, searchRestaurants, getNearbyRestaurants } from '../../services/restaurantService';
 import {
@@ -521,47 +522,6 @@ const normalizePublicPlace = (item = {}, category) => {
   };
 };
 
-const isSameDirectoryPlace = (partner, publicPlace) => {
-  if (normalizeSearch(partner?.name) !== normalizeSearch(publicPlace?.name)) {
-    return false;
-  }
-
-  const partnerAddress = normalizeSearch(partner?.address);
-  const publicAddress = normalizeSearch(publicPlace?.address);
-  if (
-    partnerAddress &&
-    publicAddress &&
-    partnerAddress !== 'adresse non disponible' &&
-    publicAddress !== 'adresse non disponible' &&
-    partnerAddress === publicAddress
-  ) {
-    return true;
-  }
-
-  const readCoordinate = (value) => {
-    if (value === null || value === undefined || value === '') return null;
-    const parsed = Number(value);
-    return Number.isFinite(parsed) ? parsed : null;
-  };
-  const partnerLatitude = readCoordinate(partner?.latitude ?? partner?.location?.latitude);
-  const partnerLongitude = readCoordinate(partner?.longitude ?? partner?.location?.longitude);
-  const publicLatitude = readCoordinate(publicPlace?.latitude);
-  const publicLongitude = readCoordinate(publicPlace?.longitude);
-  if (![partnerLatitude, partnerLongitude, publicLatitude, publicLongitude].every(Number.isFinite)) {
-    return false;
-  }
-
-  const radians = (degrees) => (degrees * Math.PI) / 180;
-  const deltaLatitude = radians(publicLatitude - partnerLatitude);
-  const deltaLongitude = radians(publicLongitude - partnerLongitude);
-  const haversine =
-    Math.sin(deltaLatitude / 2) ** 2 +
-    Math.cos(radians(partnerLatitude)) *
-      Math.cos(radians(publicLatitude)) *
-      Math.sin(deltaLongitude / 2) ** 2;
-  return 6371 * 2 * Math.atan2(Math.sqrt(haversine), Math.sqrt(1 - haversine)) < 0.25;
-};
-
 /**
  * =========================================================
  * SCREEN
@@ -850,11 +810,7 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
   );
 
   const directoryItems = useMemo(() => {
-    const partners = categoryRestaurants ?? restaurants;
-    const uniquePublicPlaces = publicPlaces.filter(
-      (place) => !partners.some((partner) => isSameDirectoryPlace(partner, place))
-    );
-    return [...partners, ...uniquePublicPlaces];
+    return mergeCatalogPlaces(categoryRestaurants ?? restaurants, publicPlaces);
   }, [publicPlaces, restaurants, categoryRestaurants]);
 
   const filteredRestaurants = useMemo(() => {

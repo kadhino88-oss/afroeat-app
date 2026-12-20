@@ -13,7 +13,7 @@ import {
   Platform,
 } from 'react-native';
 import { Image } from 'expo-image';
-import { router, Redirect } from 'expo-router';
+import { router, Redirect, useFocusEffect } from 'expo-router';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import FadeInView from '../../components/FadeInView';
 import HomeHeader from '../../components/HomeHeader';
@@ -34,6 +34,10 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../context/AuthContext';
 import { PlaceLogo } from '../../components/PlaceCover';
 import { restaurantLogo } from '../../services/merchantBrand';
+import { mergeCatalogPlaces } from '../../services/catalogIdentity';
+import { canOrderAtRestaurant, readMarketplaceCommerceStatus } from '../../services/marketplaceCommerce';
+import { apiGet } from '../../services/apiClient';
+import { API_ENDPOINTS } from '../../constants/api';
 import OwnImage from '../../components/OwnImage';
 import useGridColumns, { MAX_CONTENT_WIDTH } from '../../hooks/use-grid-columns';
 
@@ -309,22 +313,6 @@ const sortNearbyRestaurants = (items) =>
     return firstDistance - secondDistance;
   });
 
-const getNearbyRestaurantKey = (item) => {
-  const name = normalizeSearch(item?.name);
-  const location = normalizeSearch(item?.address || item?.city);
-  return `${name}|${location}`;
-};
-
-const uniqueNearbyRestaurants = (items) => {
-  const seen = new Set();
-  return items.filter((item) => {
-    const key = getNearbyRestaurantKey(item);
-    if (key === '|' || seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
-};
-
 const formatDeliveryFee = (value, currency, freeLabel) => {
   if (value === null || value === undefined || value === '') return '';
   const amount = Number(value);
@@ -502,6 +490,24 @@ export default function HomeScreen() {
     return null;
   }, [authLoading, isAuthenticated, currentRole]);
 
+  const [commerceStatus, setCommerceStatus] = useState('checking');
+  const [commerceRevision, setCommerceRevision] = useState(0);
+  useFocusEffect(
+    useCallback(() => {
+      if (redirectPath) return undefined;
+      let active = true;
+      setCommerceStatus('checking');
+      apiGet(API_ENDPOINTS.restaurants.commerceStatus)
+        .then((payload) => {
+          if (active) setCommerceStatus(readMarketplaceCommerceStatus(payload));
+        })
+        .catch(() => {
+          if (active) setCommerceStatus('unavailable');
+        });
+      return () => { active = false; };
+    }, [commerceRevision, redirectPath])
+  );
+
   const loadRestaurants = useCallback(async (isRefresh = false) => {
     const requestId = ++restaurantsRequestId.current;
     let partnerError = null;
@@ -510,6 +516,8 @@ export default function HomeScreen() {
     try {
       if (isRefresh) {
         setRefreshing(true);
+        setCommerceStatus('checking');
+        setCommerceRevision((current) => current + 1);
       } else {
         setLoading(true);
       }
@@ -543,15 +551,7 @@ export default function HomeScreen() {
           setRestaurants((current) => {
             if (requestId !== restaurantsRequestId.current) return current;
             const publicPlaces = current.filter(isPublicDirectoryPlace);
-            const partnerKeys = new Set(
-              partners.map(getNearbyRestaurantKey).filter((key) => key !== '|')
-            );
-            return sortNearbyRestaurants(uniqueNearbyRestaurants([
-              ...partners,
-              ...publicPlaces.filter(
-                (item) => !partnerKeys.has(getNearbyRestaurantKey(item))
-              ),
-            ]));
+            return sortNearbyRestaurants(mergeCatalogPlaces(partners, publicPlaces));
           });
         })
         .catch((error) => {
@@ -590,15 +590,7 @@ export default function HomeScreen() {
             const partners = current.filter(
               (item) => !isPublicDirectoryPlace(item)
             );
-            const partnerKeys = new Set(
-              partners.map(getNearbyRestaurantKey).filter((key) => key !== '|')
-            );
-            return sortNearbyRestaurants([
-              ...partners,
-              ...uniqueNearbyRestaurants(publicPlaces).filter(
-                (item) => !partnerKeys.has(getNearbyRestaurantKey(item))
-              ),
-            ]);
+            return sortNearbyRestaurants(mergeCatalogPlaces(partners, publicPlaces));
           });
         })
         .catch((error) => {
@@ -854,12 +846,11 @@ export default function HomeScreen() {
                 ? t('publicPlace.restaurant')
                 : t('publicPlace.business');
       const cuisineLabel = normalizeText(item?.cuisine, publicCategoryLabel);
-      const deliveryTime = isPublicListing
-        ? ''
-        : normalizeText(item?.deliveryTime, '');
-      const deliveryFee = isPublicListing
-        ? ''
-        : formatDeliveryFee(item?.deliveryFee, item?.currency, t('home.deliveryFree'));
+      const showDelivery = !isPublicListing && canOrderAtRestaurant(commerceStatus, item);
+      const deliveryTime = showDelivery ? normalizeText(item?.deliveryTime, '') : '';
+      const deliveryFee = showDelivery
+        ? formatDeliveryFee(item?.deliveryFee, item?.currency, t('home.deliveryFree'))
+        : '';
       const distanceText = Number.isFinite(item?.distanceKm)
         ? item.distanceKm < 1
           ? `${Math.round(item.distanceKm * 1000)} m`
@@ -987,7 +978,7 @@ export default function HomeScreen() {
         </Pressable>
       );
     },
-    [columns, handleOpenRestaurant, t]
+    [columns, commerceStatus, handleOpenRestaurant, t]
   );
   const renderGridItem = useCallback(
     (info) => (
