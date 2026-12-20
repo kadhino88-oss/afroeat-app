@@ -491,21 +491,26 @@ export default function HomeScreen() {
   }, [authLoading, isAuthenticated, currentRole]);
 
   const [commerceStatus, setCommerceStatus] = useState('checking');
-  const [commerceRevision, setCommerceRevision] = useState(0);
+  const commerceRequest = useRef(0);
+  const refreshCommerceStatus = useCallback(() => {
+    const requestId = ++commerceRequest.current;
+    setCommerceStatus('checking');
+    apiGet(API_ENDPOINTS.restaurants.commerceStatus)
+      .then((payload) => {
+        if (requestId === commerceRequest.current) {
+          setCommerceStatus(readMarketplaceCommerceStatus(payload));
+        }
+      })
+      .catch(() => {
+        if (requestId === commerceRequest.current) setCommerceStatus('unavailable');
+      });
+  }, []);
   useFocusEffect(
     useCallback(() => {
       if (redirectPath) return undefined;
-      let active = true;
-      setCommerceStatus('checking');
-      apiGet(API_ENDPOINTS.restaurants.commerceStatus)
-        .then((payload) => {
-          if (active) setCommerceStatus(readMarketplaceCommerceStatus(payload));
-        })
-        .catch(() => {
-          if (active) setCommerceStatus('unavailable');
-        });
-      return () => { active = false; };
-    }, [commerceRevision, redirectPath])
+      refreshCommerceStatus();
+      return () => { commerceRequest.current += 1; };
+    }, [redirectPath, refreshCommerceStatus])
   );
 
   const loadRestaurants = useCallback(async (isRefresh = false) => {
@@ -516,8 +521,7 @@ export default function HomeScreen() {
     try {
       if (isRefresh) {
         setRefreshing(true);
-        setCommerceStatus('checking');
-        setCommerceRevision((current) => current + 1);
+        refreshCommerceStatus();
       } else {
         setLoading(true);
       }
@@ -626,7 +630,7 @@ export default function HomeScreen() {
         setPublicDirectoryLoading(false);
       }
     }
-  }, []);
+  }, [refreshCommerceStatus]);
 
   useEffect(() => {
     if (!redirectPath) {
