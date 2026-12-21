@@ -81,6 +81,10 @@ jobs:
             npx expo prebuild --platform android --no-install >"$RUNNER_TEMP/prebuild.log" 2>&1 || { echo 'Expo prebuild failed'; exit 1; }
             cd android
             grep -q 'signingConfig signingConfigs.debug' app/build.gradle
+            grep -nE 'minifyEnabled|shrinkResources' app/build.gradle | cut -c1-160
+            # Diagnostic comparison only: leave all providers enabled and keep a release JS bundle.
+            sed -Ei 's/^([[:space:]]*)minifyEnabled .*/\1minifyEnabled false/; s/^([[:space:]]*)shrinkResources .*/\1shrinkResources false/' app/build.gradle
+            grep -Eq '^[[:space:]]*minifyEnabled false' app/build.gradle
             ./gradlew --no-daemon --console=plain :app:assembleRelease -PreactNativeArchitectures=x86_64 -x lintVitalAnalyzeRelease -x lintVitalReportRelease -x lintVitalRelease >"$RUNNER_TEMP/gradle.log" 2>&1 || {
               grep -Ei 'Execution failed for task|Could not (resolve|find)|No space left|SDK location not found' "$RUNNER_TEMP/gradle.log" | cut -c1-220 | tail -5 || true
               echo 'Gradle build failed'; exit 1;
@@ -95,6 +99,7 @@ jobs:
           adb shell settings put global animator_duration_scale 0
           adb shell input keyevent KEYCODE_HOME
           echo 'Android launcher ready'
+          adb shell cmd user is-user-unlocked 0 2>/dev/null | grep -Ex '(true|false)' || true
           timeout 110 "$adb_bin" -s emulator-5554 install android/app/build/outputs/apk/release/app-release.apk | grep -Fx Success
           main="$(adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER "$PACKAGE" | tr -d '\r' | tail -1)"
           [[ "$main" == "$PACKAGE/"* ]]
@@ -132,7 +137,7 @@ jobs:
               adb logcat -d -s AndroidRuntime:E ReactNativeJS:E ReactNative:E Expo:E >"$RUNNER_TEMP/afroeat-js.log"
               grep -Eoh 'FATAL EXCEPTION|Fatal signal [0-9]+|[a-zA-Z0-9_.]+(Exception|Error):|Invariant Violation|Unable to load script|Native module cannot be null|Network request failed|API key not found|[a-zA-Z0-9_]+\.so' "$RUNNER_TEMP/afroeat-crash.log" "$RUNNER_TEMP/afroeat-js.log" | sort -u | head -30 || true
               grep -Eo 'Unable to (get|instantiate) provider [A-Za-z0-9_.$]+|Caused by: [A-Za-z0-9_.$]+|at [A-Za-z0-9_.$]+\(' "$RUNNER_TEMP/afroeat-crash.log" | head -48 || true
-              grep -Eoi "couldn.t find meta-data for provider|missing ([A-Za-z0-9_]+ )?meta-data|provider must not be exported|provider must grant uri permissions|failed to find configured root|default firebaseapp is not initialized|missing default options|unable to find explicit activity class|resource id #0x[0-9a-f]+|failed to load [A-Za-z0-9_.-]+[.]so|not initialized|firebaseinitprovider|initializationprovider|fileprovider" "$RUNNER_TEMP/afroeat-crash.log" | sort -u | head -14 || true
+              grep -Eoi "couldn.t find meta-data for provider|missing ([A-Za-z0-9_]+ )?meta-data|provider must not be exported|provider must grant uri permissions|failed to find configured root|default firebaseapp is not initialized|missing default options|unable to find explicit activity class|resource id #0x[0-9a-f]+|failed to load [A-Za-z0-9_.-]+[.]so|not initialized|already initialized|direct boot mode|device protected storage|configuration provider|unsupported operation|unable to instantiate|java.lang.ClassCastException|firebaseinitprovider|initializationprovider|fileprovider" "$RUNNER_TEMP/afroeat-crash.log" | sort -u | head -14 || true
               find android/app/build/intermediates/merged_manifests -name AndroidManifest.xml -type f -print0 2>/dev/null | xargs -0r grep -A2 '<provider' | grep -Eo 'android:name="[A-Za-z0-9_.$]+"' | sort -u | head -24 || true
               adb logcat -b events -d | grep -F "$PACKAGE" | grep -Eo 'am_(crash|anr|finish_activity|kill|proc_died)' | sort | uniq -c || true
               exit 1
