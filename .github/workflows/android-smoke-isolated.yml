@@ -42,7 +42,10 @@ jobs:
           test -x "$sdkmanager_bin" || { echo 'Android command-line tools not found'; exit 1; }
           avdmanager_bin="${sdkmanager_bin%/*}/avdmanager"
           "$sdkmanager_bin" --sdk_root="$sdk_root" --install emulator platform-tools "$SYSTEM_IMAGE" >"$RUNNER_TEMP/sdk.log" 2>&1 || { tail -12 "$RUNNER_TEMP/sdk.log" | cut -c1-220; echo 'Android SDK setup failed'; exit 1; }
-          "$avdmanager_bin" create avd --force --name afroeat-smoke --package "$SYSTEM_IMAGE" <<<no >"$RUNNER_TEMP/avd.log" 2>&1 || { tail -12 "$RUNNER_TEMP/avd.log" | cut -c1-220; echo 'AVD setup failed'; exit 1; }
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/afroeat-avds"
+          mkdir -p "$ANDROID_AVD_HOME"
+          printf 'ANDROID_AVD_HOME=%s\n' "$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
+          "$avdmanager_bin" create avd --force --name afroeat-smoke --path "$ANDROID_AVD_HOME/afroeat-smoke.avd" --package "$SYSTEM_IMAGE" <<<no >"$RUNNER_TEMP/avd.log" 2>&1 || { tail -12 "$RUNNER_TEMP/avd.log" | cut -c1-220; echo 'AVD setup failed'; exit 1; }
       - name: Boot emulator, build release and verify two cold starts
         run: |
           set -euo pipefail
@@ -51,7 +54,11 @@ jobs:
           adb() { "$adb_bin" "$@"; }
           test -r /dev/kvm && test -w /dev/kvm || { echo 'Runner cannot access KVM'; exit 1; }
           "$emulator_bin" -accel-check
-          "$emulator_bin" -list-avds | grep -Fx afroeat-smoke
+          test -f "$ANDROID_AVD_HOME/afroeat-smoke.ini" || { echo 'AVD registration file is missing'; exit 1; }
+          test -f "$ANDROID_AVD_HOME/afroeat-smoke.avd/config.ini" || { echo 'AVD configuration is missing'; exit 1; }
+          avds="$("$emulator_bin" -list-avds)"
+          printf 'Registered AVDs: %s\n' "$avds"
+          grep -Fxq afroeat-smoke <<<"$avds" || { echo 'Emulator could not discover the registered AVD'; exit 1; }
           adb start-server
           "$emulator_bin" -avd afroeat-smoke -port 5554 -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader -feature -Vulkan -memory 2048 >"$RUNNER_TEMP/emulator.log" 2>&1 &
           emu=$!
