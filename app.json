@@ -84,6 +84,9 @@
         {
           "android": {
             "extraProguardRules": "# Stripe React Native : le « push provisioning » (cartes dans Google Wallet) n'est pas utilisé.\n-dontwarn com.stripe.android.pushProvisioning.**\n-dontwarn com.reactnativestripesdk.pushprovisioning.**\n# Keep AndroidX startup and WorkManager intact during R8 optimization.\n-keep class androidx.work.** { *; }\n-keep class androidx.startup.** { *; }"
+          },
+          "ios": {
+            "useFrameworks": "dynamic"
           }
         }
       ]
