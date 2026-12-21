@@ -8,7 +8,12 @@ jobs:
   smoke:
     runs-on: ubuntu-24.04
     timeout-minutes: 38
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [unminified-control, optimized-with-startup-keep]
     env:
+      QA_PROFILE: ${{ matrix.profile }}
       CI: 'true'
       EXPO_NO_TELEMETRY: '1'
       EXPO_PUBLIC_APP_ENV: preview
@@ -82,9 +87,14 @@ jobs:
             cd android
             grep -q 'signingConfig signingConfigs.debug' app/build.gradle
             grep -nE 'minifyEnabled|shrinkResources' app/build.gradle | cut -c1-160
-            # Diagnostic comparison only: leave all providers enabled and keep a release JS bundle.
-            sed -Ei 's/^([[:space:]]*)minifyEnabled .*/\1minifyEnabled false/; s/^([[:space:]]*)shrinkResources .*/\1shrinkResources false/' app/build.gradle
-            grep -Eq '^[[:space:]]*minifyEnabled false' app/build.gradle
+            if [ "$QA_PROFILE" = unminified-control ]; then
+              sed -Ei 's/^([[:space:]]*)minifyEnabled .*/\1minifyEnabled false/; s/^([[:space:]]*)shrinkResources .*/\1shrinkResources false/' app/build.gradle
+              grep -Eq '^[[:space:]]*minifyEnabled false' app/build.gradle
+            else
+              sed -Ei 's/^([[:space:]]*)minifyEnabled .*/\1minifyEnabled true/' app/build.gradle
+              grep -Eq '^[[:space:]]*minifyEnabled true' app/build.gradle
+              printf '\n-keep class androidx.work.** { *; }\n-keep class androidx.startup.** { *; }\n' >> app/proguard-rules.pro
+            fi
             ./gradlew --no-daemon --console=plain :app:assembleRelease -PreactNativeArchitectures=x86_64 -x lintVitalAnalyzeRelease -x lintVitalReportRelease -x lintVitalRelease >"$RUNNER_TEMP/gradle.log" 2>&1 || {
               grep -Ei 'Execution failed for task|Could not (resolve|find)|No space left|SDK location not found' "$RUNNER_TEMP/gradle.log" | cut -c1-220 | tail -5 || true
               echo 'Gradle build failed'; exit 1;
@@ -116,7 +126,9 @@ jobs:
               adb shell rm -f /sdcard/afroeat-qa.xml
               if timeout 16 adb shell uiautomator dump /sdcard/afroeat-qa.xml >"$RUNNER_TEMP/dump.log" 2>&1 && adb shell test -s /sdcard/afroeat-qa.xml; then
                 adb exec-out cat /sdcard/afroeat-qa.xml >"$RUNNER_TEMP/ui.xml"
-                if grep -Fq "package=\"$PACKAGE\"" "$RUNNER_TEMP/ui.xml" && grep -Eiq 'text="(Accueil|Home|Explorer|Explore)"|content-desc="(Accueil|Home|Explorer|Explore)' "$RUNNER_TEMP/ui.xml"; then found=yes; break; fi
+                if grep -Fq "package=\"$PACKAGE\"" "$RUNNER_TEMP/ui.xml" &&
+                  grep -Eiq '(text|content-desc)="(Choisir un espace|Choose an area)"' "$RUNNER_TEMP/ui.xml" &&
+                  grep -Eiq '(text|content-desc)="(Client|Customer|Restaurant partenaire|Partner restaurant|Livreur|Driver)"' "$RUNNER_TEMP/ui.xml"; then found=yes; break; fi
               fi
               sleep 2
             done
@@ -143,6 +155,6 @@ jobs:
               exit 1
             fi
             adb shell pidof "$PACKAGE" >/dev/null
-            printf 'Cold start %s/2: usable AfroEat navigation\n' "$iteration"
+            printf 'Cold start %s/2: usable AfroEat role selection\n' "$iteration"
           done
           echo 'Android API 35 x86_64: installation and two cold starts passed. No APK uploaded.'
