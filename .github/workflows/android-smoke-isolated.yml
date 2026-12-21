@@ -28,6 +28,12 @@ jobs:
         run: |
           curl -fsS --max-time 25 "$EXPO_PUBLIC_API_URL/restaurants/commerce-status" |
             jq -e '.marketplaceCommerceEnabled == false' >/dev/null
+      - name: Prepare offline OCR for the public test screens
+        run: |
+          if ! command -v tesseract >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq tesseract-ocr
+          fi
       - name: Prepare Android tools and ephemeral emulator
         run: |
           export JAVA_HOME="${JAVA_HOME_17_X64:?JDK 17 is missing}"
@@ -203,6 +209,29 @@ jobs:
           run_route cart 'empty cart with browse action and no order action' \
             'ton panier est vide|your cart is empty;;explorer les restaurants|explore restaurants' \
             '^(commander|order|passer a la commande|proceed to order)$'
+          classify_explore_screenshot() {
+            adb exec-out screencap -p >"$RUNNER_TEMP/explore-native.png" || return 1
+            tesseract "$RUNNER_TEMP/explore-native.png" "$RUNNER_TEMP/explore-ocr" --psm 11 2>/dev/null || return 1
+            python3 - "$RUNNER_TEMP/explore-ocr.txt" <<'PY'
+          import re, sys, unicodedata
+          from pathlib import Path
+          raw = Path(sys.argv[1]).read_text()
+          value = "".join(ch for ch in unicodedata.normalize("NFKD", raw.casefold()) if not unicodedata.combining(ch))
+          checks = {
+              "explore heading": r"explor(?:er|e)\s+afro\s*eat",
+              "search placeholder": r"rechercher un plat|search a dish",
+              "quick filters": r"filtres rapides|quick filters",
+              "empty cart": r"ton panier est vide|your cart is empty",
+              "role selector": r"choisir un espace|choose an area",
+              "login form": r"mot de passe|password",
+              "not found": r"screen doesn.t exist|unmatched route|page introuvable",
+              "catalogue loading": r"chargement des resultats|loading results",
+          }
+          detected = {label for label, pattern in checks.items() if re.search(pattern, value)}
+          print("Screenshot markers:", ", ".join(sorted(detected)) or "none")
+          sys.exit(0 if {"search placeholder", "explore heading"} <= detected else 1)
+          PY
+          }
           check_explore_from_cart() {
             local xy
             xy="$(python3 - "$RUNNER_TEMP/ui.xml" "$PACKAGE" <<'PY'
@@ -228,6 +257,10 @@ jobs:
             read -r x y <<<"$xy"
             adb shell input tap "$x" "$y" || return 1
             if ! native_check 'catalogue search visible after tapping cart browse button' 'rechercher un plat|search a dish'; then
+              if classify_explore_screenshot; then
+                echo 'Catalogue search verified visually after touching the cart browse button.'
+                return 0
+              fi
               python3 - "$RUNNER_TEMP/ui.xml" "$PACKAGE" <<'PY' || true
           import sys, xml.etree.ElementTree as ET
           path, package = sys.argv[1:]
