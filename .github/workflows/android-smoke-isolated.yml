@@ -30,13 +30,19 @@ jobs:
             jq -e '.marketplaceCommerceEnabled == false' >/dev/null
       - name: Prepare Android tools and ephemeral emulator
         run: |
-          printf 'JAVA_HOME=%s\n' "$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+          export JAVA_HOME="${JAVA_HOME_17_X64:?JDK 17 is missing}"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          printf 'JAVA_HOME=%s\n' "$JAVA_HOME" >> "$GITHUB_ENV"
           printf '%s\n' "$JAVA_HOME_17_X64/bin" "$ANDROID_HOME/emulator" "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           test -c /dev/kvm
           sudo chgrp "$(id -gn)" /dev/kvm
           sudo chmod g+rw /dev/kvm
-          sdkmanager --install emulator platform-tools "$SYSTEM_IMAGE" >"$RUNNER_TEMP/sdk.log" 2>&1 || { printf 'Android SDK setup failed\n'; exit 1; }
-          printf 'no\n' | avdmanager create avd --force --name afroeat-smoke --package "$SYSTEM_IMAGE" >"$RUNNER_TEMP/avd.log" 2>&1 || { printf 'AVD setup failed\n'; exit 1; }
+          sdk_root="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          sdkmanager_bin="$(find "$sdk_root/cmdline-tools" -type f -path '*/bin/sdkmanager' -print | sort -Vr | head -1)"
+          test -x "$sdkmanager_bin" || { echo 'Android command-line tools not found'; exit 1; }
+          avdmanager_bin="${sdkmanager_bin%/*}/avdmanager"
+          "$sdkmanager_bin" --sdk_root="$sdk_root" --install emulator platform-tools "$SYSTEM_IMAGE" >"$RUNNER_TEMP/sdk.log" 2>&1 || { tail -12 "$RUNNER_TEMP/sdk.log" | cut -c1-220; echo 'Android SDK setup failed'; exit 1; }
+          "$avdmanager_bin" create avd --force --name afroeat-smoke --package "$SYSTEM_IMAGE" <<<no >"$RUNNER_TEMP/avd.log" 2>&1 || { tail -12 "$RUNNER_TEMP/avd.log" | cut -c1-220; echo 'AVD setup failed'; exit 1; }
       - name: Build a test-signed release APK from public source
         run: |
           npm ci --legacy-peer-deps --no-audit --no-fund >"$RUNNER_TEMP/npm.log" 2>&1 || { echo 'Dependency install failed'; exit 1; }
