@@ -100,11 +100,14 @@ jobs:
           [[ "$main" == "$PACKAGE/"* ]]
           for iteration in 1 2; do
             adb shell am force-stop "$PACKAGE"
-            adb logcat -c
+            adb logcat -b all -c
             adb shell am start -W -n "$main" >"$RUNNER_TEMP/launch.txt"
+            grep -E '^(Status|Activity|LaunchState|TotalTime|WaitTime):' "$RUNNER_TEMP/launch.txt" | cut -c1-160
             grep -q 'Status: ok' "$RUNNER_TEMP/launch.txt"
+            sleep 3
             found=no
             for i in {1..16}; do
+              adb shell pidof "$PACKAGE" >/dev/null || break
               adb shell rm -f /sdcard/afroeat-qa.xml
               if timeout 16 adb shell uiautomator dump /sdcard/afroeat-qa.xml >"$RUNNER_TEMP/dump.log" 2>&1 && adb shell test -s /sdcard/afroeat-qa.xml; then
                 adb exec-out cat /sdcard/afroeat-qa.xml >"$RUNNER_TEMP/ui.xml"
@@ -123,7 +126,13 @@ jobs:
                 echo 'No readable accessibility tree'
                 grep -Eo 'could not get idle state|null root node|Permission denied' "$RUNNER_TEMP/dump.log" | sort -u || true
               fi
-              adb logcat -d -t 1800 -s AndroidRuntime:E ReactNativeJS:E ReactNative:E | grep -Eo 'FATAL EXCEPTION|UnsatisfiedLinkError|ClassNotFoundException|NoClassDefFoundError|JavascriptException|Invariant Violation|ReferenceError|TypeError|Unable to load script|Native module cannot be null|Network request failed' | sort -u || true
+              echo 'Application exit classification:'
+              adb shell dumpsys activity exit-info "$PACKAGE" | grep -oE 'reason=[0-9]+ \([A-Z_ ]+\)|subreason=[0-9]+ \([A-Z_ ]+\)|status=[0-9]+' | head -15 || true
+              adb logcat -b crash -d >"$RUNNER_TEMP/afroeat-crash.log"
+              adb logcat -d -s AndroidRuntime:E ReactNativeJS:E ReactNative:E Expo:E >"$RUNNER_TEMP/afroeat-js.log"
+              grep -Eoh 'FATAL EXCEPTION|Fatal signal [0-9]+|[a-zA-Z0-9_.]+(Exception|Error):|Invariant Violation|Unable to load script|Native module cannot be null|Network request failed|API key not found|[a-zA-Z0-9_]+\.so' "$RUNNER_TEMP/afroeat-crash.log" "$RUNNER_TEMP/afroeat-js.log" | sort -u | head -30 || true
+              grep -Eo 'at (android|com\.facebook|expo|com\.google|com\.stripe|com\.bkentreprise)\.[A-Za-z0-9_.$]+\(' "$RUNNER_TEMP/afroeat-crash.log" | head -20 || true
+              adb logcat -b events -d | grep -F "$PACKAGE" | grep -Eo 'am_(crash|anr|finish_activity|kill|proc_died)' | sort | uniq -c || true
               exit 1
             fi
             adb shell pidof "$PACKAGE" >/dev/null
