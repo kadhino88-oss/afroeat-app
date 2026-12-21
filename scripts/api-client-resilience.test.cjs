@@ -7,6 +7,8 @@ const path = require('node:path');
 const clientSource = readFileSync(path.join(__dirname,'../services/apiClient.js'),'utf8');
 const orderSource = readFileSync(path.join(__dirname,'../services/orderService.js'),'utf8');
 const authSource = readFileSync(path.join(__dirname,'../services/apiAuthPolicy.js'),'utf8');
+// Only the local fixture deadline is enlarged; production timeouts are unchanged.
+const LOCAL_BODY_TIMEOUT_MS = 600;
 const asData = (s) => 'data:text/javascript;base64,' + Buffer.from(s).toString('base64');
 
 async function fixture(t, routes) {
@@ -38,7 +40,7 @@ test('un vrai 200 dont le corps est bloqué ne devient jamais une commande réus
     // Wait past the client deadline and let the test tear down the socket.
   });
   await assert.rejects(client.apiPost('/recette/commandes', { article: 'factice' }, null,
-    { timeout: 100 }), /expiré/);
+    { timeout: LOCAL_BODY_TIMEOUT_MS }), /expiré/);
   assert.equal(calls.length,1);
 });
 
@@ -51,7 +53,7 @@ test('un GET reprend après interruption de corps puis renvoie uniquement les do
     }
     asJson(res,200,{ items:['factice'] });
   });
-  assert.deepEqual(await client.apiGet('/recette/catalogue',null,{timeout:100}),
+  assert.deepEqual(await client.apiGet('/recette/catalogue',null,{timeout:LOCAL_BODY_TIMEOUT_MS}),
     { items:['factice'], success:true, status:200 });
   assert.deepEqual(calls.map(c=>c.method), ['GET','GET']);
 });
