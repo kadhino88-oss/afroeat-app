@@ -203,7 +203,44 @@ jobs:
           run_route cart 'empty cart with browse action and no order action' \
             'ton panier est vide|your cart is empty;;explorer les restaurants|explore restaurants' \
             '^(commander|order|passer a la commande|proceed to order)$'
-          run_route explore 'catalogue search visible' 'rechercher un plat|search a dish'
+          check_explore_from_cart() {
+            local xy
+            xy="$(python3 - "$RUNNER_TEMP/ui.xml" "$PACKAGE" <<'PY'
+          import re, sys, xml.etree.ElementTree as ET
+          path, package = sys.argv[1:]
+          for node in ET.parse(path).iter("node"):
+              if node.get("package") != package or node.get("clickable") != "true":
+                  continue
+              labels = [node.get("content-desc", ""), node.get("text", "")]
+              labels += [child.get("text", "") for child in node.iter("node") if child is not node]
+              if not any(label.strip().lower() in {"explorer les restaurants", "explore restaurants"} for label in labels):
+                  continue
+              bounds = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.get("bounds", ""))
+              if bounds:
+                  x1, y1, x2, y2 = map(int, bounds.groups())
+                  if x2 > x1 and y2 > y1:
+                      print((x1+x2)//2, (y1+y2)//2)
+                      sys.exit(0)
+          sys.exit(1)
+          PY
+            )" || { echo 'Browse button bounds not verified in cart'; return 1; }
+            local x y
+            read -r x y <<<"$xy"
+            adb shell input tap "$x" "$y" || return 1
+            if ! native_check 'catalogue search visible after tapping cart browse button' 'rechercher un plat|search a dish'; then
+              python3 - "$RUNNER_TEMP/ui.xml" "$PACKAGE" <<'PY' || true
+          import sys, xml.etree.ElementTree as ET
+          path, package = sys.argv[1:]
+          nodes = list(ET.parse(path).iter("node"))
+          tags = ("android.widget.EditText", "android.widget.ScrollView", "android.widget.Button")
+          print("Native app visible:", any(n.get("package") == package for n in nodes))
+          print("System permission dialog visible:", any(n.get("package") == "com.android.permissioncontroller" for n in nodes))
+          print("Known widget types:", ", ".join(t for t in tags if any(n.get("class") == t and n.get("package") == package for n in nodes)))
+          PY
+              return 1
+            fi
+          }
+          if ! check_explore_from_cart; then failures=$((failures + 1)); fi
           run_route 'restaurant/6afd85d73dfb3ecddcef3bf8' 'O Saveurs restaurant page, ordering closed' \
             'o.{0,2}saveurs;;commande en ligne (bientot disponible|indisponible)|online ordering (coming soon|currently unavailable)' \
             '^(commander|order)$'
