@@ -24,7 +24,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: '22'
-      - name: Confirm test commerce is closed
+      - name: Confirm read-only catalogue API has commerce closed
         run: |
           curl -fsS --max-time 25 "$EXPO_PUBLIC_API_URL/restaurants/commerce-status" |
             jq -e '.marketplaceCommerceEnabled == false' >/dev/null
@@ -188,12 +188,26 @@ jobs:
             adb shell am start -W -a android.intent.action.VIEW -d "afroeat://$1" -p "$PACKAGE" >"$RUNNER_TEMP/route.txt"
             grep -q 'Status: ok' "$RUNNER_TEMP/route.txt"
           }
-          open_route 'auth/login?role=client'
-          native_check 'client login form, no sign-in submitted' 'adresse (e-?mail)|email address|nom@email.com;;mot de passe|password'
-          open_route cart
-          native_check 'empty cart, ordering closed' 'ton panier est vide|your cart is empty;;explorer les restaurants|explore restaurants;;commande en ligne (bientot disponible|indisponible)|online ordering (coming soon|currently unavailable)' '^(commander|order|passer a la commande|proceed to order)$'
-          open_route explore
-          native_check 'catalogue search visible' 'rechercher un plat|search a dish'
-          open_route 'restaurant/6afd85d73dfb3ecddcef3bf8'
-          native_check 'public O Saveurs menu shown with ordering closed' 'o.{0,2}saveurs;;commande en ligne (bientot disponible|indisponible)|online ordering (coming soon|currently unavailable)' '^(commander|order)$'
-          echo 'Android read-only checks complete; no account, cart submission or payment created.'
+          failures=0
+          run_route() {
+            local url="$1"; shift
+            if ! open_route "$url"; then
+              printf 'Deep link did not open: %s\n' "$1"
+              failures=$((failures + 1))
+            elif ! native_check "$@"; then
+              failures=$((failures + 1))
+            fi
+          }
+          run_route 'auth/login?role=client' 'client login form, no sign-in submitted' \
+            'adresse (e-?mail)|email address|nom@email.com;;mot de passe|password'
+          run_route cart 'empty cart with browse action and no order action' \
+            'ton panier est vide|your cart is empty;;explorer les restaurants|explore restaurants' \
+            '^(commander|order|passer a la commande|proceed to order)$'
+          run_route explore 'catalogue search visible' 'rechercher un plat|search a dish'
+          run_route 'restaurant/6afd85d73dfb3ecddcef3bf8' 'O Saveurs restaurant page, ordering closed' \
+            'o.{0,2}saveurs;;commande en ligne (bientot disponible|indisponible)|online ordering (coming soon|currently unavailable)' \
+            '^(commander|order)$'
+          curl -fsS --max-time 25 "$EXPO_PUBLIC_API_URL/restaurants/commerce-status" |
+            jq -e '.marketplaceCommerceEnabled == false' >/dev/null
+          echo "Android checks complete: $failures route failure(s); no account, cart submission or payment created."
+          test "$failures" -eq 0
