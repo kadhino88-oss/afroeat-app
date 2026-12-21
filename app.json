@@ -82,6 +82,9 @@
       [
         "expo-build-properties",
         {
+          "ios": {
+            "useFrameworks": "dynamic"
+          },
           "android": {
             "extraProguardRules": "# Stripe React Native : le « push provisioning » (cartes dans Google Wallet) n'est pas utilisé.\n-dontwarn com.stripe.android.pushProvisioning.**\n-dontwarn com.reactnativestripesdk.pushprovisioning.**"
           }
