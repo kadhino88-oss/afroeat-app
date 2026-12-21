@@ -8,12 +8,7 @@ jobs:
   smoke:
     runs-on: ubuntu-24.04
     timeout-minutes: 38
-    strategy:
-      fail-fast: false
-      matrix:
-        profile: [unminified-control, optimized-with-startup-keep]
     env:
-      QA_PROFILE: ${{ matrix.profile }}
       CI: 'true'
       EXPO_NO_TELEMETRY: '1'
       EXPO_PUBLIC_APP_ENV: preview
@@ -46,7 +41,12 @@ jobs:
           sdkmanager_bin="$(find "$sdk_root/cmdline-tools" -type f -path '*/bin/sdkmanager' -print | sort -Vr | head -1)"
           test -x "$sdkmanager_bin" || { echo 'Android command-line tools not found'; exit 1; }
           avdmanager_bin="${sdkmanager_bin%/*}/avdmanager"
-          "$sdkmanager_bin" --sdk_root="$sdk_root" --install emulator platform-tools "$SYSTEM_IMAGE" >"$RUNNER_TEMP/sdk.log" 2>&1 || { tail -12 "$RUNNER_TEMP/sdk.log" | cut -c1-220; echo 'Android SDK setup failed'; exit 1; }
+          sdk_ready=no
+          for sdk_attempt in 1 2 3; do
+            if "$sdkmanager_bin" --sdk_root="$sdk_root" --install emulator platform-tools "$SYSTEM_IMAGE" >"$RUNNER_TEMP/sdk.log" 2>&1; then sdk_ready=yes; break; fi
+            sleep "$((sdk_attempt * 8))"
+          done
+          [ "$sdk_ready" = yes ] || { tail -12 "$RUNNER_TEMP/sdk.log" | cut -c1-220; echo 'Android SDK setup failed'; exit 1; }
           export ANDROID_AVD_HOME="$RUNNER_TEMP/afroeat-avds"
           mkdir -p "$ANDROID_AVD_HOME"
           printf 'ANDROID_AVD_HOME=%s\n' "$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
@@ -87,15 +87,9 @@ jobs:
             cd android
             grep -q 'signingConfig signingConfigs.debug' app/build.gradle
             grep -nE 'minifyEnabled|shrinkResources' app/build.gradle | cut -c1-160
-            if [ "$QA_PROFILE" = unminified-control ]; then
-              sed -Ei 's/^([[:space:]]*)minifyEnabled .*/\1minifyEnabled false/; s/^([[:space:]]*)shrinkResources .*/\1shrinkResources false/' app/build.gradle
-              grep -Eq '^[[:space:]]*minifyEnabled false' app/build.gradle
-            else
-              sed -Ei 's/^([[:space:]]*)minifyEnabled .*/\1minifyEnabled true/' app/build.gradle
-              grep -Eq '^[[:space:]]*minifyEnabled true' app/build.gradle
-              printf '\n-keep class androidx.work.** { *; }\n-keep class androidx.startup.** { *; }\n' >> app/proguard-rules.pro
-            fi
-            ./gradlew --no-daemon --console=plain :app:assembleRelease -PreactNativeArchitectures=x86_64 -x lintVitalAnalyzeRelease -x lintVitalReportRelease -x lintVitalRelease >"$RUNNER_TEMP/gradle.log" 2>&1 || {
+            grep -Fxq -- '-keep class androidx.work.** { *; }' app/proguard-rules.pro
+            grep -Fxq -- '-keep class androidx.startup.** { *; }' app/proguard-rules.pro
+            ./gradlew --no-daemon --console=plain :app:assembleRelease -Pandroid.enableMinifyInReleaseBuilds=true -PreactNativeArchitectures=x86_64 -x lintVitalAnalyzeRelease -x lintVitalReportRelease -x lintVitalRelease >"$RUNNER_TEMP/gradle.log" 2>&1 || {
               grep -Ei 'Execution failed for task|Could not (resolve|find)|No space left|SDK location not found' "$RUNNER_TEMP/gradle.log" | cut -c1-220 | tail -5 || true
               echo 'Gradle build failed'; exit 1;
             }
