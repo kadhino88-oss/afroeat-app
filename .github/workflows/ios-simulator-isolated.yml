@@ -8,7 +8,7 @@ permissions:
 jobs:
   smoke:
     runs-on: macos-26-intel
-    timeout-minutes: 40
+    timeout-minutes: 48
     env:
       CI: 'true'
       EXPO_NO_TELEMETRY: '1'
@@ -39,15 +39,24 @@ jobs:
           printf 'SIM_ID=%s\n' "$udid" >>"$GITHUB_ENV"
           printf 'iOS runtime: %s\n' "$runtime"
           xcrun simctl boot "$udid"
-      - name: Build unsigned native release for iOS simulator
+      - name: Prepare native iOS project
         run: |
           set -euo pipefail
           npm ci --legacy-peer-deps --no-audit --no-fund
           npx expo prebuild --platform ios --no-install
-          (cd ios && pod install) >"$RUNNER_TEMP/pods.log" 2>&1 || {
-            grep -Ei 'error|unable to|could not' "$RUNNER_TEMP/pods.log" | tail -15 || true
+      - name: Install native iOS dependencies and expose the CocoaPods failure
+        run: |
+          set -euo pipefail
+          pod --version
+          if ! (cd ios && pod install --no-ansi) >"$RUNNER_TEMP/pods.log" 2>&1; then
+            echo 'CocoaPods failed before Xcode build; final log excerpt:'
+            tail -65 "$RUNNER_TEMP/pods.log" | cut -c1-320
             exit 1
-          }
+          fi
+          echo 'CocoaPods install completed.'
+      - name: Build native unsigned iOS app
+        run: |
+          set -euo pipefail
           workspace="$(find ios -maxdepth 1 -name '*.xcworkspace' -print | head -1)"
           test -n "$workspace"
           scheme="$(basename "$workspace" .xcworkspace)"
