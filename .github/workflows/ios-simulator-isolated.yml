@@ -1,0 +1,109 @@
+name: AfroEat iOS simulator cold start (isolated)
+on:
+  push:
+    branches: [qa/ios-simulator-20261221]
+    paths: ['.github/workflows/ios-simulator-isolated.yml']
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: macos-26
+    timeout-minutes: 40
+    env:
+      CI: 'true'
+      EXPO_NO_TELEMETRY: '1'
+      EXPO_NO_DOTENV: '1'
+      EXPO_PUBLIC_APP_ENV: preview
+      EXPO_PUBLIC_API_URL: https://afroeat-api-test.vercel.app/api
+      EXPO_PUBLIC_ENABLE_APPLE_PAY: 'false'
+      EXPO_PUBLIC_ENABLE_GOOGLE_PAY: 'false'
+      BUNDLE_ID: com.bkentreprise.afroeat
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - name: Check isolated API and select a simulator
+        run: |
+          set -euo pipefail
+          curl -fsS --max-time 25 "$EXPO_PUBLIC_API_URL/restaurants/commerce-status" |
+            jq -e '.marketplaceCommerceEnabled == false' >/dev/null
+          xcodebuild -version
+          xcodebuild -version | awk '/^Xcode / { split($2, v, "."); ok=(v[1]>26 || (v[1]==26 && v[2]>=4)) } END {exit !ok}'
+          xcrun simctl list devices available -j >"$RUNNER_TEMP/devices.json"
+          xcrun simctl list runtimes -j >"$RUNNER_TEMP/runtimes.json"
+          runtime="$(jq -er '[.runtimes[] | select(.isAvailable and (.identifier | startswith("com.apple.CoreSimulator.SimRuntime.iOS-")))] | sort_by(.version | split(".") | map(tonumber)) | last | .identifier // error("No iOS runtime")' "$RUNNER_TEMP/runtimes.json")"
+          udid="$(jq -er --arg runtime "$runtime" '[.devices[$runtime][] | select(.isAvailable and (.name | startswith("iPhone")))] | first | .udid // error("No iPhone simulator")' "$RUNNER_TEMP/devices.json")"
+          printf 'SIM_ID=%s\n' "$udid" >>"$GITHUB_ENV"
+          printf 'iOS runtime: %s\n' "$runtime"
+          xcrun simctl boot "$udid"
+      - name: Build unsigned native release for iOS simulator
+        run: |
+          set -euo pipefail
+          npm ci --legacy-peer-deps --no-audit --no-fund
+          npx expo prebuild --platform ios --no-install
+          (cd ios && pod install) >"$RUNNER_TEMP/pods.log" 2>&1 || {
+            grep -Ei 'error|unable to|could not' "$RUNNER_TEMP/pods.log" | tail -15 || true
+            exit 1
+          }
+          workspace="$(find ios -maxdepth 1 -name '*.xcworkspace' -print | head -1)"
+          test -n "$workspace"
+          scheme="$(basename "$workspace" .xcworkspace)"
+          xcodebuild -workspace "$workspace" -scheme "$scheme" -configuration Release \
+            -sdk iphonesimulator -destination "id=$SIM_ID" \
+            -derivedDataPath "$RUNNER_TEMP/afroeat-ios" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build >"$RUNNER_TEMP/build.log" 2>&1 || {
+              grep -Ei 'error:|fatal error:|build failed' "$RUNNER_TEMP/build.log" | cut -c1-260 | tail -30 || true
+              exit 1
+            }
+          app="$(find "$RUNNER_TEMP/afroeat-ios/Build/Products/Release-iphonesimulator" -maxdepth 1 -name '*.app' -print | head -1)"
+          test -d "$app"
+          test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")" = "$BUNDLE_ID"
+          test -s "$app/main.jsbundle"
+          printf 'SIM_APP=%s\n' "$app" >>"$GITHUB_ENV"
+          echo 'Native simulator compilation passed; JS bundle embedded.'
+      - name: Install and verify two cold starts with visible role selector
+        run: |
+          set -euo pipefail
+          xcrun simctl bootstatus "$SIM_ID" -b
+          xcrun simctl status_bar "$SIM_ID" override --time '9:41' || true
+          xcrun simctl install "$SIM_ID" "$SIM_APP"
+          cat >"$RUNNER_TEMP/read-screen.swift" <<'SWIFT'
+          import Foundation
+          import Vision
+          let url = URL(fileURLWithPath: CommandLine.arguments[1])
+          let request = VNRecognizeTextRequest()
+          request.recognitionLevel = .accurate
+          request.recognitionLanguages = ["fr-FR", "en-US"]
+          try VNImageRequestHandler(url: url).perform([request])
+          let text = (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }
+              .joined(separator: "\n").folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
+          let required = Array(CommandLine.arguments.dropFirst(2))
+          let ok = required.allSatisfy { text.range(of: $0, options: .regularExpression) != nil }
+          exit(ok ? 0 : 1)
+          SWIFT
+          swiftc "$RUNNER_TEMP/read-screen.swift" -o "$RUNNER_TEMP/read-screen"
+          check_screen() {
+            local label="$1"; shift
+            for i in {1..16}; do
+              if xcrun simctl io "$SIM_ID" screenshot "$RUNNER_TEMP/qa-screen.png" >/dev/null 2>&1 &&
+                "$RUNNER_TEMP/read-screen" "$RUNNER_TEMP/qa-screen.png" "$@"; then
+                printf 'Visible screen verified: %s\n' "$label"
+                return 0
+              fi
+              sleep 2
+            done
+            printf 'Expected screen not verified: %s\n' "$label"
+            return 1
+          }
+          for iteration in 1 2; do
+            xcrun simctl terminate "$SIM_ID" "$BUNDLE_ID" 2>/dev/null || true
+            launch="$(xcrun simctl launch "$SIM_ID" "$BUNDLE_ID")"
+            pid="$(awk '{print $NF}' <<<"$launch")"
+            [[ "$pid" =~ ^[0-9]+$ ]]
+            check_screen "cold start $iteration role selector" 'choisir un espace|choose an area' 'client|customer|restaurant partenaire|partner restaurant|livreur|driver'
+            kill -0 "$pid"
+          done
+          echo 'iOS simulator: installation and two visual cold starts passed; no store account, signing or upload.'
