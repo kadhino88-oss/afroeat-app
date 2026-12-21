@@ -124,14 +124,16 @@ jobs:
                 grep -Eo 'resource-id="(com\.bkentreprise\.afroeat|android|com\.android\.permissioncontroller):id\/[A-Za-z0-9_]+"' "$RUNNER_TEMP/ui.xml" | sort -u | head -15 || true
               else
                 echo 'No readable accessibility tree'
-                grep -Eo 'could not get idle state|null root node|Permission denied' "$RUNNER_TEMP/dump.log" | sort -u || true
+                grep -Eo 'could not get idle state|null root node|Permission denied' "$RUNNER_TEMP/dump.log" 2>/dev/null | sort -u || true
               fi
               echo 'Application exit classification:'
               adb shell dumpsys activity exit-info "$PACKAGE" | grep -oE 'reason=[0-9]+ \([A-Z_ ]+\)|subreason=[0-9]+ \([A-Z_ ]+\)|status=[0-9]+' | head -15 || true
               adb logcat -b crash -d >"$RUNNER_TEMP/afroeat-crash.log"
               adb logcat -d -s AndroidRuntime:E ReactNativeJS:E ReactNative:E Expo:E >"$RUNNER_TEMP/afroeat-js.log"
               grep -Eoh 'FATAL EXCEPTION|Fatal signal [0-9]+|[a-zA-Z0-9_.]+(Exception|Error):|Invariant Violation|Unable to load script|Native module cannot be null|Network request failed|API key not found|[a-zA-Z0-9_]+\.so' "$RUNNER_TEMP/afroeat-crash.log" "$RUNNER_TEMP/afroeat-js.log" | sort -u | head -30 || true
-              grep -Eo 'at (android|com\.facebook|expo|com\.google|com\.stripe|com\.bkentreprise)\.[A-Za-z0-9_.$]+\(' "$RUNNER_TEMP/afroeat-crash.log" | head -20 || true
+              grep -Eo 'Unable to (get|instantiate) provider [A-Za-z0-9_.$]+|Caused by: [A-Za-z0-9_.$]+|at [A-Za-z0-9_.$]+\(' "$RUNNER_TEMP/afroeat-crash.log" | head -48 || true
+              grep -Eoi "couldn.t find meta-data for provider|missing ([A-Za-z0-9_]+ )?meta-data|provider must not be exported|provider must grant uri permissions|failed to find configured root|default firebaseapp is not initialized|missing default options|unable to find explicit activity class|resource id #0x[0-9a-f]+|failed to load [A-Za-z0-9_.-]+[.]so|not initialized|firebaseinitprovider|initializationprovider|fileprovider" "$RUNNER_TEMP/afroeat-crash.log" | sort -u | head -14 || true
+              find android/app/build/intermediates/merged_manifests -name AndroidManifest.xml -type f -print0 2>/dev/null | xargs -0r grep -A2 '<provider' | grep -Eo 'android:name="[A-Za-z0-9_.$]+"' | sort -u | head -24 || true
               adb logcat -b events -d | grep -F "$PACKAGE" | grep -Eo 'am_(crash|anr|finish_activity|kill|proc_died)' | sort | uniq -c || true
               exit 1
             fi
