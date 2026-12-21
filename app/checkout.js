@@ -13,12 +13,15 @@ import {
   TextInput,
 } from 'react-native';
 import OwnImage from '../components/OwnImage';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import SchedulePicker from '../components/SchedulePicker';
 import FadeInView from '../components/FadeInView';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
+import { API_ENDPOINTS } from '../constants/api';
+import { apiGet } from '../services/apiClient';
+import { readMarketplaceCommerceStatus } from '../services/marketplaceCommerce';
 import { createOrder, getOrderQuote } from '../services/orderService';
 import { getMinimumOrderShortfall } from '../services/minimumOrder';
 import { useTranslation } from 'react-i18next';
@@ -154,6 +157,27 @@ export default function CheckoutScreen() {
   const isAuthenticated = Boolean(auth.isAuthenticated);
   const role = normalizeRole(auth.role || user?.role);
 
+  const [commerceStatus, setCommerceStatus] = useState('checking');
+  const orderingOpen = commerceStatus === 'open';
+
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      setCommerceStatus('checking');
+      apiGet(API_ENDPOINTS.restaurants.commerceStatus)
+        .then((payload) => {
+          if (active) setCommerceStatus(readMarketplaceCommerceStatus(payload));
+        })
+        .catch(() => {
+          if (active) setCommerceStatus('unavailable');
+        });
+      return () => {
+        active = false;
+        setCommerceStatus('checking');
+      };
+    }, [])
+  );
+
   const [loading, setLoading] = useState(false);
   const orderInProgressRef = useRef(false);
   const [quote, setQuote] = useState(null);
@@ -235,7 +259,7 @@ export default function CheckoutScreen() {
   const [addingAddress, setAddingAddress] = useState(false);
 
   useEffect(() => {
-    if (!isLoggedIn || user?.role !== 'client') return undefined;
+    if (!orderingOpen || !isLoggedIn || user?.role !== 'client') return undefined;
     let active = true;
     listMyAddresses(token)
       .then((list) => active && setSavedAddresses(list))
@@ -243,7 +267,7 @@ export default function CheckoutScreen() {
     return () => {
       active = false;
     };
-  }, [isLoggedIn, token, user?.role]);
+  }, [isLoggedIn, orderingOpen, token, user?.role]);
 
   const pickedAddress = savedAddresses.find((a) => a.id === pickedAddressId) || null;
   const deliveryAddress = pickedAddress?.address || profileAddress;
@@ -331,6 +355,7 @@ export default function CheckoutScreen() {
     let isActive = true;
     const timer = setTimeout(() => {
       if (
+        !orderingOpen ||
         !isLoggedIn ||
         !isClient ||
         !restaurantId ||
@@ -398,6 +423,7 @@ export default function CheckoutScreen() {
     isClient,
     isLoggedIn,
     normalizedItems,
+    orderingOpen,
     quoteRetryVersion,
     appliedPromo,
     tipAmount,
@@ -450,7 +476,7 @@ export default function CheckoutScreen() {
 
   const handleOrder = useCallback(async () => {
     // The state update is asynchronous; a ref blocks a second tap immediately.
-    if (orderInProgressRef.current) return;
+    if (!orderingOpen || orderInProgressRef.current) return;
 
     if (!isLoggedIn) {
       Alert.alert(
@@ -650,6 +676,7 @@ export default function CheckoutScreen() {
     isClient,
     isLoggedIn,
     normalizedItems,
+    orderingOpen,
     quote,
     quoteCurrency,
     quoteError,
@@ -658,6 +685,29 @@ export default function CheckoutScreen() {
     t,
     token,
   ]);
+
+  if (!orderingOpen) {
+    return (
+      <FadeInView style={styles.centeredContainer}>
+        <StatusBar barStyle="dark-content" backgroundColor="#FBF6EC" />
+        <View style={styles.guestHeroCard}>
+          <Ionicons name="lock-closed-outline" size={54} color="#606D5D" />
+          <Text style={styles.emptyTitle} accessibilityRole="header" accessibilityLiveRegion="polite">
+            {t(commerceStatus === 'checking' ? 'restaurant.onlineOrderChecking' :
+              commerceStatus === 'not-yet' ? 'restaurant.onlineOrderComingSoon' :
+              'restaurant.onlineOrderUnavailable')}
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            style={styles.primaryButton}
+            onPress={() => router.replace('/cart')}
+          >
+            <Text style={styles.primaryButtonText}>{t('checkout.backToCart')}</Text>
+          </Pressable>
+        </View>
+      </FadeInView>
+    );
+  }
 
   if (!isLoggedIn) {
     return (
