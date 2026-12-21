@@ -1,0 +1,82 @@
+name: AfroEat Android cold start (isolated)
+on:
+  push:
+    branches: [qa/android-smoke-20261221]
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 33
+    env:
+      CI: 'true'
+      EXPO_NO_TELEMETRY: '1'
+      EXPO_PUBLIC_APP_ENV: preview
+      EXPO_PUBLIC_API_URL: https://afroeat-api-test.vercel.app/api
+      EXPO_PUBLIC_ENABLE_APPLE_PAY: 'false'
+      EXPO_PUBLIC_ENABLE_GOOGLE_PAY: 'false'
+      PACKAGE: com.bkentreprise.afroeat
+      SYSTEM_IMAGE: system-images;android-35;google_apis;x86_64
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - name: Confirm test commerce is closed
+        run: |
+          curl -fsS --max-time 25 "$EXPO_PUBLIC_API_URL/restaurants/commerce-status" |
+            jq -e '.marketplaceCommerceEnabled == false' >/dev/null
+      - name: Prepare Android tools and ephemeral emulator
+        run: |
+          printf 'JAVA_HOME=%s\n' "$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+          printf '%s\n' "$JAVA_HOME_17_X64/bin" "$ANDROID_HOME/emulator" "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          test -c /dev/kvm
+          sudo chgrp "$(id -gn)" /dev/kvm
+          sudo chmod g+rw /dev/kvm
+          sdkmanager --install emulator platform-tools "$SYSTEM_IMAGE" >"$RUNNER_TEMP/sdk.log" 2>&1 || { printf 'Android SDK setup failed\n'; exit 1; }
+          printf 'no\n' | avdmanager create avd --force --name afroeat-smoke --package "$SYSTEM_IMAGE" >"$RUNNER_TEMP/avd.log" 2>&1 || { printf 'AVD setup failed\n'; exit 1; }
+      - name: Build a test-signed release APK from public source
+        run: |
+          npm ci --legacy-peer-deps --no-audit --no-fund >"$RUNNER_TEMP/npm.log" 2>&1 || { echo 'Dependency install failed'; exit 1; }
+          npx expo prebuild --platform android --no-install >"$RUNNER_TEMP/prebuild.log" 2>&1 || { echo 'Expo prebuild failed'; exit 1; }
+          cd android
+          grep -q 'signingConfig signingConfigs.debug' app/build.gradle
+          ./gradlew --no-daemon --console=plain :app:assembleRelease -PreactNativeArchitectures=x86_64 -x lintVitalAnalyzeRelease -x lintVitalReportRelease -x lintVitalRelease >"$RUNNER_TEMP/gradle.log" 2>&1 || {
+            grep -Ei 'Execution failed for task|Could not (resolve|find)|No space left|SDK location not found' "$RUNNER_TEMP/gradle.log" | cut -c1-220 | tail -5 || true
+            echo 'Gradle build failed'; exit 1;
+          }
+          test -f app/build/outputs/apk/release/app-release.apk
+      - name: Install, open and cold-restart the app
+        run: |
+          emulator -avd afroeat-smoke -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect >"$RUNNER_TEMP/emulator.log" 2>&1 &
+          emu=$!
+          trap 'kill "$emu" 2>/dev/null || true' EXIT
+          timeout 110 adb wait-for-device
+          for i in {1..65}; do
+            if [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; then break; fi
+            sleep 2
+          done
+          test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
+          adb shell input keyevent 82
+          timeout 110 adb install android/app/build/outputs/apk/release/app-release.apk >/dev/null
+          main="$(adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER "$PACKAGE" | tr -d '\r' | tail -1)"
+          [[ "$main" == "$PACKAGE/"* ]]
+          for iteration in 1 2; do
+            adb shell am force-stop "$PACKAGE"
+            adb shell am start -W -n "$main" >"$RUNNER_TEMP/launch.txt"
+            grep -q 'Status: ok' "$RUNNER_TEMP/launch.txt"
+            found=no
+            for i in {1..12}; do
+              if timeout 12 adb shell uiautomator dump /sdcard/afroeat-qa.xml >"$RUNNER_TEMP/dump.log" 2>&1; then
+                adb exec-out cat /sdcard/afroeat-qa.xml >"$RUNNER_TEMP/ui.xml"
+                if grep -Fq "package=\"$PACKAGE\"" "$RUNNER_TEMP/ui.xml" && grep -Eiq 'text="(Accueil|Home|Explorer|Explore)"|content-desc="(Accueil|Home|Explorer|Explore)' "$RUNNER_TEMP/ui.xml"; then found=yes; break; fi
+              fi
+              sleep 2
+            done
+            test "$found" = yes || { echo 'Usable AfroEat navigation did not appear'; exit 1; }
+            adb shell pidof "$PACKAGE" >/dev/null
+            printf 'Cold start %s/2: usable AfroEat navigation\n' "$iteration"
+          done
+          echo 'Android API 35 x86_64: installation and two cold starts passed. No APK uploaded.'
