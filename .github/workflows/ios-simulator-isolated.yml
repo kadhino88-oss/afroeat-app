@@ -8,7 +8,7 @@ permissions:
 jobs:
   smoke:
     runs-on: macos-26-intel
-    timeout-minutes: 48
+    timeout-minutes: 55
     env:
       CI: 'true'
       EXPO_NO_TELEMETRY: '1'
@@ -44,6 +44,7 @@ jobs:
           set -euo pipefail
           npm ci --legacy-peer-deps --no-audit --no-fund
           npx expo prebuild --platform ios --no-install
+          node -e 'const p = require("./ios/Podfile.properties.json"); if (p["ios.useFrameworks"] !== "dynamic") throw new Error("Expo did not enable dynamic iOS frameworks"); console.log("Dynamic iOS frameworks confirmed");'
       - name: Install native iOS dependencies and expose the CocoaPods failure
         run: |
           set -euo pipefail
