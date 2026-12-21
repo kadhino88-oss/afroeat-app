@@ -1,4 +1,4 @@
-name: AfroEat Android cold start (isolated)
+name: AfroEat Android customer routes (isolated)
 on:
   push:
     branches: [qa/android-smoke-20261221]
@@ -7,12 +7,12 @@ permissions:
 jobs:
   smoke:
     runs-on: ubuntu-24.04
-    timeout-minutes: 38
+    timeout-minutes: 42
     env:
       CI: 'true'
       EXPO_NO_TELEMETRY: '1'
       EXPO_PUBLIC_APP_ENV: preview
-      EXPO_PUBLIC_API_URL: https://afroeat-api-test.vercel.app/api
+      EXPO_PUBLIC_API_URL: https://afroeat-api-staging.vercel.app/api
       EXPO_PUBLIC_ENABLE_APPLE_PAY: 'false'
       EXPO_PUBLIC_ENABLE_GOOGLE_PAY: 'false'
       PACKAGE: com.bkentreprise.afroeat
@@ -152,3 +152,48 @@ jobs:
             printf 'Cold start %s/2: usable AfroEat role selection\n' "$iteration"
           done
           echo 'Android API 35 x86_64: installation and two cold starts passed. No APK uploaded.'
+
+          native_check() {
+            local label="$1" required="$2" forbidden="${3:-}" i
+            for i in {1..12}; do
+              adb shell pidof "$PACKAGE" >/dev/null || { echo "$label: app exited"; return 1; }
+              adb shell rm -f /sdcard/afroeat-qa.xml
+              if timeout 12 "$adb_bin" -s emulator-5554 shell uiautomator dump /sdcard/afroeat-qa.xml >/dev/null 2>&1 &&
+                 adb shell test -s /sdcard/afroeat-qa.xml; then
+                adb exec-out cat /sdcard/afroeat-qa.xml >"$RUNNER_TEMP/ui.xml"
+                if python3 - "$RUNNER_TEMP/ui.xml" "$PACKAGE" "$required" "$forbidden" <<'PY'
+          import re, sys, unicodedata, xml.etree.ElementTree as ET
+          path, package, required, forbidden = sys.argv[1:]
+          def norm(s):
+              return "".join(c for c in unicodedata.normalize("NFKD", s.casefold()) if not unicodedata.combining(c))
+          try:
+              nodes = [n for n in ET.parse(path).iter("node") if n.get("package") == package]
+          except (OSError, ET.ParseError):
+              sys.exit(1)
+          values = [norm(n.get(k, "").strip()) for n in nodes for k in ("text", "content-desc")]
+          sys.exit(0 if all(any(re.search(p, v) for v in values) for p in required.split(";;")) and
+              (not forbidden or not any(re.search(forbidden, v) for v in values)) else 1)
+          PY
+                then
+                  printf 'Native route passed: %s\n' "$label"
+                  return 0
+                fi
+              fi
+              sleep 2
+            done
+            printf 'Native route not verified: %s\n' "$label"
+            return 1
+          }
+          open_route() {
+            adb shell am start -W -a android.intent.action.VIEW -d "afroeat://$1" -p "$PACKAGE" >"$RUNNER_TEMP/route.txt"
+            grep -q 'Status: ok' "$RUNNER_TEMP/route.txt"
+          }
+          open_route 'auth/login?role=client'
+          native_check 'client login form, no sign-in submitted' 'adresse (e-?mail)|email address|nom@email.com;;mot de passe|password'
+          open_route cart
+          native_check 'empty cart, ordering closed' 'ton panier est vide|your cart is empty;;explorer les restaurants|explore restaurants;;commande en ligne (bientot disponible|indisponible)|online ordering (coming soon|currently unavailable)' '^(commander|order|passer a la commande|proceed to order)$'
+          open_route explore
+          native_check 'catalogue search visible' 'rechercher un plat|search a dish'
+          open_route 'restaurant/6afd85d73dfb3ecddcef3bf8'
+          native_check 'public O Saveurs menu shown with ordering closed' 'o.{0,2}saveurs;;commande en ligne (bientot disponible|indisponible)|online ordering (coming soon|currently unavailable)' '^(commander|order)$'
+          echo 'Android read-only checks complete; no account, cart submission or payment created.'
