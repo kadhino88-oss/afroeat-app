@@ -24,6 +24,7 @@ import * as Location from 'expo-location';
 import { getNearbyRestaurants } from '../../services/restaurantService';
 import { getNearbyPlaces } from '../../services/placeService';
 import { matchesAfricanPlaceSearch } from '../../services/placeSearch';
+import searchNormalization from '../../services/searchNormalization.cjs';
 import {
   DEFAULT_NEARBY_CENTER,
   DEFAULT_NEARBY_RADIUS,
@@ -160,12 +161,7 @@ const normalizeText = (value, fallback = '') => {
   return normalized || fallback;
 };
 
-const normalizeSearch = (value) => {
-  return normalizeText(value)
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase();
-};
+const normalizeSearch = searchNormalization.normalizeCatalogSearch;
 
 const normalizeNumber = (value, fallback = 0) => {
   const parsed = Number(value);

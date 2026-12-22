@@ -25,6 +25,7 @@ import { getAllMenuItems } from '../../services/menuService';
 import { getNearbyPlacesAdaptive } from '../../services/placeService';
 import { mergeCatalogPlaces } from '../../services/catalogIdentity';
 import { matchesAfricanPlaceSearch } from '../../services/placeSearch';
+import searchNormalization from '../../services/searchNormalization.cjs';
 import { getAllRestaurants, searchRestaurants, getNearbyRestaurants } from '../../services/restaurantService';
 import {
   DEFAULT_NEARBY_CENTER,
@@ -215,12 +216,7 @@ const normalizeText = (value, fallback = '') => {
   return normalized || fallback;
 };
 
-const normalizeSearch = (value) => {
-  return normalizeText(value)
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase();
-};
+const normalizeSearch = searchNormalization.normalizeCatalogSearch;
 
 const resolveExploreFilter = (value) => {
   const normalized = normalizeSearch(value);

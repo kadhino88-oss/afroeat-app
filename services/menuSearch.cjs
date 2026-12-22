@@ -1,7 +1,9 @@
 'use strict';
 
-const normalize = (value, locale) => String(value ?? '')
-  .toLocaleLowerCase(locale)
+const { foldSearchLigatures } = require('./searchNormalization.cjs');
+
+const normalize = (value, locale) => foldSearchLigatures(String(value ?? '')
+  .toLocaleLowerCase(locale))
   .normalize('NFD')
   .replace(/[\u0300-\u036f]/g, '')
   .replace(/[^\p{L}\p{N}]+/gu, ' ')

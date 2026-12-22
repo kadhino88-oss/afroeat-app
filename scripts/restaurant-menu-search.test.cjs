@@ -27,3 +27,12 @@ test('garde la liste complète sans terme et exclut les recherches sans résulta
   assert.equal(createMenuMatcher('poisson')({}), false);
   assert.equal(createMenuMatcher('鱼')({ name: '烤鱼' }), true);
 });
+
+test('les ligatures latines sont insensibles à la saisie dans les deux sens', () => {
+  assert.equal(createMenuMatcher('boeuf')({ name: 'Bœuf braisé' }), true);
+  assert.equal(createMenuMatcher('BŒUF')({ name: 'Boeuf braisé' }), true);
+  assert.equal(createMenuMatcher('caesar')({ name: 'Salade cæsar' }), true);
+  assert.equal(createMenuMatcher('CÆSAR')({ name: 'Salade caesar' }), true);
+  assert.equal(createMenuMatcher('boeuf pizza')({ name: 'Bœuf braisé' }), false);
+  assert.equal(createMenuMatcher('boeuf')({ name: 'Poulet' }), false);
+});
