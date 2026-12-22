@@ -6,6 +6,7 @@ import {
   TouchableOpacity,
   StyleSheet,
   Image,
+  useWindowDimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
@@ -36,8 +37,11 @@ export default function HomeHeader({
   locationText = 'Livraison à domicile',
   avatarUri = '',
   user = null,
+  showGreeting = true,
 }) {
   const router = useRouter();
+  const { width, fontScale } = useWindowDimensions();
+  const compactHeader = Platform.OS !== 'web' && (width < 440 || fontScale > 1.2);
   const { t } = useTranslation();
   const cart = useCart() || {};
 
@@ -81,14 +85,14 @@ export default function HomeHeader({
   );
 
   return (
-    <View style={styles.wrapper}>
+    <View style={[styles.wrapper, compactHeader && styles.wrapperCompact]}>
       <FloatingDecor />
 
       {/* Sur le web, logo / notifications / panier / profil sont dans la barre du haut (WebNavBar). */}
       {Platform.OS !== 'web' ? (
-      <View style={styles.brandRow}>
-        <View style={styles.brandLeft}>
-          <View style={styles.logoWrap}>
+      <View style={[styles.brandRow, compactHeader && styles.brandRowCompact]}>
+        <View style={[styles.brandLeft, compactHeader && styles.brandLeftCompact]}>
+          <View style={[styles.logoWrap, compactHeader && styles.logoWrapCompact]}>
             <Image
               source={require('../assets/images/icon.png')}
               style={styles.logo}
@@ -97,14 +101,14 @@ export default function HomeHeader({
           </View>
 
           <View style={styles.brandTextWrap}>
-            <Text style={styles.brandName}>
+            <Text style={styles.brandName} numberOfLines={1}>
               Afro<Text style={styles.brandAccent}>Eats</Text>
             </Text>
-            <Text style={styles.brandTagline}>{t('home.brandTagline')}</Text>
+            <Text style={styles.brandTagline} numberOfLines={2}>{t('home.brandTagline')}</Text>
           </View>
         </View>
 
-        <View style={styles.actionsRow}>
+        <View style={[styles.actionsRow, compactHeader && styles.actionsRowCompact]}>
           <TouchableOpacity
             style={styles.iconBtn}
             accessibilityRole="button"
@@ -177,10 +181,12 @@ export default function HomeHeader({
         </View>
       </TouchableOpacity>
 
-      <View style={styles.bottom}>
-        <Text style={styles.greeting}>{safeUserName}</Text>
-        <Text style={styles.subtitle}>{t('home.headerPrompt')}</Text>
-      </View>
+      {showGreeting && (
+        <View style={styles.bottom}>
+          <Text style={styles.greeting}>{safeUserName}</Text>
+          <Text style={styles.subtitle}>{t('home.headerPrompt')}</Text>
+        </View>
+      )}
     </View>
   );
 }
@@ -193,6 +199,8 @@ const styles = StyleSheet.create({
     paddingBottom: 18,
     position: 'relative',
   },
+
+  wrapperCompact: { paddingTop: 10, paddingBottom: 12 },
 
   topGlow: {
     position: 'absolute',
@@ -210,6 +218,10 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginBottom: 16,
   },
+
+  brandRowCompact: { flexDirection: 'column', alignItems: 'stretch', gap: 6, marginBottom: 10 },
+
+  brandLeftCompact: { flex: 0, paddingRight: 0 },
 
   brandLeft: {
     flexDirection: 'row',
@@ -233,6 +245,8 @@ const styles = StyleSheet.create({
     elevation: 3,
   },
 
+  logoWrapCompact: { width: 44, height: 44, borderRadius: 15 },
+
   logo: {
     width: '100%',
     height: '100%',
@@ -240,6 +254,7 @@ const styles = StyleSheet.create({
 
   brandTextWrap: {
     marginLeft: 12,
+    minWidth: 0,
     flex: 1,
   },
 
@@ -267,6 +282,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginLeft: 10,
   },
+
+  actionsRowCompact: { marginLeft: 0, justifyContent: 'flex-end' },
 
   iconBtn: {
     width: 44,
