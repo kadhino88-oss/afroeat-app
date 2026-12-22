@@ -155,7 +155,7 @@ export const CartProvider = ({ children }) => {
   const cartStorageRef = useRef(null);
   const hydrationCount = useRef(0);
 
-  if (!cartStorageRef.current) {
+  if (cartStorageRef.current === null) {
     cartStorageRef.current = createCartStorageCoordinator({
       storage: AsyncStorage,
       key: STORAGE_KEY,
