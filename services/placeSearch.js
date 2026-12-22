@@ -1,10 +1,12 @@
+import searchNormalization from './searchNormalization.cjs';
+
 const normalizeSearch = (value) =>
-  String(value ?? '')
+  searchNormalization.foldSearchLigatures(String(value ?? '')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/[-_]+/g, ' ')
     .toLowerCase()
-    .trim();
+    .trim());
 
 const SEARCH_STOP_WORDS = new Set([
   'a',
