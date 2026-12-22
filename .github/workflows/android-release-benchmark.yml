@@ -1,0 +1,351 @@
+name: AfroEat Android current release benchmark (isolated)
+on:
+  push:
+    branches: [qa/android-release-benchmark-20261222]
+    paths: ['.github/workflows/android-release-benchmark.yml']
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      CI: 'true'
+      EXPO_NO_TELEMETRY: '1'
+      EXPO_NO_DOTENV: '1'
+      EXPO_PUBLIC_APP_ENV: preview
+      EXPO_PUBLIC_API_URL: https://afroeat-api-staging.vercel.app/api
+      EXPO_PUBLIC_ENABLE_APPLE_PAY: 'false'
+      EXPO_PUBLIC_ENABLE_GOOGLE_PAY: 'false'
+      PACKAGE: com.bkentreprise.afroeat
+      SYSTEM_IMAGE: system-images;android-35;google_apis;x86_64
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - name: Confirm read-only catalogue API has commerce closed
+        run: |
+          curl -fsS --max-time 25 "$EXPO_PUBLIC_API_URL/restaurants/commerce-status" |
+            jq -e '.marketplaceCommerceEnabled == false' >/dev/null
+      - name: Prepare offline OCR for the public test screens
+        run: |
+          if ! command -v tesseract >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq tesseract-ocr
+          fi
+      - name: Prepare Android tools and ephemeral emulator
+        run: |
+          export JAVA_HOME="${JAVA_HOME_17_X64:?JDK 17 is missing}"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          printf 'JAVA_HOME=%s\n' "$JAVA_HOME" >> "$GITHUB_ENV"
+          printf '%s\n' "$JAVA_HOME_17_X64/bin" "$ANDROID_HOME/emulator" "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          test -c /dev/kvm
+          sudo chgrp "$(id -gn)" /dev/kvm
+          sudo chmod g+rw /dev/kvm
+          sdk_root="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          sdkmanager_bin="$(find "$sdk_root/cmdline-tools" -type f -path '*/bin/sdkmanager' -print | sort -Vr | head -1)"
+          test -x "$sdkmanager_bin" || { echo 'Android command-line tools not found'; exit 1; }
+          avdmanager_bin="${sdkmanager_bin%/*}/avdmanager"
+          sdk_ready=no
+          for sdk_attempt in 1 2 3; do
+            if "$sdkmanager_bin" --sdk_root="$sdk_root" --install emulator platform-tools "$SYSTEM_IMAGE" >"$RUNNER_TEMP/sdk.log" 2>&1; then sdk_ready=yes; break; fi
+            sleep "$((sdk_attempt * 8))"
+          done
+          [ "$sdk_ready" = yes ] || { tail -12 "$RUNNER_TEMP/sdk.log" | cut -c1-220; echo 'Android SDK setup failed'; exit 1; }
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/afroeat-avds"
+          mkdir -p "$ANDROID_AVD_HOME"
+          printf 'ANDROID_AVD_HOME=%s\n' "$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
+          "$avdmanager_bin" create avd --force --name afroeat-smoke --path "$ANDROID_AVD_HOME/afroeat-smoke.avd" --package "$SYSTEM_IMAGE" <<<no >"$RUNNER_TEMP/avd.log" 2>&1 || { tail -12 "$RUNNER_TEMP/avd.log" | cut -c1-220; echo 'AVD setup failed'; exit 1; }
+      - name: Boot emulator, build release and verify two cold starts
+        run: |
+          set -euo pipefail
+          emulator_bin="$ANDROID_HOME/emulator/emulator"
+          adb_bin="$ANDROID_HOME/platform-tools/adb"
+          adb() { "$adb_bin" "$@"; }
+          test -r /dev/kvm && test -w /dev/kvm || { echo 'Runner cannot access KVM'; exit 1; }
+          "$emulator_bin" -accel-check
+          test -f "$ANDROID_AVD_HOME/afroeat-smoke.ini" || { echo 'AVD registration file is missing'; exit 1; }
+          test -f "$ANDROID_AVD_HOME/afroeat-smoke.avd/config.ini" || { echo 'AVD configuration is missing'; exit 1; }
+          avds="$("$emulator_bin" -list-avds)"
+          printf 'Registered AVDs: %s\n' "$avds"
+          grep -Fxq afroeat-smoke <<<"$avds" || { echo 'Emulator could not discover the registered AVD'; exit 1; }
+          adb start-server
+          "$emulator_bin" -avd afroeat-smoke -port 5554 -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader -feature -Vulkan -memory 2048 >"$RUNNER_TEMP/emulator.log" 2>&1 &
+          emu=$!
+          trap 'kill "$emu" 2>/dev/null || true' EXIT
+          report_boot_error() {
+            echo "$1"
+            grep -Ei 'error|fatal|panic|permission denied|could not|failed' "$RUNNER_TEMP/emulator.log" | cut -c1-240 | tail -15 || true
+            exit 1
+          }
+          boot=no
+          for i in {1..100}; do
+            kill -0 "$emu" 2>/dev/null || report_boot_error 'Emulator exited before Android booted'
+            if [ "$(timeout 5 adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)" = 1 ]; then boot=yes; break; fi
+            sleep 3
+          done
+          [ "$boot" = yes ] || report_boot_error 'Android boot timed out'
+          echo 'Android API 35 booted'
+          (
+            npm ci --legacy-peer-deps --no-audit --no-fund >"$RUNNER_TEMP/npm.log" 2>&1 || { echo 'Dependency install failed'; exit 1; }
+            npx expo prebuild --platform android --no-install >"$RUNNER_TEMP/prebuild.log" 2>&1 || { echo 'Expo prebuild failed'; exit 1; }
+            cd android
+            grep -q 'signingConfig signingConfigs.debug' app/build.gradle
+            grep -nE 'minifyEnabled|shrinkResources' app/build.gradle | cut -c1-160
+            grep -Fxq -- '-keep class androidx.work.** { *; }' app/proguard-rules.pro
+            grep -Fxq -- '-keep class androidx.startup.** { *; }' app/proguard-rules.pro
+            ./gradlew --no-daemon --console=plain :app:assembleRelease -Pandroid.enableMinifyInReleaseBuilds=true -PreactNativeArchitectures=x86_64 -x lintVitalAnalyzeRelease -x lintVitalReportRelease -x lintVitalRelease >"$RUNNER_TEMP/gradle.log" 2>&1 || {
+              grep -Ei 'Execution failed for task|Could not (resolve|find)|No space left|SDK location not found' "$RUNNER_TEMP/gradle.log" | cut -c1-220 | tail -5 || true
+              echo 'Gradle build failed'; exit 1;
+            }
+            test -f app/build/outputs/apk/release/app-release.apk
+          )
+          adb shell svc power stayon true
+          adb shell input keyevent KEYCODE_WAKEUP
+          adb shell wm dismiss-keyguard
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell settings put global animator_duration_scale 0
+          adb shell input keyevent KEYCODE_HOME
+          echo 'Android launcher ready'
+          adb shell cmd user is-user-unlocked 0 2>/dev/null | grep -Ex '(true|false)' || true
+          timeout 110 "$adb_bin" -s emulator-5554 install android/app/build/outputs/apk/release/app-release.apk | grep -Fx Success
+          main="$(adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER "$PACKAGE" | tr -d '\r' | tail -1)"
+          [[ "$main" == "$PACKAGE/"* ]]
+          for iteration in 1 2; do
+            adb shell am force-stop "$PACKAGE"
+            adb logcat -b all -c
+            adb shell am start -W -n "$main" >"$RUNNER_TEMP/launch.txt"
+            grep -E '^(Status|Activity|LaunchState|TotalTime|WaitTime):' "$RUNNER_TEMP/launch.txt" | cut -c1-160
+            grep -q 'Status: ok' "$RUNNER_TEMP/launch.txt"
+            sleep 3
+            found=no
+            for i in {1..16}; do
+              adb shell pidof "$PACKAGE" >/dev/null || break
+              adb shell rm -f /sdcard/afroeat-qa.xml
+              if timeout 16 adb shell uiautomator dump /sdcard/afroeat-qa.xml >"$RUNNER_TEMP/dump.log" 2>&1 && adb shell test -s /sdcard/afroeat-qa.xml; then
+                adb exec-out cat /sdcard/afroeat-qa.xml >"$RUNNER_TEMP/ui.xml"
+                if grep -Fq "package=\"$PACKAGE\"" "$RUNNER_TEMP/ui.xml" &&
+                  grep -Eiq '(text|content-desc)="(Choisir un espace|Choose an area)"' "$RUNNER_TEMP/ui.xml" &&
+                  grep -Eiq '(text|content-desc)="(Client|Customer|Restaurant partenaire|Partner restaurant|Livreur|Driver)"' "$RUNNER_TEMP/ui.xml"; then found=yes; break; fi
+              fi
+              sleep 2
+            done
+            if [ "$found" != yes ]; then
+              echo "AfroEat navigation did not appear on cold start $iteration"
+              if adb shell pidof "$PACKAGE" >/dev/null; then echo 'App process remains alive'; else echo 'App process exited'; fi
+              adb shell dumpsys window | sed -nE 's/.*mCurrentFocus=.* ([A-Za-z0-9._]+)\/[A-Za-z0-9._$]+.*/Foreground package: \1/p' | head -3 || true
+              if [ -s "$RUNNER_TEMP/ui.xml" ]; then
+                grep -Eo 'package="[A-Za-z0-9._]+"' "$RUNNER_TEMP/ui.xml" | sort -u | head -8 || true
+                grep -Eo 'resource-id="(com\.bkentreprise\.afroeat|android|com\.android\.permissioncontroller):id\/[A-Za-z0-9_]+"' "$RUNNER_TEMP/ui.xml" | sort -u | head -15 || true
+              else
+                echo 'No readable accessibility tree'
+                grep -Eo 'could not get idle state|null root node|Permission denied' "$RUNNER_TEMP/dump.log" 2>/dev/null | sort -u || true
+              fi
+              echo 'Application exit classification:'
+              adb shell dumpsys activity exit-info "$PACKAGE" | grep -oE 'reason=[0-9]+ \([A-Z_ ]+\)|subreason=[0-9]+ \([A-Z_ ]+\)|status=[0-9]+' | head -15 || true
+              adb logcat -b crash -d >"$RUNNER_TEMP/afroeat-crash.log"
+              adb logcat -d -s AndroidRuntime:E ReactNativeJS:E ReactNative:E Expo:E >"$RUNNER_TEMP/afroeat-js.log"
+              grep -Eoh 'FATAL EXCEPTION|Fatal signal [0-9]+|[a-zA-Z0-9_.]+(Exception|Error):|Invariant Violation|Unable to load script|Native module cannot be null|Network request failed|API key not found|[a-zA-Z0-9_]+\.so' "$RUNNER_TEMP/afroeat-crash.log" "$RUNNER_TEMP/afroeat-js.log" | sort -u | head -30 || true
+              grep -Eo 'Unable to (get|instantiate) provider [A-Za-z0-9_.$]+|Caused by: [A-Za-z0-9_.$]+|at [A-Za-z0-9_.$]+\(' "$RUNNER_TEMP/afroeat-crash.log" | head -48 || true
+              grep -Eoi "couldn.t find meta-data for provider|missing ([A-Za-z0-9_]+ )?meta-data|provider must not be exported|provider must grant uri permissions|failed to find configured root|default firebaseapp is not initialized|missing default options|unable to find explicit activity class|resource id #0x[0-9a-f]+|failed to load [A-Za-z0-9_.-]+[.]so|not initialized|already initialized|direct boot mode|device protected storage|configuration provider|unsupported operation|unable to instantiate|java.lang.ClassCastException|firebaseinitprovider|initializationprovider|fileprovider" "$RUNNER_TEMP/afroeat-crash.log" | sort -u | head -14 || true
+              find android/app/build/intermediates/merged_manifests -name AndroidManifest.xml -type f -print0 2>/dev/null | xargs -0r grep -A2 '<provider' | grep -Eo 'android:name="[A-Za-z0-9_.$]+"' | sort -u | head -24 || true
+              adb logcat -b events -d | grep -F "$PACKAGE" | grep -Eo 'am_(crash|anr|finish_activity|kill|proc_died)' | sort | uniq -c || true
+              exit 1
+            fi
+            adb shell pidof "$PACKAGE" >/dev/null
+            printf 'Cold start %s/2: usable AfroEat role selection\n' "$iteration"
+          done
+          echo 'Android API 35 x86_64: installation and two cold starts passed. No APK uploaded.'
+
+          native_check() {
+            local label="$1" required="$2" forbidden="${3:-}" i
+            for i in {1..12}; do
+              adb shell pidof "$PACKAGE" >/dev/null || { echo "$label: app exited"; return 1; }
+              adb shell rm -f /sdcard/afroeat-qa.xml
+              if timeout 12 "$adb_bin" -s emulator-5554 shell uiautomator dump /sdcard/afroeat-qa.xml >/dev/null 2>&1 &&
+                 adb shell test -s /sdcard/afroeat-qa.xml; then
+                adb exec-out cat /sdcard/afroeat-qa.xml >"$RUNNER_TEMP/ui.xml"
+                if python3 - "$RUNNER_TEMP/ui.xml" "$PACKAGE" "$required" "$forbidden" <<'PY'
+          import re, sys, unicodedata, xml.etree.ElementTree as ET
+          path, package, required, forbidden = sys.argv[1:]
+          def norm(s):
+              return "".join(c for c in unicodedata.normalize("NFKD", s.casefold()) if not unicodedata.combining(c))
+          try:
+              nodes = [n for n in ET.parse(path).iter("node") if n.get("package") == package]
+          except (OSError, ET.ParseError):
+              sys.exit(1)
+          values = [norm(n.get(k, "").strip()) for n in nodes for k in ("text", "content-desc")]
+          sys.exit(0 if all(any(re.search(p, v) for v in values) for p in required.split(";;")) and
+              (not forbidden or not any(re.search(forbidden, v) for v in values)) else 1)
+          PY
+                then
+                  printf 'Native route passed: %s\n' "$label"
+                  return 0
+                fi
+              fi
+              sleep 2
+            done
+            printf 'Native route not verified: %s\n' "$label"
+            return 1
+          }
+          open_route() {
+            adb shell am start -W -a android.intent.action.VIEW -d "afroeat://$1" -p "$PACKAGE" >"$RUNNER_TEMP/route.txt"
+            grep -q 'Status: ok' "$RUNNER_TEMP/route.txt"
+          }
+          mkdir -p "$RUNNER_TEMP/native-evidence"
+          capture_public_screen() {
+            local label="$1"
+            if adb shell dumpsys window | grep -F 'mCurrentFocus' | grep -Fq "$PACKAGE"; then
+              adb exec-out screencap -p >"$RUNNER_TEMP/native-evidence/$label.png" || true
+              adb shell rm -f /sdcard/afroeat-qa.xml
+              if timeout 12 "$adb_bin" -s emulator-5554 shell uiautomator dump /sdcard/afroeat-qa.xml >/dev/null 2>&1; then
+                adb exec-out cat /sdcard/afroeat-qa.xml >"$RUNNER_TEMP/native-evidence/$label.xml" || true
+              fi
+            fi
+          }
+          failures=0
+          run_route() {
+            local url="$1"; shift
+            if ! open_route "$url"; then
+              printf 'Deep link did not open: %s\n' "$1"
+              failures=$((failures + 1))
+            elif ! native_check "$@"; then
+              failures=$((failures + 1))
+            fi
+          }
+          run_route 'auth/login?role=client' 'client login form, no sign-in submitted' \
+            'adresse (e-?mail)|email address|nom@email.com;;mot de passe|password'
+          run_route cart 'empty cart with browse action and no order action' \
+            'ton panier est vide|your cart is empty;;explorer les restaurants|explore restaurants' \
+            '^(commander|order|passer a la commande|proceed to order)$'
+          classify_explore_screenshot() {
+            adb exec-out screencap -p >"$RUNNER_TEMP/explore-native.png" || return 1
+            tesseract "$RUNNER_TEMP/explore-native.png" "$RUNNER_TEMP/explore-ocr" --psm 11 2>/dev/null || return 1
+            python3 - "$RUNNER_TEMP/explore-ocr.txt" <<'PY'
+          import re, sys, unicodedata
+          from pathlib import Path
+          raw = Path(sys.argv[1]).read_text()
+          value = "".join(ch for ch in unicodedata.normalize("NFKD", raw.casefold()) if not unicodedata.combining(ch))
+          checks = {
+              "explore heading": r"explor(?:er|e)\s+afro\s*eat",
+              "search placeholder": r"rechercher un plat|search a dish",
+              "quick filters": r"filtres rapides|quick filters",
+              "empty cart": r"ton panier est vide|your cart is empty",
+              "role selector": r"choisir un espace|choose an area",
+              "login form": r"mot de passe|password",
+              "not found": r"screen doesn.t exist|unmatched route|page introuvable",
+              "catalogue loading": r"chargement des resultats|loading results",
+          }
+          detected = {label for label, pattern in checks.items() if re.search(pattern, value)}
+          print("Screenshot markers:", ", ".join(sorted(detected)) or "none")
+          sys.exit(0 if {"search placeholder", "explore heading"} <= detected else 1)
+          PY
+          }
+          check_explore_from_cart() {
+            local xy
+            xy="$(python3 - "$RUNNER_TEMP/ui.xml" "$PACKAGE" <<'PY'
+          import re, sys, xml.etree.ElementTree as ET
+          path, package = sys.argv[1:]
+          for node in ET.parse(path).iter("node"):
+              if node.get("package") != package or node.get("clickable") != "true":
+                  continue
+              labels = [node.get("content-desc", ""), node.get("text", "")]
+              labels += [child.get("text", "") for child in node.iter("node") if child is not node]
+              if not any(label.strip().lower() in {"explorer les restaurants", "explore restaurants"} for label in labels):
+                  continue
+              bounds = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.get("bounds", ""))
+              if bounds:
+                  x1, y1, x2, y2 = map(int, bounds.groups())
+                  if x2 > x1 and y2 > y1:
+                      print((x1+x2)//2, (y1+y2)//2)
+                      sys.exit(0)
+          sys.exit(1)
+          PY
+            )" || { echo 'Browse button bounds not verified in cart'; return 1; }
+            local x y
+            read -r x y <<<"$xy"
+            capture_public_screen 'cart-before-browse'
+            adb shell input tap "$x" "$y" || return 1
+            if ! native_check 'catalogue search visible after tapping cart browse button' 'rechercher un plat|search a dish'; then
+              capture_public_screen 'cart-browse-failure'
+              if classify_explore_screenshot; then
+                echo 'Catalogue search verified visually after touching the cart browse button.'
+                return 0
+              fi
+              python3 - "$RUNNER_TEMP/ui.xml" "$PACKAGE" <<'PY' || true
+          import sys, xml.etree.ElementTree as ET
+          path, package = sys.argv[1:]
+          nodes = list(ET.parse(path).iter("node"))
+          tags = ("android.widget.EditText", "android.widget.ScrollView", "android.widget.Button")
+          print("Native app visible:", any(n.get("package") == package for n in nodes))
+          print("System permission dialog visible:", any(n.get("package") == "com.android.permissioncontroller" for n in nodes))
+          print("Known widget types:", ", ".join(t for t in tags if any(n.get("class") == t and n.get("package") == package for n in nodes)))
+          PY
+              return 1
+            fi
+          }
+          if ! check_explore_from_cart; then failures=$((failures + 1)); else capture_public_screen 'cart-browse-success'; fi
+          if open_route explore; then
+            if native_check 'direct Explorer route' 'rechercher un plat|search a dish' || classify_explore_screenshot; then
+              capture_public_screen 'direct-explore'
+              xy="$(python3 - "$RUNNER_TEMP/ui.xml" "$PACKAGE" <<'PY'
+          import re, sys, xml.etree.ElementTree as ET
+          path, package=sys.argv[1:]
+          try:
+              nodes=ET.parse(path).iter("node")
+              for n in nodes:
+                  if n.get("package")==package and n.get("class")=="android.widget.EditText":
+                      b=re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]",n.get("bounds",""))
+                      if b:
+                          x1,y1,x2,y2=map(int,b.groups())
+                          if x2>x1 and y2>y1: print((x1+x2)//2,(y1+y2)//2);sys.exit(0)
+          except (OSError,ET.ParseError):
+              pass
+          sys.exit(1)
+          PY
+              )" || xy=""
+              if [ -n "$xy" ]; then
+                read -r x y <<<"$xy"
+                adb shell input tap "$x" "$y"
+                adb shell input text 'poulet%smafe'
+                sleep 2
+                if adb shell dumpsys input_method | grep -q 'mInputShown=true'; then adb shell input keyevent 4; fi
+                if native_check 'typed dish query finds Mafe poulet' 'mafe poulet|poulet mafe'; then
+                  capture_public_screen 'typed-search-success'
+                else
+                  capture_public_screen 'typed-search-failure'
+                  failures=$((failures + 1))
+                fi
+              else
+                echo 'Native search input coordinates unavailable: typed search not verified'
+                failures=$((failures + 1))
+              fi
+            else
+              capture_public_screen 'direct-explore-failure'
+              failures=$((failures + 1))
+            fi
+          else
+            echo 'Direct Explorer deep link did not open'
+            failures=$((failures + 1))
+          fi
+          run_route 'explore?q=poulet%20mafe' 'Explorer route with query parameter, matching dish' 'mafe poulet|poulet mafe'
+          capture_public_screen 'query-route'
+          run_route 'restaurant/6afd85d73dfb3ecddcef3bf8' 'O Saveurs restaurant page, ordering closed' \
+            'o.{0,2}saveurs;;commande en ligne (bientot disponible|indisponible)|online ordering (coming soon|currently unavailable)' \
+            '^(commander|order)$'
+          curl -fsS --max-time 25 "$EXPO_PUBLIC_API_URL/restaurants/commerce-status" |
+            jq -e '.marketplaceCommerceEnabled == false' >/dev/null
+          echo "Android checks complete: $failures route failure(s); no account, cart submission or payment created."
+          test "$failures" -eq 0
+      - name: Retain public-only visual QA evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-public-catalogue-evidence
+          path: ${{ runner.temp }}/native-evidence/
+          retention-days: 1
+          if-no-files-found: ignore
