@@ -1111,6 +1111,7 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
               locationText={displayAddress}
               avatarUri={displayAvatar}
               user={user}
+              showGreeting={false}
             />
 
             <View style={styles.heroCard}>
@@ -1554,7 +1555,7 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
         numColumns={columns}
         columnWrapperStyle={columns > 1 ? { marginHorizontal: -8 } : undefined}
         renderItem={renderGridItem}
-        ListHeaderComponent={renderHeader}
+        ListHeaderComponent={renderHeader()}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
