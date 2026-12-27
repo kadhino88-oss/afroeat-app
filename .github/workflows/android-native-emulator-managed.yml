@@ -2,7 +2,7 @@ name: AfroEat Android exact APK managed emulator QA
 on:
   push:
     branches: [qa/native-release-20261227]
-    paths: ['.github/workflows/android-native-emulator-managed.yml']
+    paths: ['.github/workflows/android-native-emulator-managed.yml', 'scripts/android/native-smoke.py']
 permissions:
   contents: read
   actions: read
