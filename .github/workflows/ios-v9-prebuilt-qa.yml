@@ -1,0 +1,76 @@
+name: AfroEat iOS V9 exact prebuilt simulator QA
+on:
+  push:
+    branches: [qa/ios-v9-prebuilt-20261227]
+    paths: ['.github/workflows/ios-v9-prebuilt-qa.yml']
+permissions:
+  contents: read
+jobs:
+  native-prebuilt:
+    runs-on: macos-26-intel
+    timeout-minutes: 35
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+      EXPO_PUBLIC_API_URL: https://afroeat-api-test.vercel.app/api
+      EXPO_PUBLIC_ENABLE_APPLE_PAY: 'false'
+      EXPO_PUBLIC_ENABLE_GOOGLE_PAY: 'false'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Verify guardrails and exact prebuilt app
+        timeout-minutes: 8
+        run: |
+          set -euo pipefail
+          test "$EXPO_PUBLIC_API_URL" = https://afroeat-api-test.vercel.app/api
+          curl -fsS --max-time 25 "$EXPO_PUBLIC_API_URL/restaurants/commerce-status" |
+            jq -e '.marketplaceCommerceEnabled == false' >/dev/null
+          python3 scripts/ios/test-prebuilt-ui-smoke.py
+          printf 'Runner %s / host %s\n' "$RUNNER_ARCH" "$(uname -m)"
+          xcodebuild -version
+          result="$RUNNER_TEMP/afroeat-v9-qa"
+          mkdir "$result"
+          curl -fsSL --proto '=https' --proto-redir '=https' --max-time 180 \
+            'https://expo.dev/artifacts/eas/z1_irVRZTPi_K7Rlt6dXVBA0JJfV0AE-0zj55DZBp3U.tar.gz' \
+            -o "$result/Afroeat-EAS-V9-simulator.tar.gz"
+          python3 scripts/ios/prebuilt-archive.py "$result/Afroeat-EAS-V9-simulator.tar.gz" "$result/extracted"
+          app="$result/extracted/Afroeat.app"
+          archs="$(lipo -archs "$app/Afroeat")"
+          printf 'Artifact CPU slices: %s\n' "$archs"
+          case " $archs " in *" $(uname -m) "*) ;; *) exit 1;; esac
+          printf 'QA_APP=%s\nQA_DIR=%s\n' "$app" "$result" >> "$GITHUB_ENV"
+      - name: Boot dedicated fresh iPhone simulator and install exact bundle
+        timeout-minutes: 12
+        run: |
+          set -euo pipefail
+          xcrun simctl list devices available -j > "$RUNNER_TEMP/qa-devices.json"
+          xcrun simctl list runtimes -j > "$RUNNER_TEMP/qa-runtimes.json"
+          runtime="$(jq -er '[.runtimes[] | select(.isAvailable and (.identifier | startswith("com.apple.CoreSimulator.SimRuntime.iOS-")))] | sort_by(.version | split(".") | map(tonumber)) | last | .identifier // error("No iOS runtime")' "$RUNNER_TEMP/qa-runtimes.json")"
+          type="$(jq -er --arg runtime "$runtime" '[.devices[$runtime][] | select(.isAvailable and (.name | startswith("iPhone")))] | first | .deviceTypeIdentifier // error("No iPhone type")' "$RUNNER_TEMP/qa-devices.json")"
+          udid="$(xcrun simctl create "AfroEat prebuilt QA ${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" "$type" "$runtime")"
+          [[ "$udid" =~ ^[A-Fa-f0-9-]{36}$ ]]
+          printf 'SIM_ID=%s\n' "$udid" >> "$GITHUB_ENV"
+          printf 'Fresh iPhone runtime %s, type %s\n' "$runtime" "$type"
+          xcrun simctl boot "$udid"
+          xcrun simctl bootstatus "$udid" -b
+          if xcrun simctl get_app_container "$udid" com.bkentreprise.afroeat app >/dev/null 2>&1; then exit 1; fi
+          xcrun simctl install "$udid" "$QA_APP"
+          installed="$(xcrun simctl get_app_container "$udid" com.bkentreprise.afroeat app)"
+          test -d "$installed"
+          test "$(shasum -a 256 "$QA_APP/Afroeat" | cut -d' ' -f1)" = "$(shasum -a 256 "$installed/Afroeat" | cut -d' ' -f1)"
+          test "$(shasum -a 256 "$QA_APP/main.jsbundle" | cut -d' ' -f1)" = "$(shasum -a 256 "$installed/main.jsbundle" | cut -d' ' -f1)"
+          echo 'PASS: installed exact V9 executable and JavaScript byte-for-byte'
+      - name: Validate two cold starts and public deep links through native screenshots
+        timeout-minutes: 9
+        run: |
+          set -euo pipefail
+          curl -fsS --max-time 25 "$EXPO_PUBLIC_API_URL/restaurants/commerce-status" |
+            jq -e '.marketplaceCommerceEnabled == false' >/dev/null
+          python3 scripts/ios/prebuilt-ui-smoke.py "$SIM_ID" "$QA_DIR"
+      - name: Limited diagnostics on failure
+        if: failure()
+        run: |
+          if test -n "${SIM_ID:-}"; then
+            xcrun simctl spawn "$SIM_ID" launchctl list | grep -F com.bkentreprise.afroeat || true
+          fi
+          echo 'QA only: no app recompilation or production publishing.'

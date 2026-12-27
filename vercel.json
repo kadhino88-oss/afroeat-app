@@ -87,7 +87,7 @@
   ],
   "git": {
     "deploymentEnabled": {
-      "qa/eas-ios-simulator-20261227": false
+      "qa/eas-ios-simulator-20261227": false, "qa/ios-v9-prebuilt-20261227": false
     }
   }
 }
