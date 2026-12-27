@@ -1,0 +1,58 @@
+name: AfroEat - compilation iOS simulateur EAS gratuite
+on:
+  push:
+    branches: ['qa/eas-ios-simulator-20261227']
+    paths: ['.github/workflows/eas-ios-simulator.yml','eas.json']
+permissions:
+  contents: read
+concurrency:
+  group: afroeat-eas-ios-simulator-20261227
+  cancel-in-progress: false
+jobs:
+  ios-free-simulator:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - name: Vérifier le jeton existant
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: test -n "$EXPO_TOKEN"
+      - uses: expo/expo-github-action@v9
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+      - run: npm ci --legacy-peer-deps
+      - name: Vérifier la recette, le profil simulateur non signé et l’absence de coûts
+        run: |
+          set -euo pipefail
+          curl -fsS --max-time 20 https://afroeat-api-test.vercel.app/api/restaurants/commerce-status | jq -e '.marketplaceCommerceEnabled == false and .marketplaceTestCommerceEnabled == true' >/dev/null
+          node - <<'JS'
+          const x=require('./app.json').expo,e=require('./eas.json').build.preview;
+          if(x.owner!=='bk-entreprises-organization'||x.slug!=='afroeat'||x.extra.eas.projectId!=='e2648096-d74c-4732-96e0-ce31af47e9f8'||e.ios?.simulator!==true||e.env.EXPO_PUBLIC_APP_ENV!=='preview'||e.env.EXPO_PUBLIC_API_URL!=='https://afroeat-api-test.vercel.app/api'||e.distribution!=='internal'||e.env.EXPO_PUBLIC_ENABLE_APPLE_PAY!=='false'||e.env.EXPO_PUBLIC_ENABLE_GOOGLE_PAY!=='false')throw Error('TEST_ONLY_PROFILE_REFUSED');
+          console.log('PASS profil simulateur iOS, TEST uniquement, aucun compte Apple ni store');
+          JS
+          eas account:usage bk-entreprises-organization --json --non-interactive > "$RUNNER_TEMP/afroeat-eas-usage.json"
+          node - <<'JS'
+          const x=JSON.parse(require('fs').readFileSync(process.env.RUNNER_TEMP+'/afroeat-eas-usage.json','utf8'));const p=x.builds?.ios?.plan;
+          if(x.account?.name!=='bk-entreprises-organization'||x.account?.plan!=='Free'||!Number.isFinite(p?.used)||!Number.isFinite(p?.limit)||p.used<0||p.limit-p.used<1||x.builds?.overage?.costCents!==0)throw Error('FREE_IOS_QUOTA_NOT_ATTESTED');
+          console.log('PASS formule Free et quota disponible : '+(p.limit-p.used)+' builds iOS, aucun coût supplémentaire');
+          JS
+          rm -f "$RUNNER_TEMP/afroeat-eas-usage.json"
+      - name: Lancer UNE compilation simulateur EAS gratuite, sans signature ni store
+        env:
+          EXPO_NO_TELEMETRY: '1'
+          EAS_BUILD_AUTOCOMMIT: '0'
+        run: |
+          set -euo pipefail
+          eas build --platform ios --profile preview --non-interactive --no-wait --json > "$RUNNER_TEMP/afroeat-eas-launch.json"
+          node - <<'JS'
+          const data=JSON.parse(require('fs').readFileSync(process.env.RUNNER_TEMP+'/afroeat-eas-launch.json','utf8'));const rows=Array.isArray(data)?data:[data];
+          if(rows.length!==1||!rows[0]?.id||String(rows[0]?.platform||'').toLowerCase()!=='ios')throw Error('EAS_BUILD_ID_UNATTESTED');
+          console.log('PASS build iOS simulateur lancé : '+JSON.stringify({id:rows[0].id,status:rows[0].status,profile:rows[0].buildProfile,commit:String(rows[0].gitCommitHash||'').slice(0,40)}));
+          JS
+          rm -f "$RUNNER_TEMP/afroeat-eas-launch.json"

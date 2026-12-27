@@ -22,6 +22,9 @@
       },
       "android": {
         "gradleCommand": ":app:assembleRelease -x lintVitalAnalyzeRelease -x lintVitalReportRelease -x lintVitalRelease"
+      },
+      "ios": {
+        "simulator": true
       }
     },
     "production": {

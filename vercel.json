@@ -84,5 +84,10 @@
         }
       ]
     }
-  ]
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "qa/eas-ios-simulator-20261227": false
+    }
+  }
 }

@@ -50,6 +50,10 @@ module.exports = ({ config }) => {
     throw new Error('Apple Pay ne peut être activé sans EXPO_PUBLIC_APPLE_MERCHANT_IDENTIFIER enregistré et vérifié.');
   }
 
+  if (buildProfile === 'preview' && stripeKey && !stripeKey.startsWith('pk_test_')) {
+    throw new Error('Une build PREVIEW ne peut pas inclure de clé Stripe publique LIVE.');
+  }
+
   if (isProductionBuild) {
     if (!stripeKey.startsWith('pk_live_')) {
       throw new Error('Le build de production Afroeat exige une clé publique Stripe pk_live_.');
