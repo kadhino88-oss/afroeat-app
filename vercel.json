@@ -84,5 +84,10 @@
         }
       ]
     }
-  ]
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "qa/eas-ios-usage-20261227": false
+    }
+  }
 }

@@ -1,0 +1,48 @@
+name: AfroEat - quota iOS Expo en lecture seule
+on:
+  push:
+    branches: ['qa/eas-ios-usage-20261227']
+    paths: ['.github/workflows/eas-ios-usage.yml']
+permissions:
+  contents: read
+concurrency:
+  group: afroeat-eas-ios-usage-20261227
+  cancel-in-progress: false
+jobs:
+  read-only:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - name: Vérifier le jeton déjà enregistré
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: test -n "$EXPO_TOKEN"
+      - uses: expo/expo-github-action@v9
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+      - name: Lire uniquement les quotas du compte exact et les builds iOS AfroEat
+        run: |
+          set -euo pipefail
+          eas account:usage bk-entreprises-organization --json --non-interactive > "$RUNNER_TEMP/afroeat-eas-usage.json"
+          node - <<'JS'
+          const x=JSON.parse(require('fs').readFileSync(process.env.RUNNER_TEMP+'/afroeat-eas-usage.json','utf8'));
+          if(x.account?.name!=='bk-entreprises-organization')throw Error('EXPO_ACCOUNT_MISMATCH');
+          let plan=x.account.plan;if(typeof plan!=='string')plan=String(plan?.name||plan?.displayName||'unknown');
+          const ios=x.builds?.ios?.plan;const n=v=>Number.isFinite(v)?v:null;
+          console.log('PASS quota compte exact : '+JSON.stringify({plan:plan.slice(0,60),iosUsed:n(ios?.used),iosLimit:n(ios?.limit),iosRemaining:Number.isFinite(ios?.used)&&Number.isFinite(ios?.limit)?Math.max(0,ios.limit-ios.used):null,overageCostCents:n(x.builds?.overage?.costCents)}));
+          JS
+          npm ci --legacy-peer-deps --ignore-scripts
+          eas build:list --platform ios --limit 5 --json --non-interactive > "$RUNNER_TEMP/afroeat-eas-builds.json"
+          node - <<'JS'
+          const fs=require('fs');const c=require('./app.json').expo;const b=JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP+'/afroeat-eas-builds.json','utf8'));
+          if(c.owner!=='bk-entreprises-organization'||c.slug!=='afroeat'||c.extra.eas.projectId!=='e2648096-d74c-4732-96e0-ce31af47e9f8')throw Error('EXPO_PROJECT_MISMATCH');
+          if(!Array.isArray(b))throw Error('BUILD_LIST_INVALID');
+          console.log('PASS derniers builds iOS AfroEat : '+JSON.stringify(b.map(x=>({status:x.status,profile:x.buildProfile,version:x.appVersion,createdAt:x.createdAt,commit:String(x.gitCommitHash||'').slice(0,40),hasArtifact:Boolean(x.artifacts?.buildUrl||x.artifacts?.applicationArchiveUrl)}))));
+          JS
+          rm -f "$RUNNER_TEMP/afroeat-eas-usage.json" "$RUNNER_TEMP/afroeat-eas-builds.json"
