@@ -1,5 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "git": { "deploymentEnabled": { "qa/ios-navigation-20261227": false } },
   "installCommand": "npm ci --legacy-peer-deps",
   "buildCommand": "npx expo export -p web && node scripts/prepare-web-dist.cjs dist && cp \"dist/+not-found.html\" dist/404.html",
   "outputDirectory": "dist",

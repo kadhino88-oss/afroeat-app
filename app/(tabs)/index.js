@@ -25,6 +25,7 @@ import { getNearbyRestaurants } from '../../services/restaurantService';
 import { getNearbyPlaces } from '../../services/placeService';
 import { matchesAfricanPlaceSearch } from '../../services/placeSearch';
 import searchNormalization from '../../services/searchNormalization.cjs';
+import africanCatalogEligibility from '../../services/africanCatalogEligibility.cjs';
 import {
   DEFAULT_NEARBY_CENTER,
   DEFAULT_NEARBY_RADIUS,
@@ -545,7 +546,7 @@ export default function HomeScreen() {
         .then((data) => {
           const partners = extractRestaurantsPayload(data)
             .map(normalizeRestaurant)
-            .filter((item) => item?._id && !isPublicDirectoryPlace(item));
+            .filter((item) => item?._id && !isPublicDirectoryPlace(item) && africanCatalogEligibility.isAfricanPlace(item));
           if (requestId !== restaurantsRequestId.current) return;
 
           setRestaurants((current) => {

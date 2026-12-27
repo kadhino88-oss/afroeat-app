@@ -1,0 +1,116 @@
+name: AfroEat iOS XCTest isolated navigation (20261227)
+on:
+  push:
+    branches: [qa/ios-navigation-20261227]
+    paths: ['.github/workflows/ios-simulator-isolated.yml']
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: macos-26-intel
+    timeout-minutes: 105
+    env:
+      CI: 'true'
+      EXPO_NO_TELEMETRY: '1'
+      EXPO_NO_DOTENV: '1'
+      EXPO_PUBLIC_APP_ENV: preview
+      EXPO_PUBLIC_API_URL: https://afroeat-api-test.vercel.app/api
+      EXPO_PUBLIC_ENABLE_APPLE_PAY: 'false'
+      EXPO_PUBLIC_ENABLE_GOOGLE_PAY: 'false'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - name: Check exact test API and QA files
+        run: |
+          set -euo pipefail
+          test "$EXPO_PUBLIC_API_URL" = https://afroeat-api-test.vercel.app/api
+          curl -fsS --max-time 25 "$EXPO_PUBLIC_API_URL/restaurants/commerce-status" |
+            jq -e '.marketplaceCommerceEnabled == false' >/dev/null
+          test -z "$(git status --porcelain)"
+          test ! -e ios
+          node --test scripts/ios/validate-navigation-qa.test.cjs
+          ruby -c scripts/ios/add-qa-target.rb
+          xcodebuild -version
+          xcodebuild -version | awk '/^Xcode / { split($2, v, "."); ok=(v[1]>26 || (v[1]==26 && v[2]>=4)) } END {exit !ok}'
+      - name: Create dedicated fresh iPhone simulator
+        run: |
+          set -euo pipefail
+          xcrun simctl list devices available -j > "$RUNNER_TEMP/devices.json"
+          xcrun simctl list runtimes -j > "$RUNNER_TEMP/runtimes.json"
+          runtime="$(jq -er '[.runtimes[] | select(.isAvailable and (.identifier | startswith("com.apple.CoreSimulator.SimRuntime.iOS-")))] | sort_by(.version | split(".") | map(tonumber)) | last | .identifier // error("No iOS runtime")' "$RUNNER_TEMP/runtimes.json")"
+          type="$(jq -er --arg runtime "$runtime" '[.devices[$runtime][] | select(.isAvailable and (.name | startswith("iPhone")))] | first | .deviceTypeIdentifier // error("No iPhone type")' "$RUNNER_TEMP/devices.json")"
+          udid="$(xcrun simctl create "AfroEat isolated QA ${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" "$type" "$runtime")"
+          [[ "$udid" =~ ^[A-Fa-f0-9-]{36}$ ]]
+          printf 'SIM_ID=%s\n' "$udid" >> "$GITHUB_ENV"
+          printf 'Fresh runtime %s / type %s\n' "$runtime" "$type"
+          xcrun simctl boot "$udid"
+          xcrun simctl bootstatus "$udid" -b
+          if xcrun simctl get_app_container "$udid" com.bkentreprise.afroeat app >/dev/null 2>&1; then
+            echo 'Refused: app already present on dedicated simulator'; exit 1
+          fi
+      - name: Prepare native iOS project
+        run: |
+          set -euo pipefail
+          npm ci --legacy-peer-deps --no-audit --no-fund
+          npx expo prebuild --platform ios --no-install
+          node -e 'if (require("./ios/Podfile.properties.json")["ios.useFrameworks"] !== "dynamic") process.exit(1)'
+      - name: Install native iOS dependencies
+        run: |
+          set -euo pipefail
+          pod --version
+          if ! (cd ios && pod install --no-ansi) >"$RUNNER_TEMP/pods.log" 2>&1; then
+            tail -60 "$RUNNER_TEMP/pods.log" | cut -c1-300
+            exit 1
+          fi
+      - name: Generate and verify isolated XCTest target
+        run: |
+          set -euo pipefail
+          project="$(find ios -maxdepth 1 -name '*.xcodeproj' -print | head -1)"
+          workspace="$(find ios -maxdepth 1 -name '*.xcworkspace' -print | head -1)"
+          test -d "$project" && test -d "$workspace"
+          ruby scripts/ios/add-qa-target.rb "$project" scripts/ios/AfroEatNavigationUITests.swift
+          xcodebuild -list -json -workspace "$workspace" | jq -e '.workspace.schemes | index("AfroEatQA") != null'
+          printf 'QA_WORKSPACE=%s\n' "$workspace" >> "$GITHUB_ENV"
+      - name: Build unsigned and run two cold starts, cart, Explore
+        timeout-minutes: 85
+        run: |
+          set -euo pipefail
+          : "${SIM_ID:?missing dedicated simulator}"
+          : "${QA_WORKSPACE:?missing workspace}"
+          curl -fsS --max-time 25 "$EXPO_PUBLIC_API_URL/restaurants/commerce-status" |
+            jq -e '.marketplaceCommerceEnabled == false' >/dev/null
+          result="$RUNNER_TEMP/afroeat-ios-qa"
+          mkdir "$result"
+          xcodebuild -workspace "$QA_WORKSPACE" -scheme AfroEatQA -configuration Release \
+            -sdk iphonesimulator -destination "id=$SIM_ID" \
+            -derivedDataPath "$result/DerivedData" -resultBundlePath "$result/navigation.xcresult" \
+            -parallel-testing-enabled NO \
+            -only-testing:AfroEatQA/AfroEatNavigationUITests/testColdStartsCartAndExplore \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO test >"$result/xcodebuild.log" 2>&1 &
+          build_pid=$!
+          (
+            while sleep 90; do
+              printf 'Xcode running (%s log lines).\n' "$(wc -l < "$result/xcodebuild.log" | tr -d ' ')"
+            done
+          ) &
+          heartbeat_pid=$!
+          trap 'kill "$heartbeat_pid" 2>/dev/null || true' EXIT
+          status=0
+          wait "$build_pid" || status=$?
+          kill "$heartbeat_pid" 2>/dev/null || true
+          trap - EXIT
+          grep -Ei 'error:|fatal error:|test case|executed [0-9]+ tests?|test (failed|succeeded)|assertion failed|XCTAssert|Destination UI not verified' "$result/xcodebuild.log" | cut -c1-300 | tail -50 || true
+          if test -d "$result/navigation.xcresult"; then
+            xcrun xcresulttool get test-results summary --path "$result/navigation.xcresult" > "$result/summary.json" || true
+            if test -s "$result/summary.json"; then
+              jq '{result,totalTestCount,passedTests,failedTests,skippedTests}' "$result/summary.json"
+            fi
+          fi
+          test "$status" -eq 0
+          test -s "$result/summary.json"
+          jq -e '.totalTestCount == 1 and .passedTests == 1 and .failedTests == 0 and .skippedTests == 0' "$result/summary.json" >/dev/null
+          echo 'PASS: one XCTest, two cold launches, empty cart, Explore query; no signing or publication.'

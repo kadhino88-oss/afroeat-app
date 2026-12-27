@@ -1,12 +1,7 @@
 import searchNormalization from './searchNormalization.cjs';
 
 const normalizeSearch = (value) =>
-  searchNormalization.foldSearchLigatures(String(value ?? '')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[-_]+/g, ' ')
-    .toLowerCase()
-    .trim());
+  searchNormalization.normalizeCatalogSearch(value).replace(/[-_]+/g, ' ').trim();
 
 const SEARCH_STOP_WORDS = new Set([
   'a',
@@ -82,6 +77,9 @@ export const matchesAfricanPlaceSearch = (place, query, translate) => {
   );
 
   if (searchableText.includes(normalizedQuery)) return true;
+
+  const joinedQuery = normalizedQuery.replace(/'/g, '');
+  if (joinedQuery && searchableText.replace(/'/g, '').includes(joinedQuery)) return true;
 
   const queryWords = normalizedQuery
     .split(/\s+/)
