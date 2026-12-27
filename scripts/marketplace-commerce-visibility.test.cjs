@@ -26,3 +26,20 @@ test('fiche : lecture indépendante du statut et mêmes conditions pour frais et
   assert.match(source, /\{canOrderHere \? \([\s\S]*?restaurant.deliveryFee/);
   assert.match(source, /restaurant.isOpen \? 'restaurant.onPremisesOpen' : 'restaurant.onPremisesClosed'/);
 });
+
+test('only explicitly designated preview builds can use sandbox ordering; public remains locked', async () => {
+  const { readMarketplaceCommerceStatus: read, isTestCommerceBuild } = await import('../services/marketplaceCommerce.js');
+  const exact = {appEnv:'preview',apiUrl:'https://afroeat-api-test.vercel.app/api',origin:'https://afroeat-app-test.vercel.app'};
+  const sandbox={marketplaceCommerceEnabled:false,marketplaceTestCommerceEnabled:true};
+  assert.equal(isTestCommerceBuild(exact),true);
+  assert.equal(read(sandbox,exact),'open');
+  assert.equal(read(sandbox,{...exact,origin:undefined}),'open');
+  assert.equal(read(sandbox,{...exact,origin:'https://afroeat-app.vercel.app'}),'unavailable');
+  assert.equal(read(sandbox,{...exact,origin:'https://another.vercel.app'}),'unavailable');
+  assert.equal(read(sandbox,{...exact,appEnv:'production'}),'not-yet');
+  assert.equal(read(sandbox,{...exact,apiUrl:'https://afroeat-api-staging.vercel.app/api'}),'not-yet');
+  assert.equal(read({...sandbox,marketplaceCommerceEnabled:true},exact),'unavailable');
+  assert.equal(read({...sandbox,marketplaceTestCommerceEnabled:false},exact),'not-yet');
+  assert.equal(read({...sandbox,marketplaceTestCommerceEnabled:'true'},exact),'unavailable');
+  assert.equal(read({marketplaceCommerceEnabled:true},{appEnv:'production'}),'open');
+});

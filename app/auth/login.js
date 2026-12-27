@@ -345,9 +345,10 @@ export default function LoginScreen() {
     } catch (error) {
       console.log('Erreur handleGoToRegister:', error);
     } finally {
-      router.push(getRegisterRouteByRole(currentRole));
+      const route = getRegisterRouteByRole(currentRole);
+      router.push(resumeCheckout ? { pathname: route, params: { intent: 'checkout' } } : route);
     }
-  }, [currentRole, setSelectedRole]);
+  }, [currentRole, setSelectedRole, resumeCheckout]);
 
   if (loading) {
     return (

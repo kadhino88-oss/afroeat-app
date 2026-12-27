@@ -1,4 +1,5 @@
 import { apiGet, apiPut } from './apiClient';
+import africanCatalogEligibility from './africanCatalogEligibility.cjs';
 import { API_ENDPOINTS } from '../constants/api';
 
 /**
@@ -268,7 +269,7 @@ const getMyRestaurantEndpoint = () => {
 export const getAllRestaurants = async (token = null) => {
   const endpoint = getRestaurantsAllEndpoint();
   const data = await apiGet(endpoint, token);
-  return normalizeRestaurantListResponse(data);
+  return normalizeRestaurantListResponse(data).filter(africanCatalogEligibility.isAfricanPlace);
 };
 
 export const searchRestaurants = async ({
@@ -292,7 +293,7 @@ export const searchRestaurants = async ({
   });
 
   const data = await apiGet(`${endpoint}${queryString}`, token);
-  return normalizeRestaurantListResponse(data);
+  return normalizeRestaurantListResponse(data).filter(africanCatalogEligibility.isAfricanPlace);
 };
 
 export const getNearbyRestaurants = async ({
@@ -320,7 +321,7 @@ export const getNearbyRestaurants = async ({
   });
 
   const data = await apiGet(endpoint, token);
-  return normalizeRestaurantListResponse(data);
+  return normalizeRestaurantListResponse(data).filter(africanCatalogEligibility.isAfricanPlace);
 };
 
 export const getRestaurantById = async (id, token = null) => {

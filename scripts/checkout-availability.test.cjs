@@ -11,11 +11,13 @@ const read = readFileSync(join(__dirname, '../services/marketplaceCommerce.js'),
 const start = source.indexOf('  useFocusEffect(');
 const end = source.indexOf('  const [loading', start);
 
-function runFocus(apiGet) {
+function runFocus(apiGet, env = {}, origin) {
   const values = [];
   let onFocus;
   vm.runInNewContext(read.replaceAll('export function ', 'function ') + source.slice(start, end), {
     apiGet,
+    process: { env },
+    ...(origin ? { location: { origin } } : {}),
     API_ENDPOINTS: { restaurants: { commerceStatus: 'commerce-status' } },
     useFocusEffect: (callback) => { onFocus = callback; },
     useCallback: (callback) => callback,
@@ -67,4 +69,18 @@ test('checkout blocks addresses, quote, order and login prompts while closed', (
   const login = source.indexOf('  if (!isLoggedIn) {\n    return (\n      <FadeInView');
   assert.ok(closed >= 0 && closed < login);
   assert.match(source.slice(closed, login), /onlineOrderComingSoon[\s\S]*?router\.replace\('\/cart'\)/);
+});
+
+test('checkout focuses can only open sandbox on the designated preview origin', async () => {
+  const env = { EXPO_PUBLIC_APP_ENV: 'preview', EXPO_PUBLIC_API_URL: 'https://afroeat-api-test.vercel.app/api' };
+  const payload = { marketplaceCommerceEnabled: false, marketplaceTestCommerceEnabled: true };
+  for (const [origin, expected] of [
+    ['https://afroeat-app-test.vercel.app', 'open'],
+    ['https://afroeat-app.vercel.app', 'unavailable'],
+  ]) {
+    const { values, onFocus } = runFocus(async () => payload, env, origin);
+    onFocus();
+    await settle();
+    assert.deepEqual(values, ['checking', expected]);
+  }
 });

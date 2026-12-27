@@ -1,4 +1,5 @@
 import { apiGet } from './apiClient';
+import africanCatalogEligibility from './africanCatalogEligibility.cjs';
 import { API_ENDPOINTS } from '../constants/api';
 import { NEARBY_RADIUS_OPTIONS } from './nearbySearchSettings';
 
@@ -34,7 +35,7 @@ const request = (endpointName, { latitude, longitude, radius = 10, token = null 
   );
 };
 
-const list = (value) => (Array.isArray(value) ? value : []);
+const list = (value) => (Array.isArray(value) ? value : []).filter(place => !africanCatalogEligibility.isQuarantinedDirectoryPlace(place));
 
 // Restaurants, fast-foods ET épiceries/commerces africains autour de soi, quel que soit le rayon.
 export const getNearbyPlaces = async (params) => {

@@ -27,6 +27,7 @@ import { getNearbyPlacesAdaptive } from '../../services/placeService';
 import { mergeCatalogPlaces } from '../../services/catalogIdentity';
 import { matchesAfricanPlaceSearch } from '../../services/placeSearch';
 import searchNormalization from '../../services/searchNormalization.cjs';
+import africanCatalogEligibility from '../../services/africanCatalogEligibility.cjs';
 import { getAllRestaurants, searchRestaurants, getNearbyRestaurants } from '../../services/restaurantService';
 import {
   DEFAULT_NEARBY_CENTER,
@@ -705,7 +706,7 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
 
       const safeRestaurants = extracted
         .map((item, index) => normalizeRestaurant(item, index))
-        .filter((item) => item?._id);
+        .filter((item) => item?._id && africanCatalogEligibility.isAfricanPlace(item));
 
       setRestaurants(safeRestaurants);
     } catch (error) {
@@ -727,8 +728,13 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
 
   // Épiceries, boissons et boutiques : filtrées côté serveur (par type de commerce),
   // avec repli sur la liste complète si le serveur ne sait pas filtrer.
-  const [categoryRestaurants, setCategoryRestaurants] = useState(null);
+  const [categoryRestaurantResult, setCategoryRestaurantResult] = useState(null);
+  const categoryRestaurants = categoryRestaurantResult?.filter === activeFilter
+    ? categoryRestaurantResult.items
+    : null;
+  const categoryRestaurantsRequestId = useRef(0);
   const loadCategoryRestaurants = useCallback(async () => {
+    const requestId = ++categoryRestaurantsRequestId.current;
     const businessTypeByFilter = {
       'Épicerie': 'grocery',
       'Boissons': 'drinks',
@@ -736,7 +742,7 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
     };
     const businessType = businessTypeByFilter[activeFilter];
     if (!businessType) {
-      setCategoryRestaurants(null);
+      setCategoryRestaurantResult(null);
       return;
     }
 
@@ -745,16 +751,20 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
       try {
         data = await searchRestaurants({ businessType, token: tokenRef.current });
       } catch {
+        if (requestId !== categoryRestaurantsRequestId.current) return;
         data = await getAllRestaurants(tokenRef.current);
       }
-      setCategoryRestaurants(
-        extractRestaurantsFromResponse(data)
+      if (requestId !== categoryRestaurantsRequestId.current) return;
+      setCategoryRestaurantResult({
+        filter: activeFilter,
+        items: extractRestaurantsFromResponse(data)
           .map((item) => normalizeRestaurant(item))
-          .filter((item) => item?._id)
-      );
+          .filter((item) => item?._id && africanCatalogEligibility.isAfricanPlace(item)),
+      });
     } catch (error) {
+      if (requestId !== categoryRestaurantsRequestId.current) return;
       console.log('Erreur explore catégorie :', error);
-      setCategoryRestaurants(null);
+      setCategoryRestaurantResult(null);
     }
   }, [activeFilter]);
 
@@ -763,7 +773,10 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
     const categoryTimer = setTimeout(() => {
       loadCategoryRestaurants();
     }, 0);
-    return () => clearTimeout(categoryTimer);
+    return () => {
+      clearTimeout(categoryTimer);
+      categoryRestaurantsRequestId.current += 1;
+    };
   }, [loadCategoryRestaurants, redirectPath]);
 
   useEffect(() => {
@@ -885,6 +898,8 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
         const restaurantRef = dish?.restaurant;
         const restaurantId = getDishRestaurantId(dish);
         const restaurant = restaurantsById.get(String(restaurantId));
+        // A global menu row must belong to a qualified partner in the selected area.
+        if (!restaurant) return false;
         const restaurantIsOpen =
           restaurant?.isOpen === true || restaurantRef?.isOpen === true;
         if (openOnly && !restaurantIsOpen) return false;
