@@ -84,5 +84,10 @@
         }
       ]
     }
-  ]
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "qa/web-responsive-v9-20261227": false
+    }
+  }
 }
