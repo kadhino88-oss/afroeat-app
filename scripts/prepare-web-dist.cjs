@@ -45,6 +45,31 @@ const prepareWebAssets = (dist) => {
   }
 };
 
+// A test or preview export must never be discoverable as the actual marketplace.
+const applyPreviewNoIndex = (dist, env = process.env) => {
+  if (env.EXPO_PUBLIC_APP_ENV !== 'preview') return 0;
+  let count = 0;
+  const visit = (dir) => {
+    for (const entry of fs.readdirSync(dir, {withFileTypes:true})) {
+      const file = path.join(dir, entry.name);
+      if (entry.isDirectory()) { visit(file); continue; }
+      if (!entry.name.endsWith('.html')) continue;
+      const original = fs.readFileSync(file, 'utf8');
+      const robots = /<meta\b[^>]*\bname=["']robots["'][^>]*>/gi;
+      const tag = '<meta name="robots" content="noindex, nofollow"/>';
+      const cleaned = original.replace(robots,'');
+      const updated = cleaned.replace(/<\/head>/i, tag + '</head>');
+      if (updated === cleaned) throw new Error('HTML preview sans en-tête : '+entry.name);
+      fs.writeFileSync(file, updated);
+      count++;
+    }
+  };
+  visit(dist);
+  fs.writeFileSync(path.join(dist,'robots.txt'),'User-agent: *\nDisallow: /\n');
+  fs.rmSync(path.join(dist,'sitemap.xml'), {force:true});
+  return count;
+};
+
 if (require.main === module) {
   const dist = path.resolve(process.argv[2] || 'dist');
   if (!fs.existsSync(dist)) {
@@ -53,7 +78,8 @@ if (require.main === module) {
   }
   const copies = prepareDist(dist);
   prepareWebAssets(dist);
+  applyPreviewNoIndex(dist);
   console.log(`${copies.length} gabarit(s) de route dynamique copié(s) sans crochets.`);
 }
 
-module.exports = { prepareDist, prepareWebAssets, WEB_FONTS, TEMPLATE };
+module.exports = { prepareDist, prepareWebAssets, applyPreviewNoIndex, WEB_FONTS, TEMPLATE };
