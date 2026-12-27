@@ -23,7 +23,7 @@ import PlaceCover from '../components/PlaceCover';
 import { getAllRestaurants } from '../services/restaurantService';
 import { restaurantLogo } from '../services/merchantBrand';
 import ownMedia from '../services/ownMedia.cjs';
-import cuisineFilters from '../services/exploreCuisine.cjs';
+import africanCatalogEligibility from '../services/africanCatalogEligibility.cjs';
 import DishMarquee from '../components/DishMarquee';
 import useHydratedWindowWidth from '../hooks/use-hydrated-window-width';
 import Reveal from '../components/Reveal';
@@ -130,9 +130,7 @@ const isRealDirectoryPlace = (place) =>
 // No availability, delivery promise, or rating is inferred from the catalogue.
 const isFeaturedAfricanRestaurant = (place) => {
   if (!place || place.isActive !== true || place.businessType !== 'restaurant' || isRealDirectoryPlace(place)) return false;
-  const cuisine = normalizeText(place.cuisine);
-  if (/\bafricain(?:e|es|s)?\b|\bafrican\b/i.test(cuisine)) return true;
-  return ['ivoirienne','senegalaise','congolaise','malienne','camerounaise','marocaine','algerienne','tunisienne','nigeriane','ghaneenne','ethiopienne','sud africaine'].some(filter => cuisineFilters.matchesRestaurantCuisineCountry(filter, { cuisine }));
+  return africanCatalogEligibility.isAfricanPlace(place);
 };
 
 

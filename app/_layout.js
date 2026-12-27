@@ -5,7 +5,8 @@ import React, { useEffect } from 'react';
 import { Stack, usePathname } from 'expo-router';
 import { useFonts } from 'expo-font';
 import { Fraunces_600SemiBold, Fraunces_700Bold } from '@expo-google-fonts/fraunces';
-import { Platform, StyleSheet, StatusBar, View } from 'react-native';
+import { Platform, StyleSheet, StatusBar, View, Text } from 'react-native';
+import { isTestCommerceBuild } from '../services/marketplaceCommerce';
 import AppStripeProvider from '../components/AppStripeProvider';
 import WebNavBar from '../components/WebNavBar';
 import WebScrollAssist from '../components/WebScrollAssist';
@@ -75,6 +76,11 @@ function AppStack() {
   return (
     <View style={styles.webRoot}>
       <StatusBar barStyle="dark-content" backgroundColor="#FBF6EC" />
+      {isTestCommerceBuild() && (
+        <View style={styles.testBanner} accessibilityRole="alert">
+          <Text style={styles.testBannerText}>MODE TEST · Aucun paiement réel / No real payment</Text>
+        </View>
+      )}
 
       {/* Site web : barre de navigation (accueil, explorer, commandes, profil, panier, retour). */}
       <WebNavBar />
@@ -165,6 +171,8 @@ export default function RootLayout() {
 }
 
 const styles = StyleSheet.create({
+  testBanner: { width: '100%', backgroundColor: '#F5D78A', paddingHorizontal: 12, paddingVertical: 8, alignItems: 'center' },
+  testBannerText: { color: '#412B0A', fontSize: 12, fontWeight: '700', textAlign: 'center' },
   // Racine : sur le web, fond crème pleine largeur ; contenu centré (1200 px max).
   webRoot: {
     flex: 1,
