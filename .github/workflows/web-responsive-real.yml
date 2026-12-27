@@ -1,0 +1,32 @@
+name: AfroEat - contrôle web responsive réel
+on:
+  push:
+    branches: ['qa/web-responsive-20261227']
+    paths: ['scripts/web-responsive-real.cjs','.github/workflows/web-responsive-real.yml']
+permissions:
+  contents: read
+concurrency:
+  group: afroeat-web-responsive-20261227
+  cancel-in-progress: false
+jobs:
+  qa:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm install --prefix "$RUNNER_TEMP/afro-web-qa" --no-save --ignore-scripts --no-audit --no-fund playwright@1.62.1
+      - run: |
+          "$RUNNER_TEMP/afro-web-qa/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Chromium mobile et bureau, lecture publique uniquement
+        run: NODE_PATH="$RUNNER_TEMP/afro-web-qa/node_modules" node scripts/web-responsive-real.cjs
+      - name: Captures de recette (aucune donnée utilisateur)
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: afroeat-web-responsive-proof
+          path: qa-web-responsive/
+          retention-days: 1
+          if-no-files-found: ignore
