@@ -18,7 +18,8 @@
         "EXPO_PUBLIC_APP_ENV": "preview",
         "EXPO_PUBLIC_API_URL": "https://afroeat-api-test.vercel.app/api",
         "EXPO_PUBLIC_ENABLE_GOOGLE_PAY": "false",
-        "EXPO_PUBLIC_ENABLE_APPLE_PAY": "false"
+        "EXPO_PUBLIC_ENABLE_APPLE_PAY": "false",
+        "EXPO_PUBLIC_STRIPE_KEY": ""
       },
       "android": {
         "gradleCommand": ":app:assembleRelease -x lintVitalAnalyzeRelease -x lintVitalReportRelease -x lintVitalRelease"
