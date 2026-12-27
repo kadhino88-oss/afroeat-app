@@ -6,8 +6,9 @@ Utiliser un checkout propre du patch cumulatif, un simulateur iPhone vierge déd
 
 Avant tout build, exécuter, à la racine:
 ```bash
-node --test scripts/ios/validate-navigation-qa.test.cjs
+node --test scripts/ios/validate-navigation-qa.test.cjs scripts/ios/validate-build-settings.test.cjs
 ruby -c scripts/ios/add-qa-target.rb
+ruby -c scripts/ios/test-qa-target.rb
 ```
 
 Sur Mac, dans un checkout jetable **sans répertoire ios/**, configurer SIM_ID (UDID exact du simulateur vierge), puis:
@@ -35,7 +36,13 @@ node -e 'if (require("./ios/Podfile.properties.json")["ios.useFrameworks"] !== "
 project="$(find ios -maxdepth 1 -name '*.xcodeproj' -print | head -1)"
 workspace="$(find ios -maxdepth 1 -name '*.xcworkspace' -print | head -1)"
 test -d "$project" && test -d "$workspace"
+ruby scripts/ios/test-qa-target.rb
 ruby scripts/ios/add-qa-target.rb "$project" scripts/ios/AfroEatNavigationUITests.swift
+settings="$(mktemp)"
+xcodebuild -project "$project" -target AfroEatQA -configuration Release \
+  -sdk iphonesimulator -showBuildSettings -json \
+  CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO >"$settings"
+node scripts/ios/validate-build-settings.cjs "$settings"
 xcodebuild -list -json -workspace "$workspace" | jq -e '.workspace.schemes | index("AfroEatQA") != null'
 result="$(mktemp -d)/results"
 mkdir "$result"
@@ -51,3 +58,5 @@ Le checkout doit contenir les correctifs commités localement ou une copie de tr
 Vérifier la découverte réelle du test, la compilation et le résultat XCTest (un test exécuté, zéro échec, deux démarrages + les deux destinations vérifiées). Examiner la capture jointe si échec; si iOS expose différemment le titre de l'alerte, ne pas élargir l'autorisation à des alertes inconnues. Adapter la condition à partir de la hiérarchie observée, pas de supposition. Ces contrôles ne valident pas les paiements, une navigation exhaustive, ni les stores.
 
 Documentation officielle: https://developer.apple.com/documentation/xcuiautomation/xcuiapplication/open%28_%3A%29 et https://developer.apple.com/documentation/xctest/handling-ui-interruptions
+
+Le run 52077339062 a échoué à la planification Xcode avant tout XCTest (0 tests) avec le chemin `-Runner.app/PlugIns/.xctest`. Le générateur de cible impose maintenant les noms de produit et de module pour chaque configuration de la cible QA et vérifie les réglages effectivement résolus par Xcode avant la compilation. La fixture Ruby exerce le vrai générateur via la gem xcodeproj ; elle ne remplace pas une compilation native.

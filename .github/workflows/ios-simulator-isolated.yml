@@ -32,8 +32,9 @@ jobs:
             jq -e '.marketplaceCommerceEnabled == false' >/dev/null
           test -z "$(git status --porcelain)"
           test ! -e ios
-          node --test scripts/ios/validate-navigation-qa.test.cjs
+          node --test scripts/ios/validate-navigation-qa.test.cjs scripts/ios/validate-build-settings.test.cjs
           ruby -c scripts/ios/add-qa-target.rb
+          ruby -c scripts/ios/test-qa-target.rb
           xcodebuild -version
           xcodebuild -version | awk '/^Xcode / { split($2, v, "."); ok=(v[1]>26 || (v[1]==26 && v[2]>=4)) } END {exit !ok}'
       - name: Create dedicated fresh iPhone simulator
@@ -72,7 +73,14 @@ jobs:
           project="$(find ios -maxdepth 1 -name '*.xcodeproj' -print | head -1)"
           workspace="$(find ios -maxdepth 1 -name '*.xcworkspace' -print | head -1)"
           test -d "$project" && test -d "$workspace"
+          ruby scripts/ios/test-qa-target.rb
           ruby scripts/ios/add-qa-target.rb "$project" scripts/ios/AfroEatNavigationUITests.swift
+          # Check real target-level evaluated product names before the costly
+          # build. Do not dump the full settings file into public CI logs.
+          xcodebuild -project "$project" -target AfroEatQA -configuration Release \
+            -sdk iphonesimulator -showBuildSettings -json \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO >"$RUNNER_TEMP/qa-build-settings.json"
+          node scripts/ios/validate-build-settings.cjs "$RUNNER_TEMP/qa-build-settings.json"
           xcodebuild -list -json -workspace "$workspace" | jq -e '.workspace.schemes | index("AfroEatQA") != null'
           printf 'QA_WORKSPACE=%s\n' "$workspace" >> "$GITHUB_ENV"
       - name: Build unsigned and run two cold starts, cart, Explore
@@ -104,6 +112,11 @@ jobs:
           kill "$heartbeat_pid" 2>/dev/null || true
           trap - EXIT
           grep -Ei 'error:|fatal error:|test case|executed [0-9]+ tests?|test (failed|succeeded)|assertion failed|XCTAssert|Destination UI not verified' "$result/xcodebuild.log" | cut -c1-300 | tail -50 || true
+          if test "$status" -ne 0; then
+            # Include neighbouring build-plan commands to distinguish a naming
+            # collision from a second copy phase. No general environment dump.
+            grep -Ei -B2 -A6 'Multiple commands produce|duplicate output file' "$result/xcodebuild.log" | cut -c1-300 | tail -50 || true
+          fi
           if test -d "$result/navigation.xcresult"; then
             xcrun xcresulttool get test-results summary --path "$result/navigation.xcresult" > "$result/summary.json" || true
             if test -s "$result/summary.json"; then
