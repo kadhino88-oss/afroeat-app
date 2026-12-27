@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import { Image } from 'expo-image';
 import MerchantLogo from './MerchantLogo';
 import ownMedia from '../services/ownMedia.cjs';
@@ -35,24 +35,32 @@ export default function PlaceCover({ place, style, markSize = 84, source, badge 
 }
 function CoverContent({ place, style, markSize, source, badge }) {
   const [imageFailed, setImageFailed] = useState(false);
+  const [imageLoaded, setImageLoaded] = useState(false);
+  const web = Platform.OS === 'web';
   const [base, accent] = tintFor(place?.name);
 
   if (source && !imageFailed) {
     return (
-      <View style={[styles.fill, style, { overflow: 'hidden' }]}>
+      <View style={[styles.fill, style, { overflow: 'hidden', backgroundColor: base }]}>
+        {web && !imageLoaded ? <FallbackVisual place={place} markSize={markSize} base={base} accent={accent} style={StyleSheet.absoluteFillObject} /> : null}
         <Image
           source={source}
           style={styles.fill}
           contentFit="cover"
           cachePolicy="memory-disk"
-          transition={180}
+          transition={web ? 0 : 180}
+          onLoad={() => setImageLoaded(true)}
           onError={() => setImageFailed(true)}
         />
-        {badge ? <View style={styles.imageBadge}><PlaceLogo place={place} size={48} /></View> : null}
+        {badge && (!web || imageLoaded) ? <View style={styles.imageBadge}><PlaceLogo place={place} size={48} /></View> : null}
       </View>
     );
   }
 
+  return <FallbackVisual place={place} markSize={markSize} base={base} accent={accent} style={style} />;
+}
+
+function FallbackVisual({ place, markSize, base, accent, style }) {
   return (
     <View style={[styles.fill, styles.panel, { backgroundColor: base }, style]}>
       <View style={[styles.circle, styles.circleTop, { backgroundColor: accent }]} />

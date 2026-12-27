@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -20,7 +20,7 @@ function OwnImageContent({ source, style, icon, iconSize }) {
         style={style}
         contentFit="cover"
         cachePolicy="memory-disk"
-        transition={160}
+        transition={Platform.OS === 'web' ? 0 : 160}
         onError={() => setFailed(true)}
       />
     );

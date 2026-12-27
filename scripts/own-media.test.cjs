@@ -65,6 +65,10 @@ check('app/index.web.js',/L’Afrique <Text style=\{styles\.heroTitleAccent\}>à
 check('app/index.web.js',/src=\{Asset\.fromModule\(HERO_IMAGE\)\.uri\}/);
 check('components/OwnImage.js',/onError=\{\(\) => setFailed\(true\)\}/);
 check('components/PlaceCover.js',/<CoverContent key=\{key\}/);
+check('components/PlaceCover.js',/web && !imageLoaded \? <FallbackVisual/);
+check('components/PlaceCover.js',/transition=\{web \? 0 : 180\}/);
+check('components/PlaceCover.js',/onLoad=\{\(\) => setImageLoaded\(true\)\}/);
+check('components/OwnImage.js',/transition=\{Platform.OS === 'web' \? 0 : 160\}/);
 check('app/(tabs)/index.js',/const showDelivery = !isPublicListing && canOrderAtRestaurant/);
 check('app/(tabs)/explore.js',/accessibilityLabel=\{t\('explore\.openRestaurant'/);
 check('app/restaurant/[id].js',/item\.imageIsIllustration \?/);
