@@ -20,7 +20,7 @@ import RestaurantReviews from '../../components/RestaurantReviews';
 import MerchantLogo from '../../components/MerchantLogo';
 import { restaurantLogo } from '../../services/merchantBrand';
 import menuSearchTools from '../../services/menuSearch.cjs';
-import { canOrderAtRestaurant, readMarketplaceCommerceStatus } from '../../services/marketplaceCommerce';
+import { canOrderAtRestaurant, readMarketplaceCommerceStatus, restaurantCommerceStatusEndpoint } from '../../services/marketplaceCommerce';
 import { useLocalSearchParams, useFocusEffect, router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { apiGet } from '../../services/apiClient';
@@ -503,7 +503,9 @@ export default function RestaurantScreen() {
       let active = true;
       setCommerceStatus('checking');
       // The catalogue stays usable while the independent ordering check loads.
-      apiGet(API_ENDPOINTS.restaurants.commerceStatus)
+      const endpoint = restaurantCommerceStatusEndpoint(API_ENDPOINTS.restaurants.commerceStatus, id);
+      if (!endpoint) { setCommerceStatus('unavailable'); return undefined; }
+      apiGet(endpoint)
         .then((payload) => {
           if (active) setCommerceStatus(readMarketplaceCommerceStatus(payload));
         })
@@ -1064,12 +1066,12 @@ export default function RestaurantScreen() {
                     {t('restaurant.deliveryFee', { amount: formatPrice(restaurant.deliveryFee, restaurant.currency) })}
                   </Text>
                 </View>
-              ) : commerceStatus !== 'open' ? (
+              ) : commerceStatus !== 'open' || restaurant.onlineOrderingEligible !== true ? (
                 <View style={styles.metaRow}>
                   <Ionicons name="information-circle-outline" size={16} color="#606D5D" />
                   <Text style={styles.metaText} accessibilityLiveRegion="polite">
                     {t(commerceStatus === 'checking' ? 'restaurant.onlineOrderChecking' :
-                      commerceStatus === 'not-yet' ? 'restaurant.onlineOrderComingSoon' :
+                      commerceStatus === 'not-yet' || (commerceStatus === 'open' && restaurant.onlineOrderingEligible !== true) ? 'restaurant.onlineOrderComingSoon' :
                         'restaurant.onlineOrderUnavailable')}
                   </Text>
                 </View>

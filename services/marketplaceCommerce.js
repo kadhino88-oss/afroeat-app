@@ -27,6 +27,10 @@ export function readMarketplaceCommerceStatus(payload, config = currentBuild()) 
   return 'unavailable';
 }
 
+export function restaurantCommerceStatusEndpoint(base, restaurantId) {
+  const id = String(restaurantId ?? '').trim();
+  return /^[a-f0-9]{24}$/i.test(id) ? base + '?restaurantId=' + encodeURIComponent(id) : null;
+}
 export function canOrderAtRestaurant(status, restaurant) {
-  return status === 'open' && restaurant?.isOpen === true;
+  return status === 'open' && restaurant?.isOpen === true && restaurant?.onlineOrderingEligible === true;
 }

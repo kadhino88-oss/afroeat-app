@@ -21,7 +21,7 @@ import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
 import { API_ENDPOINTS } from '../constants/api';
 import { apiGet } from '../services/apiClient';
-import { readMarketplaceCommerceStatus } from '../services/marketplaceCommerce';
+import { readMarketplaceCommerceStatus, restaurantCommerceStatusEndpoint } from '../services/marketplaceCommerce';
 import { createOrder, getOrderQuote } from '../services/orderService';
 import { getMinimumOrderShortfall } from '../services/minimumOrder';
 import { useTranslation } from 'react-i18next';
@@ -157,6 +157,7 @@ export default function CheckoutScreen() {
   const isAuthenticated = Boolean(auth.isAuthenticated);
   const role = normalizeRole(auth.role || user?.role);
 
+  const commerceRestaurantId = normalizeText(typeof getRestaurantId === 'function' ? getRestaurantId() : cartItems?.[0]?.restaurantId || cartItems?.[0]?.restaurant?._id || cartItems?.[0]?.restaurant);
   const [commerceStatus, setCommerceStatus] = useState('checking');
   const orderingOpen = commerceStatus === 'open';
 
@@ -164,7 +165,9 @@ export default function CheckoutScreen() {
     useCallback(() => {
       let active = true;
       setCommerceStatus('checking');
-      apiGet(API_ENDPOINTS.restaurants.commerceStatus)
+      const endpoint = restaurantCommerceStatusEndpoint(API_ENDPOINTS.restaurants.commerceStatus, commerceRestaurantId);
+      if (!endpoint) { setCommerceStatus('unavailable'); return undefined; }
+      apiGet(endpoint)
         .then((payload) => {
           if (active) setCommerceStatus(readMarketplaceCommerceStatus(payload));
         })
@@ -175,7 +178,7 @@ export default function CheckoutScreen() {
         active = false;
         setCommerceStatus('checking');
       };
-    }, [])
+    }, [commerceRestaurantId])
   );
 
   const [loading, setLoading] = useState(false);

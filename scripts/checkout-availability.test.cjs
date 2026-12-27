@@ -19,6 +19,7 @@ function runFocus(apiGet, env = {}, origin) {
     process: { env },
     ...(origin ? { location: { origin } } : {}),
     API_ENDPOINTS: { restaurants: { commerceStatus: 'commerce-status' } },
+    commerceRestaurantId: '6afd85d73dfb3ecddcef3bf8',
     useFocusEffect: (callback) => { onFocus = callback; },
     useCallback: (callback) => callback,
     setCommerceStatus: (value) => values.push(value),
@@ -37,7 +38,7 @@ test('checkout uses current commerce status, failing closed when missing or unav
     [new Error('offline'), 'unavailable'],
   ]) {
     const { values, onFocus } = runFocus(async (endpoint) => {
-      assert.equal(endpoint, 'commerce-status');
+      assert.equal(endpoint, 'commerce-status?restaurantId=6afd85d73dfb3ecddcef3bf8');
       if (result instanceof Error) throw result;
       return result;
     });

@@ -20,7 +20,7 @@ import CartIcon from '../components/CartIcon';
 import FadeInView from '../components/FadeInView';
 import { API_ENDPOINTS } from '../constants/api';
 import { apiGet } from '../services/apiClient';
-import { readMarketplaceCommerceStatus } from '../services/marketplaceCommerce';
+import { readMarketplaceCommerceStatus, restaurantCommerceStatusEndpoint } from '../services/marketplaceCommerce';
 import { useTranslation } from 'react-i18next';
 
 /**
@@ -153,6 +153,7 @@ export default function CartScreen() {
       .filter((item) => item?._id);
   }, [cartItems]);
 
+  const commerceRestaurantId = normalizeText(typeof getRestaurantId === 'function' ? getRestaurantId() : safeCartItems[0]?.restaurantId);
   const [commerceStatus, setCommerceStatus] = useState('checking');
   const canStartCheckout = commerceStatus === 'open';
   const hasCartItems = safeCartItems.length > 0;
@@ -162,7 +163,9 @@ export default function CartScreen() {
       if (!hasCartItems) return undefined;
       let active = true;
       setCommerceStatus('checking');
-      apiGet(API_ENDPOINTS.restaurants.commerceStatus)
+      const endpoint = restaurantCommerceStatusEndpoint(API_ENDPOINTS.restaurants.commerceStatus, commerceRestaurantId);
+      if (!endpoint) { setCommerceStatus('unavailable'); return undefined; }
+      apiGet(endpoint)
         .then((payload) => {
           if (active) setCommerceStatus(readMarketplaceCommerceStatus(payload));
         })
@@ -173,7 +176,7 @@ export default function CartScreen() {
         active = false;
         setCommerceStatus('checking');
       };
-    }, [hasCartItems])
+    }, [hasCartItems, commerceRestaurantId])
   );
 
   const cartCurrency = useMemo(() => {

@@ -5,7 +5,7 @@ const fs = require('node:fs');
 
 test('la commande publique exige un booléen true explicite et un restaurant ouvert', async () => {
   const { readMarketplaceCommerceStatus: read, canOrderAtRestaurant: can } = await import('../services/marketplaceCommerce.js');
-  const open = { isOpen: true };
+  const open = { isOpen: true, onlineOrderingEligible: true };
   assert.equal(can(read({ marketplaceCommerceEnabled: true }), open), true);
   assert.equal(can(read({ marketplaceCommerceEnabled: true }), { isOpen: false }), false);
   assert.equal(read({ marketplaceCommerceEnabled: false }), 'not-yet');
@@ -19,7 +19,7 @@ test('la commande publique exige un booléen true explicite et un restaurant ouv
 
 test('fiche : lecture indépendante du statut et mêmes conditions pour frais et ajout', () => {
   const source = fs.readFileSync('app/restaurant/[id].js', 'utf8');
-  assert.match(source, /apiGet\(API_ENDPOINTS.restaurants.commerceStatus\)/);
+  assert.match(source, /restaurantCommerceStatusEndpoint\(API_ENDPOINTS.restaurants.commerceStatus, id\)/);
   assert.match(source, /setCommerceStatus\('unavailable'\)/);
   assert.match(source, /commerceStatus !== 'open'\) return;/);
   assert.match(source, /\{canOrderHere && <Pressable[\s\S]*?addItemToCart/);
@@ -42,4 +42,14 @@ test('only explicitly designated preview builds can use sandbox ordering; public
   assert.equal(read({...sandbox,marketplaceTestCommerceEnabled:false},exact),'not-yet');
   assert.equal(read({...sandbox,marketplaceTestCommerceEnabled:'true'},exact),'unavailable');
   assert.equal(read({marketplaceCommerceEnabled:true},{appEnv:'production'}),'open');
+});
+
+test('missing/false per-merchant authorization fails closed, even with global commerce open', async () => {
+ const {canOrderAtRestaurant,restaurantCommerceStatusEndpoint}=await import('../services/marketplaceCommerce.js');
+ assert.equal(canOrderAtRestaurant('open',{isOpen:true}),false);
+ assert.equal(canOrderAtRestaurant('open',{isOpen:true,onlineOrderingEligible:false}),false);
+ assert.equal(canOrderAtRestaurant('open',{isOpen:true,onlineOrderingEligible:true}),true);
+ assert.equal(restaurantCommerceStatusEndpoint('/restaurants/commerce-status','6afd85d73dfb3ecddcef3bf8'),'/restaurants/commerce-status?restaurantId=6afd85d73dfb3ecddcef3bf8');
+ assert.equal(restaurantCommerceStatusEndpoint('/restaurants/commerce-status','osm-n123'),null);
+ assert.equal(restaurantCommerceStatusEndpoint('/restaurants/commerce-status',null),null);
 });

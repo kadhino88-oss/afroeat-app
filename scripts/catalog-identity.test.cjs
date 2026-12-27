@@ -51,7 +51,8 @@ test('frais et délais de livraison masqués pendant la vérification, la fermet
   }
   assert.equal(canOrderAtRestaurant('checking', { isOpen: true }), false);
   assert.equal(canOrderAtRestaurant('open', { isOpen: false }), false);
-  assert.equal(canOrderAtRestaurant('open', { isOpen: true }), true);
+  assert.equal(canOrderAtRestaurant('open', { isOpen: true, onlineOrderingEligible:true }), true);
+  assert.equal(canOrderAtRestaurant('open', { isOpen: true }), false);
   assert.match(s, /useFocusEffect\([\s\S]*?refreshCommerceStatus\(\)/);
   assert.match(s, /apiGet\(API_ENDPOINTS.restaurants.commerceStatus\)/);
   assert.match(s, /showDelivery = !isPublicListing && canOrderAtRestaurant\(commerceStatus, item\)/);
