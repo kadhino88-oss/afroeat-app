@@ -8,7 +8,7 @@ permissions:
 jobs:
   native-prebuilt:
     runs-on: macos-26-intel
-    timeout-minutes: 35
+    timeout-minutes: 45
     env:
       PYTHONDONTWRITEBYTECODE: '1'
       EXPO_PUBLIC_API_URL: https://afroeat-api-test.vercel.app/api
@@ -25,7 +25,7 @@ jobs:
           test "$EXPO_PUBLIC_API_URL" = https://afroeat-api-test.vercel.app/api
           curl -fsS --max-time 25 "$EXPO_PUBLIC_API_URL/restaurants/commerce-status" |
             jq -e '.marketplaceCommerceEnabled == false' >/dev/null
-          python3 scripts/ios/test-prebuilt-ui-smoke.py
+          python3 scripts/ios/test-prebuilt-ui-smoke.py > "$RUNNER_TEMP/qa-fixture-test-stdout.log"
           printf 'Runner %s / host %s\n' "$RUNNER_ARCH" "$(uname -m)"
           xcodebuild -version
           result="$RUNNER_TEMP/afroeat-v9-qa"
@@ -62,7 +62,7 @@ jobs:
           test "$(shasum -a 256 "$QA_APP/main.jsbundle" | cut -d' ' -f1)" = "$(shasum -a 256 "$installed/main.jsbundle" | cut -d' ' -f1)"
           echo 'PASS: installed exact V9 executable and JavaScript byte-for-byte'
       - name: Validate two cold starts and public deep links through native screenshots
-        timeout-minutes: 12
+        timeout-minutes: 22
         run: |
           set -euo pipefail
           curl -fsS --max-time 25 "$EXPO_PUBLIC_API_URL/restaurants/commerce-status" |

@@ -49,17 +49,67 @@ def journal(resultdir,message):
     print(message,flush=True)
 
 
-def verify_process(udid,pid,resultdir):
-    output=sim(udid,"spawn","launchctl","list",timeout=20)
+def current_pid(udid,timeout=20):
+    # An empty list or inactive job is not a process. Ambiguity is never accepted.
+    output=sim(udid,"spawn","launchctl","list",timeout=timeout)
     labels=[]
     for line in output.splitlines():
         fields=line.split(None,2)
         if len(fields)==3 and re.fullmatch(r"UIKitApplication:"+re.escape(BUNDLE)+r"(?:\[[^\]]+\])+",fields[2]):
             labels.append(fields[0])
-    if labels != [str(pid)]:
+    if len(labels)>1 or any(x!="-" and (not x.isdecimal() or int(x)<=0) for x in labels):
+        raise RuntimeError("Ambiguous application process identity")
+    return int(labels[0]) if labels and labels[0]!="-" else None
+
+
+def verify_process(udid,pid,resultdir):
+    if current_pid(udid)!=pid:
         journal(resultdir,"BLOCKED: installed application PID not confirmed")
         raise RuntimeError("Expected cold-launch application process not present")
     journal(resultdir,f"Process PID {pid} confirmed by launchctl (not a UI pass)")
+
+
+def await_process(udid,predicate,resultdir,label,limit=80):
+    deadline=time.monotonic()+limit
+    while (remaining:=deadline-time.monotonic())>0:
+        try:
+            pid=current_pid(udid,timeout=min(20,remaining))
+        except subprocess.TimeoutExpired:
+            journal(resultdir,f"{label}: independent process query timed out")
+        else:
+            if predicate(pid):
+                return pid
+        time.sleep(min(3,max(0,deadline-time.monotonic())))
+    raise RuntimeError(f"{label}: independent process observation not established")
+
+
+def cold_launch(udid,resultdir,previous,index):
+    if previous is not None:
+        verify_process(udid,previous,resultdir)
+        try:
+            sim(udid,"terminate",BUNDLE)
+        except subprocess.TimeoutExpired:
+            journal(resultdir,"terminate CLI timed out; only observed process absence can permit next launch")
+    # Includes first launch: do not count an already-running app as cold.
+    await_process(udid,lambda pid:pid is None,resultdir,"pre-launch absence")
+    reported=None
+    try:
+        output=sim(udid,"launch",BUNDLE)
+        match=re.search(r"^"+re.escape(BUNDLE)+r":\s*(\d+)\s*$",output,re.M)
+        if not match or int(match.group(1))<=0:
+            raise RuntimeError("Actual simctl PID not verified")
+        reported=int(match.group(1))
+    except subprocess.TimeoutExpired:
+        journal(resultdir,"launch CLI timed out; require independently observed new PID and fresh visual assertions")
+    # Poll independently: a CLI timeout is neither startup success nor failure.
+    pid=await_process(udid,lambda pid:pid is not None and pid!=previous,
+                      resultdir,"new launch process")
+    if reported is not None and pid!=reported:
+        raise RuntimeError("simctl and launchctl disagree on process identity")
+    journal(resultdir,f"Observed distinct cold-launch {index}/2 PID {pid} (not a UI pass)")
+    time.sleep(10)
+    verify_process(udid,pid,resultdir)
+    return pid
 
 
 def ocr(screenshot,timeout):
@@ -128,18 +178,10 @@ def run(udid,resultdir):
     assert re.fullmatch(r"[A-Fa-f0-9-]{36}",udid)
     pids=[]
     for index in range(2):
-        if index: sim(udid,"terminate",BUNDLE)
-        result=sim(udid,"launch",BUNDLE)
-        match=re.search(r"^"+re.escape(BUNDLE)+r":\s*(\d+)\s*$",result,re.M)
-        if not match: raise RuntimeError("Actual simctl PID not verified")
-        pids.append(int(match.group(1)))
-        if len(set(pids))!=len(pids): raise RuntimeError("Distinct cold processes not established")
-        journal(resultdir,f"simctl actual cold-launch {index+1}/2 PID {pids[-1]} (not a UI pass)")
-        # Let freshly booted simulator graphics settle before first screenshot.
-        time.sleep(10)
-        verify_process(udid,pids[-1],resultdir)
-        wait_ui(udid,resultdir,"role",pids[-1],f"role-{index+1}")
-        journal(resultdir,f"PASS: cold launch {index+1}/2 with actual process PID {pids[-1]}")
+        pid=cold_launch(udid,resultdir,pids[-1] if pids else None,index+1)
+        pids.append(pid)
+        wait_ui(udid,resultdir,"role",pid,f"role-{index+1}")
+        journal(resultdir,f"PASS: cold launch {index+1}/2 with actual process PID {pid}")
     sim(udid,"openurl","afroeat://cart")
     wait_ui(udid,resultdir,"cart",pids[-1],"cart")
     sim(udid,"openurl","afroeat://explore?q=poulet%20mafe")

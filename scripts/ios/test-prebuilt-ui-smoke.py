@@ -97,4 +97,56 @@ class TestCaptureRetries(unittest.TestCase):
             self.assertFalse((root/"capture.partial.png").exists())
             self.assertEqual(list((root/"evidence").glob("*.png")),[])
             self.assertNotIn("PASS:",(root/"evidence/qa-journal.txt").read_text())
+
+class TestColdLaunch(unittest.TestCase):
+    def test_timed_out_cli_requires_independent_pid(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=pathlib.Path(d)
+            with mock.patch.object(m,"current_pid",side_effect=[None,5123,5123]),mock.patch.object(m,"sim",side_effect=subprocess.TimeoutExpired("launch",40)),mock.patch.object(m.time,"sleep"):
+                self.assertEqual(m.cold_launch("fixture",root,None,1),5123)
+            log=(root/"evidence/qa-journal.txt").read_text()
+            self.assertIn("launch CLI timed out",log)
+            self.assertNotIn("PASS:",log)
+
+    def test_real_child_timeout_independent_proof(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=pathlib.Path(d)
+            def timeout(*args,**kwargs):
+                subprocess.run([sys.executable,"-c","import time;time.sleep(2)"],timeout=0.1)
+            with mock.patch.object(m,"current_pid",side_effect=[None,5123,5123]),mock.patch.object(m,"sim",side_effect=timeout),mock.patch.object(m.time,"sleep"):
+                self.assertEqual(m.cold_launch("fixture",root,None,1),5123)
+            self.assertNotIn("PASS:",(root/"evidence/qa-journal.txt").read_text())
+
+    def test_second_cold_start_requires_observed_absence_then_distinct_pid(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=pathlib.Path(d)
+            with mock.patch.object(m,"current_pid",side_effect=[5123,None,5123,6123,6123]),mock.patch.object(m,"sim",side_effect=[subprocess.TimeoutExpired("terminate",40),subprocess.TimeoutExpired("launch",40)]),mock.patch.object(m.time,"sleep"):
+                self.assertEqual(m.cold_launch("fixture",root,5123,2),6123)
+
+    def test_reported_pid_mismatch_rejected(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=pathlib.Path(d)
+            with mock.patch.object(m,"current_pid",side_effect=[None,6123]),mock.patch.object(m,"sim",return_value=m.BUNDLE+": 5123"),mock.patch.object(m.time,"sleep"):
+                with self.assertRaisesRegex(RuntimeError,"disagree"):m.cold_launch("fixture",root,None,1)
+
+    def test_ambiguous_duplicate_label_rejected(self):
+        row="5123\t0\tUIKitApplication:com.bkentreprise.afroeat[7583][rb-legacy]"
+        with mock.patch.object(m,"sim",return_value=row+"\n"+row):
+            with self.assertRaisesRegex(RuntimeError,"Ambiguous"):m.current_pid("fixture")
+
+    def test_no_process_never_accepted_after_launch_timeout(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=pathlib.Path(d)
+            with mock.patch.object(m,"current_pid",return_value=None),mock.patch.object(m.time,"monotonic",side_effect=[0,0,0,0,0,90]),mock.patch.object(m.time,"sleep"),mock.patch.object(m,"sim",side_effect=subprocess.TimeoutExpired("launch",40)):
+                with self.assertRaisesRegex(RuntimeError,"not established"):m.cold_launch("fixture",root,None,1)
+            self.assertNotIn("PASS:",(root/"evidence/qa-journal.txt").read_text())
+
+    def test_process_alone_never_passes_whole_journey(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=pathlib.Path(d)
+            with mock.patch.object(m,"cold_launch",return_value=5123),mock.patch.object(m,"wait_ui",side_effect=RuntimeError("visual unverified")),mock.patch.object(m,"sim") as sim:
+                with self.assertRaisesRegex(RuntimeError,"visual unverified"):m.run("05ACEB78-E7E3-425E-9498-DD2E4FB5C706",root)
+            sim.assert_not_called()
+            self.assertFalse((root/"evidence/qa-journal.txt").exists())
+
 if __name__=="__main__":unittest.main()
