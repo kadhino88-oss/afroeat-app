@@ -1,3 +1,4 @@
+import importlib.util
 import pathlib
 import signal
 import subprocess
@@ -5,8 +6,51 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest import mock
 
 RUNNER = pathlib.Path(__file__).with_name("run-bounded.py")
+
+
+spec = importlib.util.spec_from_file_location("run_bounded", RUNNER)
+runner = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(runner)
+
+
+class CleanupTests(unittest.TestCase):
+    def test_eperm_falls_back_once_to_direct_child(self):
+        child = mock.Mock(pid=99999)
+        child.poll.return_value = None
+        child.wait.side_effect = [subprocess.TimeoutExpired("fixture", 3), None]
+        with mock.patch.object(runner.os, "getpgid", return_value=child.pid), mock.patch.object(runner.os, "killpg", side_effect=PermissionError) as group:
+            runner.stop_group(child, "build")
+        group.assert_called_once_with(child.pid, signal.SIGTERM)
+        self.assertEqual(child.send_signal.call_args_list, [mock.call(signal.SIGTERM), mock.call(signal.SIGKILL)])
+
+    def test_reaped_leader_never_signals_group(self):
+        child = mock.Mock(pid=99999)
+        child.poll.return_value = 0
+        with mock.patch.object(runner.os, "killpg") as group:
+            runner.stop_group(child, "build")
+        group.assert_not_called()
+        child.send_signal.assert_not_called()
+
+    def test_changed_group_only_direct_child(self):
+        child = mock.Mock(pid=99999)
+        child.poll.return_value = None
+        with mock.patch.object(runner.os, "getpgid", return_value=99998), mock.patch.object(runner.os, "killpg") as group:
+            runner.stop_group(child, "build")
+        group.assert_not_called()
+        child.send_signal.assert_called_once_with(signal.SIGTERM)
+
+    def test_direct_denial_never_escalates(self):
+        child = mock.Mock(pid=99999)
+        child.poll.return_value = None
+        child.send_signal.side_effect = PermissionError
+        child.wait.side_effect = subprocess.TimeoutExpired("fixture", 1)
+        with mock.patch.object(runner.os, "getpgid", return_value=child.pid), mock.patch.object(runner.os, "killpg", side_effect=PermissionError) as group:
+            runner.stop_group(child, "build")
+        group.assert_called_once_with(child.pid, signal.SIGTERM)
+        self.assertEqual(len(child.send_signal.call_args_list), 2)
 
 
 class RunnerTests(unittest.TestCase):
@@ -62,6 +106,19 @@ class RunnerTests(unittest.TestCase):
             self.assertIn("diagnostic line withheld", result.stdout)
             self.assertNotIn("never-show", result.stdout)
             self.assertNotIn("::notice::", result.stdout)
+
+    def test_actual_timeout_with_injected_eperm_preserves_124(self):
+        with tempfile.TemporaryDirectory() as d:
+            log = pathlib.Path(d) / "eperm"
+            code = ("import runpy,sys;from unittest.mock import patch;"
+                    "sys.argv=sys.argv[1:];"
+                    "p=patch('os.killpg',side_effect=PermissionError);p.start();"
+                    "runpy.run_path(sys.argv[0],run_name='__main__')")
+            cmd = self.command(log, 1, "import time; print('CompileC fixture'); time.sleep(99)")
+            result = subprocess.run([sys.executable, "-c", code, *cmd[1:]], capture_output=True, text=True, timeout=9)
+            self.assertEqual(result.returncode, 124)
+            self.assertIn("process group signal denied; direct child only", result.stdout)
+            self.assertNotIn("Traceback", result.stdout + result.stderr)
 
     def test_interrupt_and_terminate(self):
         for sig in (signal.SIGINT, signal.SIGTERM):

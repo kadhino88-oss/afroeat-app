@@ -7,12 +7,14 @@ permissions:
   contents: read
 jobs:
   smoke:
-    runs-on: macos-26-intel
+    runs-on: macos-26
     timeout-minutes: 210
     env:
       CI: 'true'
+      PYTHONDONTWRITEBYTECODE: '1'
       EXPO_NO_TELEMETRY: '1'
       EXPO_NO_DOTENV: '1'
+      EXPO_USE_PRECOMPILED_MODULES: '1'
       EXPO_PUBLIC_APP_ENV: preview
       EXPO_PUBLIC_API_URL: https://afroeat-api-test.vercel.app/api
       EXPO_PUBLIC_ENABLE_APPLE_PAY: 'false'
@@ -27,12 +29,14 @@ jobs:
       - name: Check exact test API and QA files
         run: |
           set -euo pipefail
+          printf 'Runner architecture: %s / kernel: %s\n' "$RUNNER_ARCH" "$(uname -m)"
+          test "$RUNNER_ARCH" = ARM64 && test "$(uname -m)" = arm64
           test "$EXPO_PUBLIC_API_URL" = https://afroeat-api-test.vercel.app/api
           curl -fsS --max-time 25 "$EXPO_PUBLIC_API_URL/restaurants/commerce-status" |
             jq -e '.marketplaceCommerceEnabled == false' >/dev/null
           test -z "$(git status --porcelain)"
           test ! -e ios
-          node --test scripts/ios/validate-navigation-qa.test.cjs scripts/ios/validate-build-settings.test.cjs
+          node --test scripts/ios/validate-navigation-qa.test.cjs scripts/ios/validate-build-settings.test.cjs scripts/ios/validate-simulator-architecture.test.cjs
           ruby -c scripts/ios/add-qa-target.rb
           ruby -c scripts/ios/test-qa-target.rb
           python3 scripts/ios/test-run-bounded.py
@@ -80,11 +84,19 @@ jobs:
           # build. Do not dump the full settings file into public CI logs.
           xcodebuild -project "$project" -target AfroEatQA -configuration Release \
             -sdk iphonesimulator -showBuildSettings -json \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO >"$RUNNER_TEMP/qa-build-settings.json"
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO ARCHS=arm64 ONLY_ACTIVE_ARCH=YES GCC_OPTIMIZATION_LEVEL=0 SWIFT_OPTIMIZATION_LEVEL=-Onone >"$RUNNER_TEMP/qa-build-settings.json"
           node scripts/ios/validate-build-settings.cjs "$RUNNER_TEMP/qa-build-settings.json"
+          app_target="$(node -p 'require(process.argv[1]).find(r => r.target === "AfroEatQA").buildSettings.TEST_TARGET_NAME' "$RUNNER_TEMP/qa-build-settings.json")"
+          xcodebuild -project "$project" -target "$app_target" -configuration Release \
+            -sdk iphonesimulator -showBuildSettings -json \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO ARCHS=arm64 ONLY_ACTIVE_ARCH=YES GCC_OPTIMIZATION_LEVEL=0 SWIFT_OPTIMIZATION_LEVEL=-Onone >"$RUNNER_TEMP/app-build-settings.json"
+          xcodebuild -project ios/Pods/Pods.xcodeproj -target RNReanimated -configuration Release \
+            -sdk iphonesimulator -showBuildSettings -json \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO ARCHS=arm64 ONLY_ACTIVE_ARCH=YES GCC_OPTIMIZATION_LEVEL=0 SWIFT_OPTIMIZATION_LEVEL=-Onone >"$RUNNER_TEMP/reanimated-build-settings.json"
+          node scripts/ios/validate-simulator-architecture.cjs "$RUNNER_TEMP/qa-build-settings.json" AfroEatQA "$RUNNER_TEMP/app-build-settings.json" "$app_target" "$RUNNER_TEMP/reanimated-build-settings.json" RNReanimated
           xcodebuild -list -json -workspace "$workspace" | jq -e '.workspace.schemes | index("AfroEatQA") != null'
           printf 'QA_WORKSPACE=%s\n' "$workspace" >> "$GITHUB_ENV"
-      - name: Build unsigned Release products for testing
+      - name: Build unsigned Release-config navigation products (QA native optimization off)
         timeout-minutes: 155
         run: |
           set -euo pipefail
@@ -95,20 +107,27 @@ jobs:
           result="$RUNNER_TEMP/afroeat-ios-qa"
           mkdir "$result"
           # 145-minute internal deadline gives a diagnostic margin before the
-          # step's 155-minute cancellation. No cache or published build artifact.
+          # step's 155-minute cancellation. QA-only native -O0/-Onone avoids
+          # expensive C++/Swift optimization; Release config still bundles real JS.
+          # Not an optimized distribution build. No cache or published build artifact.
           source scripts/ios/run-bounded.sh
           run_bounded --phase build --deadline-seconds 8700 --log "$result/build.log" -- \
             xcodebuild -workspace "$QA_WORKSPACE" -scheme AfroEatQA -configuration Release \
             -sdk iphonesimulator -destination "id=$SIM_ID" \
             -derivedDataPath "$result/DerivedData" \
             -parallel-testing-enabled NO \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build-for-testing
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO ARCHS=arm64 ONLY_ACTIVE_ARCH=YES GCC_OPTIMIZATION_LEVEL=0 SWIFT_OPTIMIZATION_LEVEL=-Onone build-for-testing
           test -d "$result/DerivedData/Build/Products/Release-iphonesimulator/AfroEatQA-Runner.app/PlugIns/AfroEatQA.xctest"
+          # Prove the generated UI-test bundle contains only the requested CPU.
+          test "$(lipo -archs "$result/DerivedData/Build/Products/Release-iphonesimulator/AfroEatQA-Runner.app/PlugIns/AfroEatQA.xctest/AfroEatQA")" = arm64
+          app_path="$(python3 -c 'import pathlib,plistlib,sys; root=pathlib.Path(sys.argv[1]); found=[]; [(found.append(p) if plistlib.loads((p/"Info.plist").read_bytes()).get("CFBundleIdentifier")=="com.bkentreprise.afroeat" else None) for p in root.glob("*.app") if (p/"Info.plist").is_file()]; assert len(found)==1,"Expected exact app"; p=found[0]; name=plistlib.loads((p/"Info.plist").read_bytes())["CFBundleExecutable"]; assert pathlib.Path(name).name==name; print(p/name)' "$result/DerivedData/Build/Products/Release-iphonesimulator")"
+          test "$(lipo -archs "$app_path")" = arm64
+          echo 'PASS: compiled AfroEat and XCTest bundle single ARM64 architecture.'
           # Require a single test manifest generated by this run's fresh build.
           xctestrun="$(python3 -c 'import pathlib,sys; p=list(pathlib.Path(sys.argv[1]).glob("*.xctestrun")); assert len(p)==1, "Expected one xctestrun"; print(p[0])' "$result/DerivedData/Build/Products")"
           test -s "$xctestrun"
           printf 'QA_XCTESTRUN=%s\n' "$xctestrun" >> "$GITHUB_ENV"
-          echo 'PASS: Release build-for-testing, named runner/test bundle and manifest present (XCTest not yet executed).'
+          echo 'PASS: Release-config unoptimized native build-for-testing, named runner/test bundle and manifest present (XCTest not yet executed).'
       - name: Run two cold starts, cart and Explore without rebuilding
         timeout-minutes: 20
         run: |

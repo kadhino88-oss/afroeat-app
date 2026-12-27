@@ -37,28 +37,48 @@ def diagnostics(path, phase):
 
 
 def stop_group(child, phase):
+    # The child starts a new session. Never signal its former group after
+    # reaping the leader, or retry a denied group operation as root.
     print(f"{phase}: terminating owned child process group", flush=True)
-    try:
-        os.killpg(child.pid, signal.SIGTERM)
-    except ProcessLookupError:
-        pass
-    # Bound cleanup before the Actions SIGINT/SIGTERM grace period expires.
-    end = time.monotonic() + 3
-    while time.monotonic() < end:
-        child.poll()
+    if child.poll() is not None:
+        print(f"{phase}: child already exited; no group signal", flush=True)
+        return
+    group_allowed = True
+
+    def send(sig):
+        nonlocal group_allowed
+        if child.poll() is not None:
+            return
+        if group_allowed:
+            try:
+                if os.getpgid(child.pid) != child.pid:
+                    group_allowed = False
+                else:
+                    os.killpg(child.pid, sig)
+                    return
+            except ProcessLookupError:
+                return
+            except PermissionError:
+                group_allowed = False
+                print(f"{phase}: process group signal denied; direct child only", flush=True)
         try:
-            os.killpg(child.pid, 0)
+            child.send_signal(sig)
         except ProcessLookupError:
-            break
-        time.sleep(0.1)
+            pass
+        except PermissionError:
+            print(f"{phase}: direct child signal denied; runner teardown required", flush=True)
+
+    send(signal.SIGTERM)
     try:
-        os.killpg(child.pid, signal.SIGKILL)
-    except ProcessLookupError:
+        child.wait(timeout=3)
+        return
+    except subprocess.TimeoutExpired:
         pass
+    send(signal.SIGKILL)
     try:
         child.wait(timeout=1)
     except subprocess.TimeoutExpired:
-        pass
+        print(f"{phase}: child still running; runner teardown required", flush=True)
 
 
 def main():
@@ -78,6 +98,7 @@ def main():
     phase = args.phase
     with args.log.open("xb") as output:
         child = subprocess.Popen(command, stdout=output, stderr=subprocess.STDOUT, start_new_session=True)
+        cleanup_attempted = False
         try:
             while True:
                 now = time.monotonic()
@@ -86,6 +107,7 @@ def main():
                     reason = f"signal {STOP_SIGNAL}" if STOP_SIGNAL else "internal deadline"
                     print(f"{phase}: {reason} after {int(now-start)}s", flush=True)
                     diagnostics(args.log, phase)
+                    cleanup_attempted = True
                     stop_group(child, phase)
                     return 128 + STOP_SIGNAL if STOP_SIGNAL else 124
                 if status is not None:
@@ -97,7 +119,7 @@ def main():
                     beat = now + 90
                 time.sleep(0.2)
         finally:
-            if child.poll() is None:
+            if not cleanup_attempted and child.poll() is None:
                 stop_group(child, phase)
 
 
