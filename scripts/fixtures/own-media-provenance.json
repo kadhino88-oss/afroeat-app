@@ -1,0 +1,456 @@
+{
+  "backendCommit": "d2750db48ecdc10b0ccbbadb86137fd097c714c8",
+  "merchantId": "6afd85d73dfb3ecddcef3bf8",
+  "menu": [
+    {
+      "id": "6afc7766a255f5f626a5f519",
+      "name": "Foufou",
+      "media": "foufou.jpg",
+      "originalUri": "https://afroeat-api-staging.vercel.app/api/images/6afc8c9ee66efd5729898f2d",
+      "imageIsIllustration": true
+    },
+    {
+      "id": "6afc7766a255f5f626a5f518",
+      "name": "Sauce oignon ou piment",
+      "media": "sauce-oignon-piment.jpg",
+      "originalUri": "https://afroeat-api-staging.vercel.app/api/images/6afc8c9ee66efd5729898f2c",
+      "imageIsIllustration": true
+    },
+    {
+      "id": "6afc7766a255f5f626a5f517",
+      "name": "Riz de tchèp",
+      "media": "riz-tchep.jpg",
+      "originalUri": "https://afroeat-api-staging.vercel.app/api/images/6afc8c9ee66efd5729898f2b",
+      "imageIsIllustration": true
+    },
+    {
+      "id": "6afc7766a255f5f626a5f516",
+      "name": "Foutou",
+      "media": "foutou.jpg",
+      "originalUri": "https://afroeat-api-staging.vercel.app/api/images/6afc8c9de66efd5729898f2a",
+      "imageIsIllustration": true
+    },
+    {
+      "id": "6afc7766a255f5f626a5f515",
+      "name": "Igname",
+      "media": "igname.jpg",
+      "originalUri": "https://afroeat-api-staging.vercel.app/api/images/6afc8c9de66efd5729898f29",
+      "imageIsIllustration": true
+    },
+    {
+      "id": "6afc7766a255f5f626a5f514",
+      "name": "Chikwangue",
+      "media": "chikwangue.jpg",
+      "originalUri": "https://afroeat-api-staging.vercel.app/api/images/6afc8c9de66efd5729898f28",
+      "imageIsIllustration": true
+    },
+    {
+      "id": "6afc7765a255f5f626a5f513",
+      "name": "Riz",
+      "media": "riz.jpg",
+      "originalUri": "https://afroeat-api-staging.vercel.app/api/images/6afc8c9de66efd5729898f27",
+      "imageIsIllustration": true
+    },
+    {
+      "id": "6afc7765a255f5f626a5f512",
+      "name": "Alloco",
+      "media": "alloco.jpg",
+      "originalUri": "https://afroeat-api-staging.vercel.app/api/images/6afc8c9ce66efd5729898f26",
+      "imageIsIllustration": true
+    },
+    {
+      "id": "6afc7765a255f5f626a5f511",
+      "name": "Attiéké",
+      "media": "attieke.jpg",
+      "originalUri": "https://afroeat-api-staging.vercel.app/api/images/6afc8c9ce66efd5729898f25",
+      "imageIsIllustration": true
+    },
+    {
+      "id": "6afc7768a255f5f626a5f52c",
+      "name": "Vodka (70 cl)",
+      "media": "vodka.jpg",
+      "originalUri": "https://afroeat-api-staging.vercel.app/api/images/6afc8ca3e66efd5729898f3f",
+      "imageIsIllustration": true
+    },
+    {
+      "id": "6afc7768a255f5f626a5f52b",
+      "name": "Jack Daniel’s (½ bouteille)",
+      "media": "bourbon-demi.jpg",
+      "originalUri": "https://afroeat-api-staging.vercel.app/api/images/6afc8ca3e66efd5729898f3e",
+      "imageIsIllustration": true
+    },
+    {
+      "id": "6afc7768a255f5f626a5f52a",
+      "name": "Jack Daniel’s (70 cl)",
+      "media": "bourbon-bouteille.jpg",
+      "originalUri": "https://afroeat-api-staging.vercel.app/api/images/6afc8ca3e66efd5729898f3d",
+      "imageIsIllustration": true
+    },
+    {
+      "id": "6afc7768a255f5f626a5f529",
+      "name": "Chivas (½ bouteille)",
+      "media": "whisky-demi.jpg",
+      "originalUri": "https://afroeat-api-staging.vercel.app/api/images/6afc8ca2e66efd5729898f3c",
+      "imageIsIllustration": true
+    },
+    {
+      "id": "6afc7768a255f5f626a5f528",
+      "name": "Chivas (70 cl)",
+      "media": "whisky-bouteille.jpg",
+      "originalUri": "https://afroeat-api-staging.vercel.app/api/images/6afc8ca2e66efd5729898f3b",
+      "imageIsIllustration": true
+    },
+    {
+      "id": "6afc7768a255f5f626a5f527",
+      "name": "Champagne (75 cl)",
+      "media": "champagne.jpg",
+      "originalUri": "https://afroeat-api-staging.vercel.app/api/images/6afc8ca2e66efd5729898f3a",
+      "imageIsIllustration": true
+    },
+    {
+      "id": "6afc7767a255f5f626a5f526",
+      "name": "Whisky (10 cl)",
+      "media": "whisky-verre.jpg",
+      "originalUri": "https://afroeat-api-staging.vercel.app/api/images/6afc8ca1e66efd5729898f39",
+      "imageIsIllustration": true
+    },
+    {
+      "id": "6afc7767a255f5f626a5f525",
+      "name": "Desperados (33 cl)",
+      "media": "tequila-beer.jpg",
+      "originalUri": "https://afroeat-api-staging.vercel.app/api/images/6afc8ca1e66efd5729898f38",
+      "imageIsIllustration": true
+    },
+    {
+      "id": "6afc7767a255f5f626a5f524",
+      "name": "Heineken (33 cl)",
+      "media": "lager.jpg",
+      "originalUri": "https://afroeat-api-staging.vercel.app/api/images/6afc8ca1e66efd5729898f37",
+      "imageIsIllustration": true
+    },
+    {
+      "id": "6afc7767a255f5f626a5f523",
+      "name": "Guinness (33 cl)",
+      "media": "stout.jpg",
+      "originalUri": "https://afroeat-api-staging.vercel.app/api/images/6afc8ca1e66efd5729898f36",
+      "imageIsIllustration": true
+    },
+    {
+      "id": "6afc7767a255f5f626a5f522",
+      "name": "Top",
+      "media": "top.jpg",
+      "originalUri": "https://afroeat-api-staging.vercel.app/api/images/6afc8ca0e66efd5729898f35",
+      "imageIsIllustration": true
+    },
+    {
+      "id": "6afc7767a255f5f626a5f521",
+      "name": "Red Bull",
+      "media": "energy.jpg",
+      "originalUri": "https://afroeat-api-staging.vercel.app/api/images/6afc8ca0e66efd5729898f34",
+      "imageIsIllustration": true
+    },
+    {
+      "id": "6afc7767a255f5f626a5f520",
+      "name": "Jus de bissap",
+      "media": "jus-bissap.jpg",
+      "originalUri": "https://afroeat-api-staging.vercel.app/api/images/6afc8ca0e66efd5729898f33",
+      "imageIsIllustration": true
+    },
+    {
+      "id": "6afc7767a255f5f626a5f51e",
+      "name": "Jus de gingembre",
+      "media": "jus-gingembre.jpg",
+      "originalUri": "https://afroeat-api-staging.vercel.app/api/images/6afc8ca0e66efd5729898f32",
+      "imageIsIllustration": true
+    },
+    {
+      "id": "6afc7767a255f5f626a5f51d",
+      "name": "Soda (Coca, Fanta, Sprite)",
+      "media": "sodas.jpg",
+      "originalUri": "https://afroeat-api-staging.vercel.app/api/images/6afc8c9fe66efd5729898f31",
+      "imageIsIllustration": true
+    },
+    {
+      "id": "6afc7766a255f5f626a5f51c",
+      "name": "Tarte au citron",
+      "media": "tarte-citron.jpg",
+      "originalUri": "https://afroeat-api-staging.vercel.app/api/images/6afc8c9fe66efd5729898f30",
+      "imageIsIllustration": true
+    },
+    {
+      "id": "6afc7766a255f5f626a5f51b",
+      "name": "Dèguè",
+      "media": "degue.jpg",
+      "originalUri": "https://afroeat-api-staging.vercel.app/api/images/6afc8c9fe66efd5729898f2f",
+      "imageIsIllustration": true
+    },
+    {
+      "id": "6afc7763a255f5f626a5f4fa",
+      "name": "Ailes de poulet",
+      "media": "ailes.jpg",
+      "originalUri": "https://afroeat-api-staging.vercel.app/api/images/6afc8c96e66efd5729898f0e",
+      "imageIsIllustration": true
+    },
+    {
+      "id": "6afc7763a255f5f626a5f4f9",
+      "name": "Gésiers de poulet",
+      "media": "gesiers.jpg",
+      "originalUri": "https://afroeat-api-staging.vercel.app/api/images/6afc8c95e66efd5729898f0d",
+      "imageIsIllustration": true
+    },
+    {
+      "id": "6afc7763a255f5f626a5f4f8",
+      "name": "Samoussas",
+      "media": "samoussas.jpg",
+      "originalUri": "https://afroeat-api-staging.vercel.app/api/images/6afc8c95e66efd5729898f0c",
+      "imageIsIllustration": true
+    },
+    {
+      "id": "6afc7762a255f5f626a5f4f7",
+      "name": "Pastels (viande ou poisson)",
+      "media": "pastels.jpg",
+      "originalUri": "https://afroeat-api-staging.vercel.app/api/images/6afc8c95e66efd5729898f0b",
+      "imageIsIllustration": true
+    },
+    {
+      "id": "6afc7764a255f5f626a5f509",
+      "name": "Poulet braisé",
+      "media": "poulet-braise.jpg",
+      "originalUri": "https://afroeat-api-staging.vercel.app/api/images/6afc8c9ae66efd5729898f1d",
+      "imageIsIllustration": true
+    },
+    {
+      "id": "6afc7765a255f5f626a5f510",
+      "name": "Choukouya",
+      "media": "choukouya.jpg",
+      "originalUri": "https://afroeat-api-staging.vercel.app/api/images/6afc8c9ce66efd5729898f24",
+      "imageIsIllustration": true
+    },
+    {
+      "id": "6afc7765a255f5f626a5f50f",
+      "name": "Garba thon",
+      "media": "garba.jpg",
+      "originalUri": "https://afroeat-api-staging.vercel.app/api/images/6afc8c9be66efd5729898f23",
+      "imageIsIllustration": true
+    },
+    {
+      "id": "6afc7765a255f5f626a5f50e",
+      "name": "Pintade braisée",
+      "media": "pintade-braisee.jpg",
+      "originalUri": "https://afroeat-api-staging.vercel.app/api/images/6afc8c9be66efd5729898f22",
+      "imageIsIllustration": true
+    },
+    {
+      "id": "6afc7765a255f5f626a5f50d",
+      "name": "Capitaine grillé",
+      "media": "capitaine-grille.jpg",
+      "originalUri": "https://afroeat-api-staging.vercel.app/api/images/6afc8c9be66efd5729898f21",
+      "imageIsIllustration": true
+    },
+    {
+      "id": "6afc7765a255f5f626a5f50c",
+      "name": "Capitaine braisé",
+      "media": "capitaine-braise.jpg",
+      "originalUri": "https://afroeat-api-staging.vercel.app/api/images/6afc8c9be66efd5729898f20",
+      "imageIsIllustration": true
+    },
+    {
+      "id": "6afc7765a255f5f626a5f50b",
+      "name": "Tilapia grillé",
+      "media": "tilapia-grille.jpg",
+      "originalUri": "https://afroeat-api-staging.vercel.app/api/images/6afc8c9ae66efd5729898f1f",
+      "imageIsIllustration": true
+    },
+    {
+      "id": "6afc7765a255f5f626a5f50a",
+      "name": "Tilapia braisé",
+      "media": "tilapia-braise.jpg",
+      "originalUri": "https://afroeat-api-staging.vercel.app/api/images/6afc8c9ae66efd5729898f1e",
+      "imageIsIllustration": true
+    },
+    {
+      "id": "6afc7766a255f5f626a5f51a",
+      "name": "Menu enfant",
+      "media": "menu-enfant.jpg",
+      "originalUri": "https://afroeat-api-staging.vercel.app/api/images/6afc8c9ee66efd5729898f2e",
+      "imageIsIllustration": true
+    },
+    {
+      "id": "6afc7763a255f5f626a5f4ff",
+      "name": "Mafé poulet",
+      "media": "mafe-poulet.jpg",
+      "originalUri": "https://afroeat-api-staging.vercel.app/api/images/6afc8c97e66efd5729898f13",
+      "imageIsIllustration": true
+    },
+    {
+      "id": "6afc7763a255f5f626a5f4fd",
+      "name": "Yassa poulet",
+      "media": "yassa-poulet.jpg",
+      "originalUri": "https://afroeat-api-staging.vercel.app/api/images/6afc8c96e66efd5729898f11",
+      "imageIsIllustration": true
+    },
+    {
+      "id": "6afc7763a255f5f626a5f4fb",
+      "name": "Tchèp rouge poisson",
+      "media": "tchep-poisson.jpg",
+      "originalUri": "https://afroeat-api-staging.vercel.app/api/images/6afc8c96e66efd5729898f0f",
+      "imageIsIllustration": true
+    },
+    {
+      "id": "6afc7764a255f5f626a5f501",
+      "name": "Spaghetti rognons ou gésiers",
+      "media": "spaghetti-rognons.jpg",
+      "originalUri": "https://afroeat-api-staging.vercel.app/api/images/6afc8c98e66efd5729898f15",
+      "imageIsIllustration": true
+    },
+    {
+      "id": "6afc7763a255f5f626a5f500",
+      "name": "Mafé poisson",
+      "media": "mafe-poisson.jpg",
+      "originalUri": "https://afroeat-api-staging.vercel.app/api/images/6afc8c97e66efd5729898f14",
+      "imageIsIllustration": true
+    },
+    {
+      "id": "6afc7763a255f5f626a5f4fe",
+      "name": "Yassa poisson",
+      "media": "yassa-poisson.jpg",
+      "originalUri": "https://afroeat-api-staging.vercel.app/api/images/6afc8c97e66efd5729898f12",
+      "imageIsIllustration": true
+    },
+    {
+      "id": "6afc7763a255f5f626a5f4fc",
+      "name": "Tchèp rouge viande",
+      "media": "tchep-viande.jpg",
+      "originalUri": "https://afroeat-api-staging.vercel.app/api/images/6afc8c96e66efd5729898f10",
+      "imageIsIllustration": true
+    },
+    {
+      "id": "6afc7764a255f5f626a5f508",
+      "name": "Soupe du pêcheur",
+      "media": "soupe-pecheur.jpg",
+      "originalUri": "https://afroeat-api-staging.vercel.app/api/images/6afc8c9ae66efd5729898f1c",
+      "imageIsIllustration": true
+    },
+    {
+      "id": "6afc7764a255f5f626a5f507",
+      "name": "Soupe de machoiron",
+      "media": "soupe-machoiron.jpg",
+      "originalUri": "https://afroeat-api-staging.vercel.app/api/images/6afc8c99e66efd5729898f1b",
+      "imageIsIllustration": true
+    },
+    {
+      "id": "6afc7764a255f5f626a5f506",
+      "name": "Soupe de pintade",
+      "media": "soupe-pintade.jpg",
+      "originalUri": "https://afroeat-api-staging.vercel.app/api/images/6afc8c99e66efd5729898f1a",
+      "imageIsIllustration": true
+    },
+    {
+      "id": "6afc7764a255f5f626a5f505",
+      "name": "Soupe de tripes et pattes de veau",
+      "media": "soupe-tripes.jpg",
+      "originalUri": "https://afroeat-api-staging.vercel.app/api/images/6afc8c99e66efd5729898f19",
+      "imageIsIllustration": true
+    },
+    {
+      "id": "6afc7764a255f5f626a5f504",
+      "name": "Sauce avec riz",
+      "media": "sauce-riz.jpg",
+      "originalUri": "https://afroeat-api-staging.vercel.app/api/images/6afc8c98e66efd5729898f18",
+      "imageIsIllustration": true
+    },
+    {
+      "id": "6afc7764a255f5f626a5f503",
+      "name": "Sauce avec foutou",
+      "media": "sauce-foutou.jpg",
+      "originalUri": "https://afroeat-api-staging.vercel.app/api/images/6afc8c98e66efd5729898f17",
+      "imageIsIllustration": true
+    },
+    {
+      "id": "6afc7764a255f5f626a5f502",
+      "name": "Sauce simple",
+      "media": "sauce-simple.jpg",
+      "originalUri": "https://afroeat-api-staging.vercel.app/api/images/6afc8c98e66efd5729898f16",
+      "imageIsIllustration": true
+    }
+  ],
+  "assets": {
+    "ailes.jpg": "3bdb9d15b2d0d70b8692ab7bf45b8019af8fd8843177607aaab7f54d032eb88e",
+    "alloco.jpg": "2d2dcbc4fbc0b769715dc2af277fca7a05b2706762aae85dd0103c1c69230126",
+    "attieke.jpg": "af4bb963f15d976b8c380fadd8a86364021e86771f7915adab34da50a5d0d02e",
+    "bourbon-bouteille.jpg": "0ba2e39c697ebdd114638ad1488b09ec6abdfcaf9fbdf232c3befe3982d97777",
+    "bourbon-demi.jpg": "9fec19c0390ec52394919305737cd54d3e7621aafeadd35afc9e96f710a81bdd",
+    "capitaine-braise.jpg": "2ae5c1f8c858341240d2244db1256dbfa56f84cd9c7c5455cfcb681d757cebca",
+    "capitaine-grille.jpg": "e13710a0670e9d0e2dda6b600c7f00b6b0bc2163bfa3c2e3ffbaa01da260c902",
+    "champagne.jpg": "331fb56e2c42f0b1413c2178c9b4d6f09cdd9929c093d733c1397a7f3217b878",
+    "chikwangue.jpg": "eac9f8e24d9d321ff32264865a71e49572d55be565d00a0e9343a5d84da2f46b",
+    "choukouya.jpg": "ec1597fad85c7ccb98d5509bdcb4a57c2e0d85ecbae0412ac66169891706795b",
+    "cover.jpg": "79ac17e7fa6fe316c7e4bf528db0e29da2f19f594932a910c149df5a56453106",
+    "degue.jpg": "7589bd9fa3d5aaf043d918f64033f1a8878fbb194e2cb0cdef34f955d8e90771",
+    "energy.jpg": "db2a7e8d42aee6f9dfae3399c1752bc08cf1dfcabc2d0528a1f091a08b665468",
+    "foufou.jpg": "1f434146576ddc7e619754bfeb53cdc32d4dc962a665706af8a60b7f4e2be08b",
+    "foutou.jpg": "9293de02c48c45a2a29b793202bfd6dfbffe4bf79bcfb38daa1cd7a36ff6ef10",
+    "garba.jpg": "bcfb5ab34a7be59aed5e6854b646ddf49ebed9aa47494bde9d2e17f25433a290",
+    "gesiers.jpg": "5bd11d5a58aebb8108a09f8cb67f6a02b23a6eea97585cfaf874ef43fc4f222c",
+    "igname.jpg": "870a42d93db6414251647ceddcfa0fb6d92e655b245ffeb9ee52110673e4a881",
+    "jus-bissap.jpg": "ff5fb982c4c26fc0815e0558bd61b9c929c1e60bc8e83075d8a43350a1580957",
+    "jus-gingembre.jpg": "38a727c30fb48165fac7f2d49f4ed354dfaec0b8d8ef2c88b3666b7f84852f28",
+    "lager.jpg": "e30213f14111385ef5943ced31ecb63b071e5a4a7701b76c9ed260cad5a0a829",
+    "logo.jpg": "54b1e1fe9cd062a77134fc4aa52d2d342e1aae78491b1a9a33ff4439e07d0d94",
+    "mafe-poisson.jpg": "6f2095ec63f44ec5e052c2257b77e3e9a525709d2350fa2bd8a2d8361f404653",
+    "mafe-poulet.jpg": "b3773bf1af7c49bda6f57b4410b5e4ad2ba3b65fb90b561256a4ca70a7154e63",
+    "menu-enfant.jpg": "1c772bbcb12d7c85012ae2b1e7ef3edc1c469d12f93dbbf9d0ef610c9a6308c8",
+    "pastels.jpg": "18b3df5beed55b0b1793f25f92a67e3d0674d4364e01a3e7519a71df81ad2cd2",
+    "pintade-braisee.jpg": "ad1a60f4e3694b8b41812afa96b34ac4597005c96aee002f9bced9949939e225",
+    "poulet-braise.jpg": "fbe2454a14d15143bdfcbd50da1bbb9308a422ffbb3cfba1cfa4234d63a9777e",
+    "riz-tchep.jpg": "6fd5655aa5e879101e780cead73f23fe1df5e1aae9ec15186804f834f626126a",
+    "riz.jpg": "4a790d85c361934bfcb4716292e1d8f946cc38e88eb7220a4c712c834b3bb13f",
+    "samoussas.jpg": "09076588e0ec3ff16aa74ab3cd4ea16895943d96442cd98ea8814ff3e60eb721",
+    "sauce-foutou.jpg": "0dd78f5b315841b20ff0e4a7f82c96907f5a98dd064794ba203813ab01855536",
+    "sauce-oignon-piment.jpg": "da68a1bb8ca9c088e2e6397de06d2597f14fa153c5a7a8e79207467c5772904e",
+    "sauce-riz.jpg": "ec174461a5e3b52ed33bf73ca7b96d560f91bb49009dc334b82bee4a0b1d9669",
+    "sauce-simple.jpg": "128921a507dbf3bef48eeb58812cde15ef3596f9edb7a362805ffebb6c627700",
+    "sodas.jpg": "56a5d600c3e6ec7b09de88ca8e1d85cd40268c8ba59df576ba2c595cb61ee35b",
+    "soupe-machoiron.jpg": "7ee99f7544e9f7fd17714f70cd14d39c2be3ba749a101bd6e82a395ca29a4e6b",
+    "soupe-pecheur.jpg": "1c60cd065c05a407406650f1389054e2f1a23c070b7bb293665eb1d0d4364c69",
+    "soupe-pintade.jpg": "637486c2fdd9819fc904ccd159b38700d35582f447ae67092465d139feef2144",
+    "soupe-tripes.jpg": "9f0fadd20827434ae11187b7cae6b79c4991e541ea8e9e65b30e453d639fb18d",
+    "spaghetti-rognons.jpg": "bd2edaa7dd5c612a6e2bb0a7a226e18c750674666c3720c2fb3f4a931eef1d61",
+    "stout.jpg": "37b6b5e40eae696ee2b5de5e63e0e2b0d677632a437b3148a261264cf19ae36c",
+    "tarte-citron.jpg": "cfbc8f6a0fef57fd929e8563bbd5ba0fd22cf9755e7f0d1ca8dc7319d77df253",
+    "tchep-poisson.jpg": "0bdf8e3637b53aebe86317f18f0305dff9131564c7ec3122efa0ffd84fae09be",
+    "tchep-viande.jpg": "c67ba01ca0ca4d071306184fa635404f2c3af69458d420ed782fcff23060460b",
+    "tequila-beer.jpg": "39fc2c74dd4e454a44e99af9ed20901ab2dcc92fe2a05e38f73f505fb39b933a",
+    "tilapia-braise.jpg": "cb49414cfa3e7312fd16ed7fafc9a875a0d4ccd0354f261209f9b44677469aef",
+    "tilapia-grille.jpg": "3b63a9eaafda3ef4487b25d4a834b6254c64c1be0868328e5290781b67829b93",
+    "top.jpg": "2981b31f6811bdd5e05029a0ee827c422dea32dd3e7267d2566155233ccbd4c9",
+    "vodka.jpg": "ef5f293f9db1ff81de2e012d3e525e5cc2fb25363d0b121661d9e23cae16c9ec",
+    "whisky-bouteille.jpg": "1fce93af5375057d5da41ec89eef5923d757bfd22d2d0ce641c7d425febe9457",
+    "whisky-demi.jpg": "3ff91417d5e2ef18b7292d4a7de74baf2b16d57ccc3e05c187ad21b2ef88baf7",
+    "whisky-verre.jpg": "b4e2f2fe39a64160bfacbf06ac6113462c01dac10e70a9e92523bc5c81c52f3b",
+    "yassa-poisson.jpg": "ce3eb2133352ecc96212babc2d4f1a81f3d83c23a3ba7e98a3b553c4424af515",
+    "yassa-poulet.jpg": "8d6829871b15d6420810e29a3baad332ab048139dc4a6ec136a332b42ba11f39"
+  },
+  "merchantLogos": {
+    "le224.png": {
+      "origin": "https://framerusercontent.com/images/s6n219TjIwTu5Y3PvDhUTnK3RM.png?scale-down-to=512",
+      "sha256": "4851d56e0bb4bbf14ebeda52d441d81bdf537fd767aac2706616ba50005c8f0f",
+      "existingFrontendOrDirectoryReference": true
+    },
+    "nyala.png": {
+      "origin": "https://nyalabarka.ch/images/NYALA/logoNYALAmobile.png",
+      "sha256": "1dffa770d5231c25d0da9bda14477916a9445f225cfbc96fffc7a7a891aad850",
+      "existingFrontendOrDirectoryReference": true
+    },
+    "inside-africa.png": {
+      "origin": "https://insideafrica.ch/wp-content/uploads/2026/04/cropped-Favicon-Inside-Africa-192x192.png",
+      "sha256": "8124534e136e68832f525f27ee02891ccef7fa2efa8c3aa3f8d2722ce575bb30",
+      "existingFrontendOrDirectoryReference": true
+    },
+    "afro-fouta.png": {
+      "origin": "https://boucherie-afrofouta.fr/apple-touch-icon.png",
+      "sha256": "ebacdf41b01633be07f3a9627970723128dc8cf8471947313418861c8881313e",
+      "existingFrontendOrDirectoryReference": true
+    }
+  }
+}

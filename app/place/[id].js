@@ -13,6 +13,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 import * as WebBrowser from 'expo-web-browser';
 import { PlaceLogo } from '../../components/PlaceCover';
+import OwnImage from '../../components/OwnImage';
+import ownMedia from '../../services/ownMedia.cjs';
 import { Image } from 'expo-image';
 import { sanitizeEmail } from '../../services/inputGuards';
 
@@ -94,9 +96,9 @@ export default function PublicPlaceScreen() {
       <StatusBar barStyle="light-content" backgroundColor="#084424" />
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.hero}>
-          {place.imageUrl ? (
+          {ownMedia.merchantCoverSource(place, place.imageUrl) ? (
             <>
-              <Image source={{ uri: place.imageUrl }} style={StyleSheet.absoluteFill} contentFit="cover" />
+              <OwnImage source={ownMedia.merchantCoverSource(place, place.imageUrl)} style={StyleSheet.absoluteFill} />
               <View style={[StyleSheet.absoluteFill, styles.heroShade]} />
             </>
           ) : null}

@@ -14,6 +14,8 @@ import {
   Platform,
 } from 'react-native';
 import { Image } from 'expo-image';
+import OwnImage from '../../components/OwnImage';
+import ownMedia from '../../services/ownMedia.cjs';
 import RestaurantReviews from '../../components/RestaurantReviews';
 import MerchantLogo from '../../components/MerchantLogo';
 import { restaurantLogo } from '../../services/merchantBrand';
@@ -40,7 +42,6 @@ import i18n from '../../i18n';
  */
 
 const LOGO_IMAGE = require('../../assets/images/icon.png');
-const FALLBACK_RESTAURANT_IMAGE = require('../../assets/images/icon.png');
 
 /**
  * =========================================================
@@ -350,33 +351,8 @@ const getItemKey = (item, index) => {
   return String(item?.id || item?._id || `row-${index}`);
 };
 
-const getRestaurantImageSource = (restaurant) => {
-  const imageUri = normalizeText(restaurant?.coverImage || restaurant?.image);
-
-  if (imageUri) {
-    return { uri: imageUri };
-  }
-
-  return FALLBACK_RESTAURANT_IMAGE;
-};
-
-const getMenuItemImageSource = (item, restaurant) => {
-  const imageUri = normalizeText(item?.image);
-
-  if (imageUri) {
-    return { uri: imageUri };
-  }
-
-  const restaurantUri = normalizeText(
-    restaurant?.coverImage || restaurant?.image
-  );
-
-  if (restaurantUri) {
-    return { uri: restaurantUri };
-  }
-
-  return FALLBACK_RESTAURANT_IMAGE;
-};
+const getRestaurantImageSource = (restaurant) => ownMedia.merchantCoverSource(restaurant);
+const getMenuItemImageSource = (item, restaurant) => ownMedia.dishPhotoSource(item, restaurant);
 
 /**
  * =========================================================
@@ -778,12 +754,9 @@ export default function RestaurantScreen() {
         <View style={[styles.card, IS_WEB && styles.webCard]}>
           <View style={styles.cardContent}>
             <View style={[styles.itemImageWrap, IS_WEB && styles.webItemImageWrap]}>
-              <Image
+              <OwnImage
                 source={itemImageSource}
                 style={[styles.itemImage, IS_WEB && styles.webItemImage, styles.itemImageInWrap]}
-                contentFit="cover"
-                cachePolicy="memory-disk"
-                transition={160}
               />
               {item.imageIsIllustration ? (
                 <Text style={styles.illustrationLabel} numberOfLines={1}>
@@ -914,13 +887,7 @@ export default function RestaurantScreen() {
       <StatusBar barStyle="light-content" />
 
       <View style={[styles.heroWrapper, IS_WEB && styles.webHero]}>
-        <Image
-          source={heroImageSource}
-          style={styles.cover}
-          contentFit="cover"
-          cachePolicy="memory-disk"
-          transition={180}
-        />
+        <OwnImage source={heroImageSource} style={styles.cover} iconSize={48} />
 
         <View style={styles.overlay} />
         <View style={styles.overlaySoft} />
@@ -1002,7 +969,7 @@ export default function RestaurantScreen() {
           ) : null}
 
           <View style={styles.heroTitleRow}>
-            <MerchantLogo uri={restaurant.logo} size={60} testID="restaurant-brand-logo" />
+            <MerchantLogo uri={restaurant.logo} source={ownMedia.merchantLogoSource(restaurant, restaurant.logo)} size={72} testID="restaurant-brand-logo" />
             <Text style={[styles.heroTitle, styles.heroTitleFlex]}>{restaurant.name}</Text>
           </View>
 

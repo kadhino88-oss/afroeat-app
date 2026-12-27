@@ -28,8 +28,9 @@ test('le message d\'élargissement existe dans les 6 langues', () => {
 });
 
 test('lieux publics sans photo : pas de photo de plat trompeuse dans Explorer', () => {
-  assert.match(explore, /showPlaceholder = !imageUri/);
-  assert.match(explore, /cardImagePlaceholder/);
+  assert.match(explore, /merchantCoverSource\(item, getRestaurantImageUri\(item\)\)/);
+  assert.match(explore, /<PlaceCover place=\{placeWithLogo\} source=\{coverSource\}/);
+  assert.match(read('components', 'PlaceCover.js'), /if \(source && !imageFailed\)/);
 });
 
 test('aucune photo d\'illustration (unsplash) dans les listes, panier et paiement', () => {

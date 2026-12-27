@@ -10,6 +10,7 @@ import {
   Platform,
 } from 'react-native';
 import OwnImage from '../components/OwnImage';
+import ownMedia from '../services/ownMedia.cjs';
 import MerchantLogo from '../components/MerchantLogo';
 import { normalizeMerchantLogo } from '../services/merchantBrand';
 import { useCart } from '../context/CartContext';
@@ -379,7 +380,7 @@ export default function CartScreen() {
         <View style={styles.card}>
           <View style={styles.cardTopRow}>
             <View style={styles.itemImageWrap}>
-              <OwnImage uri={item?.image} style={styles.itemImage} />
+              <OwnImage source={ownMedia.dishPhotoSource(item)} style={styles.itemImage} />
               {item?.imageIsIllustration === true ? (
                 <View pointerEvents="none" style={styles.illustrationBadge}>
                   <Text style={styles.illustrationBadgeText} numberOfLines={2}>

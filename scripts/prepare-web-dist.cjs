@@ -26,6 +26,25 @@ const prepareDist = (dir) => {
   return copies;
 };
 
+// Vercel ignores paths containing node_modules even when Metro exports a static asset there.
+// Keep bundle URLs stable; mirror the exact exported assets under a static-safe prefix.
+// The rewrite in vercel.json maps old paths without exposing the install tree or changing API access.
+const WEB_FONTS = Object.freeze({
+  'ionicons.ttf': '@expo/vector-icons/build/vendor/react-native-vector-icons/Fonts/Ionicons.ttf',
+  'fraunces-600.ttf': '@expo-google-fonts/fraunces/600SemiBold/Fraunces_600SemiBold.ttf',
+  'fraunces-700.ttf': '@expo-google-fonts/fraunces/700Bold/Fraunces_700Bold.ttf',
+});
+const prepareWebAssets = (dist) => {
+  const from = path.join(dist, 'assets', 'node_modules');
+  const target = path.join(dist, 'assets', 'vendor');
+  if (fs.existsSync(from)) fs.cpSync(from, target, { recursive: true });
+  const fonts = path.join(dist, 'fonts');
+  fs.mkdirSync(fonts, { recursive: true });
+  for (const [name, pkg] of Object.entries(WEB_FONTS)) {
+    fs.copyFileSync(require.resolve(pkg), path.join(fonts, name));
+  }
+};
+
 if (require.main === module) {
   const dist = path.resolve(process.argv[2] || 'dist');
   if (!fs.existsSync(dist)) {
@@ -33,7 +52,8 @@ if (require.main === module) {
     process.exit(1);
   }
   const copies = prepareDist(dist);
+  prepareWebAssets(dist);
   console.log(`${copies.length} gabarit(s) de route dynamique copié(s) sans crochets.`);
 }
 
-module.exports = { prepareDist, TEMPLATE };
+module.exports = { prepareDist, prepareWebAssets, WEB_FONTS, TEMPLATE };

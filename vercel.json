@@ -6,6 +6,10 @@
   "cleanUrls": true,
   "rewrites": [
     {
+      "source": "/assets/node_modules/:asset*",
+      "destination": "/assets/vendor/:asset*"
+    },
+    {
       "source": "/admin/audit-log-details/:id",
       "destination": "/admin/audit-log-details/__id"
     },

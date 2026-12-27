@@ -18,7 +18,8 @@ import { router, Redirect, useLocalSearchParams } from 'expo-router';
 import * as Location from 'expo-location';
 import FadeInView from '../../components/FadeInView';
 import HomeHeader from '../../components/HomeHeader';
-import { PlaceLogo } from '../../components/PlaceCover';
+import PlaceCover from '../../components/PlaceCover';
+import ownMedia from '../../services/ownMedia.cjs';
 import { restaurantLogo } from '../../services/merchantBrand';
 import OwnImage from '../../components/OwnImage';
 import { getAllMenuItems } from '../../services/menuService';
@@ -1177,7 +1178,8 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
                     handleOpenRestaurant(getDishRestaurantId(item));
                   }}
                 >
-                  <OwnImage uri={item?.image} style={styles.dishImage} />
+                  <OwnImage source={ownMedia.dishPhotoSource(item)} style={styles.dishImage} />
+                  {item?.imageIsIllustration === true ? <Text style={styles.dishMediaCredit} numberOfLines={1}>{t('menu.illustrationPhoto')}</Text> : null}
                   <Text style={styles.dishName} numberOfLines={1}>
                     {item?.name}
                   </Text>
@@ -1398,11 +1400,8 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
       const rating = clampRating(item?.rating).toFixed(1);
       // Pas de délai connu : on n'affiche rien plutôt qu'un « indisponible » sur chaque carte.
       const deliveryTime = formatDeliveryTime(item?.deliveryTimeMinutes, '');
-      const imageUri = getRestaurantImageUri(item);
-      // Pas de photo propre au commerce : fond neutre + son logo ou l'icône de sa catégorie.
-      const showPlaceholder = !imageUri;
-      // Annuaire ou sans photo propre : carte compacte avec seulement le logo, sans grand cadre rectangulaire.
-      const compactCard = columns === 1 || showPlaceholder || isPublicPlace;
+      const coverSource = ownMedia.merchantCoverSource(item, getRestaurantImageUri(item));
+      const placeWithLogo = isPublicPlace ? item : { ...item, logoUrl: restaurantLogo(item) };
       const publicPlaceType = getPublicPlaceTypeLabel(item?.category, t);
 
       return (
@@ -1413,25 +1412,12 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
             styles.card,
             IS_WEB && styles.webCard,
             IS_WEB && hovered && styles.webCardHover,
-            compactCard && styles.cardRow,
             pressed && styles.cardPressed,
           ]}
           onPress={() => handleOpenDirectoryItem(item)}
         >
-          {compactCard ? (
-            <View style={styles.cardLogoWrap}>
-              <PlaceLogo place={isPublicPlace ? item : { ...item, logoUrl: restaurantLogo(item) }} size={76} />
-            </View>
-          ) : (
           <View style={[styles.cardImageWrap, IS_WEB && styles.webImageWrap]}>
-            <Image
-                source={{ uri: imageUri }}
-                style={[styles.cardImage, IS_WEB && styles.webImage]}
-                contentFit="cover"
-                cachePolicy="memory-disk"
-                transition={180}
-              />
-
+            <PlaceCover place={placeWithLogo} source={coverSource} style={[styles.cardImage, IS_WEB && styles.webImage]} markSize={96} badge />
             {!!item?.isFeatured ? (
               <View style={styles.featuredBadge}>
                 <Ionicons name="flash-outline" size={12} color="#0D1C11" />
@@ -1444,14 +1430,9 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
                 <Text style={styles.publicBadgeText}>{t('publicPlace.publicListing')}</Text>
               </View>
             ) : null}
-            <View style={styles.placeBrandBadge}>
-              <PlaceLogo place={{ ...item, logoUrl: restaurantLogo(item) }} size={52} />
-            </View>
           </View>
 
-          )}
-
-          <View style={[styles.cardBody, IS_WEB && styles.webCardBody, compactCard && styles.cardBodyRow]}>
+          <View style={[styles.cardBody, IS_WEB && styles.webCardBody]}>
             <View style={styles.cardTop}>
               <Text style={styles.cardTitle} numberOfLines={1}>
                 {item?.name}
@@ -1638,24 +1619,14 @@ const styles = StyleSheet.create({
   webDistance: { marginBottom: 0 },
   webOpenOnly: { marginBottom: 0 },
   webCard: {
-    backgroundColor: 'transparent',
-    borderWidth: 0,
-    borderRadius: 16,
-    shadowOpacity: 0,
-    elevation: 0,
-    marginBottom: 28,
-    overflow: 'visible',
-    cursor: 'pointer',
+    backgroundColor: '#FFFDF9', borderWidth: 1, borderColor: '#E3DECF',
+    borderRadius: 18, shadowOpacity: .06, elevation: 2,
+    marginBottom: 18, overflow: 'hidden', cursor: 'pointer',
   },
   webCardHover: { transform: [{ translateY: -2 }] },
-  webImageWrap: {
-    borderRadius: 16,
-    overflow: 'hidden',
-    height: 190,
-    backgroundColor: '#F2ECE0',
-  },
+  webImageWrap: { width: '100%', aspectRatio: 1.6, overflow: 'hidden', backgroundColor: '#F2ECE0' },
   webImage: { height: '100%' },
-  webCardBody: { paddingHorizontal: 2, paddingTop: 12, paddingBottom: 0 },
+  webCardBody: { paddingHorizontal: 14, paddingTop: 12, paddingBottom: 14, minHeight: 120 },
   container: {
     flex: 1,
     backgroundColor: '#FBF6EC',
@@ -1784,6 +1755,7 @@ const styles = StyleSheet.create({
     transform: [{ scale: 0.98 }],
   },
 
+  dishMediaCredit: {color: '#606D5D', fontSize: 10, paddingHorizontal: 7, paddingVertical: 3},
   dishImage: {
     width: '100%',
     height: 92,
@@ -2049,12 +2021,12 @@ const styles = StyleSheet.create({
   },
 
   cardImageWrap: {
-    position: 'relative',
+    position: 'relative', width: '100%', aspectRatio: 1.6, overflow: 'hidden',
   },
 
   cardImage: {
     width: '100%',
-    height: 170,
+    height: '100%',
     backgroundColor: '#F2ECE0',
   },
   cardImagePlaceholder: {
