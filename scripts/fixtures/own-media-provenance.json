@@ -194,30 +194,46 @@
     {
       "id": "6afc7763a255f5f626a5f4f9",
       "name": "Gésiers de poulet",
-      "media": "gesiers.jpg",
+      "media": "../osaveurs-official/gesiers.jpg",
       "originalUri": "https://afroeat-api-staging.vercel.app/api/images/6afc8c95e66efd5729898f0d",
-      "imageIsIllustration": true
+      "imageIsIllustration": true,
+      "officialSiteSource": "https://osaveursdafrique.com/assets/carte/gesiers-poulet-maison.webp",
+      "officialSourceSha256": "2e424824412439638cc3fddba61ba5a468ecb603b7eec732664abbbe9186f073",
+      "bundledSha256": "51dd0072a911c09b7c249c0f5996fadbd0b27065713c6eef6215b15f610ba51d",
+      "photoProvenance": "published_on_merchant_site; retain illustration disclosure until backend merchant photo verified"
     },
     {
       "id": "6afc7763a255f5f626a5f4f8",
       "name": "Samoussas",
-      "media": "samoussas.jpg",
+      "media": "../osaveurs-official/samoussas.jpg",
       "originalUri": "https://afroeat-api-staging.vercel.app/api/images/6afc8c95e66efd5729898f0c",
-      "imageIsIllustration": true
+      "imageIsIllustration": true,
+      "officialSiteSource": "https://osaveursdafrique.com/assets/carte/samoussa-gesiers-poivrons-maison.webp",
+      "officialSourceSha256": "b237588c189752fb29b1fa53131df5757fdce1e316166079ea4e0e13aab6498b",
+      "bundledSha256": "4b298cad047f7b40d54541697fd72647435b48e737454d2eecd040ba5bae7bfe",
+      "photoProvenance": "published_on_merchant_site; retain illustration disclosure until backend merchant photo verified"
     },
     {
       "id": "6afc7762a255f5f626a5f4f7",
       "name": "Pastels (viande ou poisson)",
-      "media": "pastels.jpg",
+      "media": "../osaveurs-official/pastels.jpg",
       "originalUri": "https://afroeat-api-staging.vercel.app/api/images/6afc8c95e66efd5729898f0b",
-      "imageIsIllustration": true
+      "imageIsIllustration": true,
+      "officialSiteSource": "https://osaveursdafrique.com/photos-carte/6dffbf4c-ebbe-4ef2-9f03-93aa128bbca8.jpg",
+      "officialSourceSha256": "d9d611f6c02683b685e382c963a3a108bc34cad2ffc5561bf9772b12b73325bd",
+      "bundledSha256": "b4b6a7c5eb3e66bc6511930f33f7560d338823660e9a3614f54fec03ad4701cd",
+      "photoProvenance": "published_on_merchant_site; retain illustration disclosure until backend merchant photo verified"
     },
     {
       "id": "6afc7764a255f5f626a5f509",
       "name": "Poulet braisé",
-      "media": "poulet-braise.jpg",
+      "media": "../osaveurs-official/poulet-braise.jpg",
       "originalUri": "https://afroeat-api-staging.vercel.app/api/images/6afc8c9ae66efd5729898f1d",
-      "imageIsIllustration": true
+      "imageIsIllustration": true,
+      "officialSiteSource": "https://osaveursdafrique.com/assets/carte/poulet-braise-riz-blanc-maison.webp",
+      "officialSourceSha256": "4cfb58dc4b51cc5dafa8a8aeda04c634bddd92f5e1079ecb78f15dcbe5d17872",
+      "bundledSha256": "8c14bebf13545d07c03599182cbccb9c90d4e72e78d177cbac820aab8a865340",
+      "photoProvenance": "published_on_merchant_site; retain illustration disclosure until backend merchant photo verified"
     },
     {
       "id": "6afc7765a255f5f626a5f510",
@@ -243,30 +259,46 @@
     {
       "id": "6afc7765a255f5f626a5f50d",
       "name": "Capitaine grillé",
-      "media": "capitaine-grille.jpg",
+      "media": "../osaveurs-official/capitaine-grille.jpg",
       "originalUri": "https://afroeat-api-staging.vercel.app/api/images/6afc8c9be66efd5729898f21",
-      "imageIsIllustration": true
+      "imageIsIllustration": true,
+      "officialSiteSource": "https://osaveursdafrique.com/assets/carte/capitaine-grille-attieke-maison.webp",
+      "officialSourceSha256": "949cc788c940fcd054a98f13daa7d145fcba8c1c90c30187e6fcf4c4b1acf88c",
+      "bundledSha256": "936de16b159805dd39aa731f57a8639a4123ecc47b65563ac82cd727497103ac",
+      "photoProvenance": "published_on_merchant_site; retain illustration disclosure until backend merchant photo verified"
     },
     {
       "id": "6afc7765a255f5f626a5f50c",
       "name": "Capitaine braisé",
-      "media": "capitaine-braise.jpg",
+      "media": "../osaveurs-official/capitaine-braise.jpg",
       "originalUri": "https://afroeat-api-staging.vercel.app/api/images/6afc8c9be66efd5729898f20",
-      "imageIsIllustration": true
+      "imageIsIllustration": true,
+      "officialSiteSource": "https://osaveursdafrique.com/assets/carte/capitaine-braise-attieke-maison.webp",
+      "officialSourceSha256": "361360a3e67b7ce0988beaa161ae9ef98f5d9e097183964d65369d760413945d",
+      "bundledSha256": "667a2dd03634164726f2b6f9f5c0d626df35d571ede105783ee1570e08f182c2",
+      "photoProvenance": "published_on_merchant_site; retain illustration disclosure until backend merchant photo verified"
     },
     {
       "id": "6afc7765a255f5f626a5f50b",
       "name": "Tilapia grillé",
-      "media": "tilapia-grille.jpg",
+      "media": "../osaveurs-official/tilapia-grille.jpg",
       "originalUri": "https://afroeat-api-staging.vercel.app/api/images/6afc8c9ae66efd5729898f1f",
-      "imageIsIllustration": true
+      "imageIsIllustration": true,
+      "officialSiteSource": "https://osaveursdafrique.com/assets/carte/tilapia-grille-attieke-maison.webp",
+      "officialSourceSha256": "9fa05727160ac1beb9c443660f57b4ed3af3512de3840d5351af2a54add11005",
+      "bundledSha256": "2a0bc9af6c4895feeda90787e597619495242697901caa4de82b13b8ce9c4398",
+      "photoProvenance": "published_on_merchant_site; retain illustration disclosure until backend merchant photo verified"
     },
     {
       "id": "6afc7765a255f5f626a5f50a",
       "name": "Tilapia braisé",
-      "media": "tilapia-braise.jpg",
+      "media": "../osaveurs-official/tilapia-braise.jpg",
       "originalUri": "https://afroeat-api-staging.vercel.app/api/images/6afc8c9ae66efd5729898f1e",
-      "imageIsIllustration": true
+      "imageIsIllustration": true,
+      "officialSiteSource": "https://osaveursdafrique.com/assets/carte/tilapia-braise-maison.webp",
+      "officialSourceSha256": "a6955111f5c6e87e8d17833ae9830c9e2c206423d5cc1eb004b884e58681d6be",
+      "bundledSha256": "8bd2863d42200a16ec0c46d7c11459a1f145fcc9518f2f5e367d62b158ed02ae",
+      "photoProvenance": "published_on_merchant_site; retain illustration disclosure until backend merchant photo verified"
     },
     {
       "id": "6afc7766a255f5f626a5f51a",
@@ -278,30 +310,46 @@
     {
       "id": "6afc7763a255f5f626a5f4ff",
       "name": "Mafé poulet",
-      "media": "mafe-poulet.jpg",
+      "media": "../osaveurs-official/mafe-poulet.jpg",
       "originalUri": "https://afroeat-api-staging.vercel.app/api/images/6afc8c97e66efd5729898f13",
-      "imageIsIllustration": true
+      "imageIsIllustration": true,
+      "officialSiteSource": "https://osaveursdafrique.com/assets/carte/mafe-poulet-arachide-maison.webp",
+      "officialSourceSha256": "2ca3be814b84520f7ac12745b41194ed4b64460b560d599dc2be7d6702007393",
+      "bundledSha256": "8c283f27bd8c6d5c1b62daefa8de851d51d2b7b6c46d12540460a50e07d8e3b2",
+      "photoProvenance": "published_on_merchant_site; retain illustration disclosure until backend merchant photo verified"
     },
     {
       "id": "6afc7763a255f5f626a5f4fd",
       "name": "Yassa poulet",
-      "media": "yassa-poulet.jpg",
+      "media": "../osaveurs-official/yassa-poulet.jpg",
       "originalUri": "https://afroeat-api-staging.vercel.app/api/images/6afc8c96e66efd5729898f11",
-      "imageIsIllustration": true
+      "imageIsIllustration": true,
+      "officialSiteSource": "https://osaveursdafrique.com/assets/carte/yassa-poulet-oignons-olives-maison.webp",
+      "officialSourceSha256": "875cf75881e9308b8b6ca732bf34e9272affb0d391c1353be73f5a85ef9455dc",
+      "bundledSha256": "a46a10bf578c52e849d608a908500c26e04086161554ef935575de0270e73fbe",
+      "photoProvenance": "published_on_merchant_site; retain illustration disclosure until backend merchant photo verified"
     },
     {
       "id": "6afc7763a255f5f626a5f4fb",
       "name": "Tchèp rouge poisson",
-      "media": "tchep-poisson.jpg",
+      "media": "../osaveurs-official/tchep-poisson.jpg",
       "originalUri": "https://afroeat-api-staging.vercel.app/api/images/6afc8c96e66efd5729898f0f",
-      "imageIsIllustration": true
+      "imageIsIllustration": true,
+      "officialSiteSource": "https://osaveursdafrique.com/assets/carte/tchepe-poisson-maison.webp",
+      "officialSourceSha256": "327ac69be9dded3173c42f18949f41a79a26a742abe30faf487d24d8ef561067",
+      "bundledSha256": "f498190f9b1fc1a2e6a1af16d76845b182ef2b7afa9ce57baa9133a54d1c25ad",
+      "photoProvenance": "published_on_merchant_site; retain illustration disclosure until backend merchant photo verified"
     },
     {
       "id": "6afc7764a255f5f626a5f501",
       "name": "Spaghetti rognons ou gésiers",
-      "media": "spaghetti-rognons.jpg",
+      "media": "../osaveurs-official/spaghetti-rognons.jpg",
       "originalUri": "https://afroeat-api-staging.vercel.app/api/images/6afc8c98e66efd5729898f15",
-      "imageIsIllustration": true
+      "imageIsIllustration": true,
+      "officialSiteSource": "https://osaveursdafrique.com/assets/carte/spaghettis-rognon-maison.webp",
+      "officialSourceSha256": "af93c02d065681d351cb97931e39cb273586c0f6fc6096a3611a36b1bd71aca5",
+      "bundledSha256": "8ece584a01579a3813676ff8000b87f2ce401faeac2e54197dbe8defc9591abf",
+      "photoProvenance": "published_on_merchant_site; retain illustration disclosure until backend merchant photo verified"
     },
     {
       "id": "6afc7763a255f5f626a5f500",
@@ -320,9 +368,13 @@
     {
       "id": "6afc7763a255f5f626a5f4fc",
       "name": "Tchèp rouge viande",
-      "media": "tchep-viande.jpg",
+      "media": "../osaveurs-official/tchep-viande.jpg",
       "originalUri": "https://afroeat-api-staging.vercel.app/api/images/6afc8c96e66efd5729898f10",
-      "imageIsIllustration": true
+      "imageIsIllustration": true,
+      "officialSiteSource": "https://osaveursdafrique.com/assets/carte/tchepe-viande-maison.webp",
+      "officialSourceSha256": "399d433cb4af198a196a46587566ff23ef85215d91484fc9853a1387181b130b",
+      "bundledSha256": "1f7c3bd6a93e1db0d3062dac988e86f190ece609b06239f728522c9ba5b35ae8",
+      "photoProvenance": "published_on_merchant_site; retain illustration disclosure until backend merchant photo verified"
     },
     {
       "id": "6afc7764a255f5f626a5f508",
@@ -341,16 +393,24 @@
     {
       "id": "6afc7764a255f5f626a5f506",
       "name": "Soupe de pintade",
-      "media": "soupe-pintade.jpg",
+      "media": "../osaveurs-official/soupe-pintade.jpg",
       "originalUri": "https://afroeat-api-staging.vercel.app/api/images/6afc8c99e66efd5729898f1a",
-      "imageIsIllustration": true
+      "imageIsIllustration": true,
+      "officialSiteSource": "https://osaveursdafrique.com/assets/carte/soupe-pintade-maison.webp",
+      "officialSourceSha256": "2beab45d36486a5f3420ef52a21bbfffc560fb0a813bd8ef94d1d6169ee9d56d",
+      "bundledSha256": "fcb57e09acb5efa306558f6fff29d29cecec5764587fe52c45bb772cd3b2760f",
+      "photoProvenance": "published_on_merchant_site; retain illustration disclosure until backend merchant photo verified"
     },
     {
       "id": "6afc7764a255f5f626a5f505",
       "name": "Soupe de tripes et pattes de veau",
-      "media": "soupe-tripes.jpg",
+      "media": "../osaveurs-official/soupe-tripes.jpg",
       "originalUri": "https://afroeat-api-staging.vercel.app/api/images/6afc8c99e66efd5729898f19",
-      "imageIsIllustration": true
+      "imageIsIllustration": true,
+      "officialSiteSource": "https://osaveursdafrique.com/assets/carte/soupe-tripes-pieds-veau-maison.webp",
+      "officialSourceSha256": "1ec23325cfc4de8200d6a3091ff1df5cca168ff28181215a1ce506cd73ccd388",
+      "bundledSha256": "903d8dff8ff723836876e9e41e374b877dbf654e55557c1ee823f68fde6c4bc0",
+      "photoProvenance": "published_on_merchant_site; retain illustration disclosure until backend merchant photo verified"
     },
     {
       "id": "6afc7764a255f5f626a5f504",
@@ -369,9 +429,13 @@
     {
       "id": "6afc7764a255f5f626a5f502",
       "name": "Sauce simple",
-      "media": "sauce-simple.jpg",
+      "media": "../osaveurs-official/sauce-simple.jpg",
       "originalUri": "https://afroeat-api-staging.vercel.app/api/images/6afc8c98e66efd5729898f16",
-      "imageIsIllustration": true
+      "imageIsIllustration": true,
+      "officialSiteSource": "https://osaveursdafrique.com/assets/carte/sauce-simple-maison.webp",
+      "officialSourceSha256": "b6259e260107eeca1e0be96fbac37b169c94deed612463fc988361f007b8ba24",
+      "bundledSha256": "fb29433dd883cd40a45566094e36e3bd02844cc837fb1299bd8eb02ff9141bff",
+      "photoProvenance": "published_on_merchant_site; retain illustration disclosure until backend merchant photo verified"
     }
   ],
   "assets": {

@@ -48,32 +48,32 @@ const DISH_MEDIA = Object.freeze({
   "6afc7766a255f5f626a5f51c": { name: "Tarte au citron", originalUri: "https://afroeat-api-staging.vercel.app/api/images/6afc8c9fe66efd5729898f30", source: require("../assets/images/osaveurs/tarte-citron.jpg") },
   "6afc7766a255f5f626a5f51b": { name: "Dèguè", originalUri: "https://afroeat-api-staging.vercel.app/api/images/6afc8c9fe66efd5729898f2f", source: require("../assets/images/osaveurs/degue.jpg") },
   "6afc7763a255f5f626a5f4fa": { name: "Ailes de poulet", originalUri: "https://afroeat-api-staging.vercel.app/api/images/6afc8c96e66efd5729898f0e", source: require("../assets/images/osaveurs/ailes.jpg") },
-  "6afc7763a255f5f626a5f4f9": { name: "Gésiers de poulet", originalUri: "https://afroeat-api-staging.vercel.app/api/images/6afc8c95e66efd5729898f0d", source: require("../assets/images/osaveurs/gesiers.jpg") },
-  "6afc7763a255f5f626a5f4f8": { name: "Samoussas", originalUri: "https://afroeat-api-staging.vercel.app/api/images/6afc8c95e66efd5729898f0c", source: require("../assets/images/osaveurs/samoussas.jpg") },
-  "6afc7762a255f5f626a5f4f7": { name: "Pastels (viande ou poisson)", originalUri: "https://afroeat-api-staging.vercel.app/api/images/6afc8c95e66efd5729898f0b", source: require("../assets/images/osaveurs/pastels.jpg") },
-  "6afc7764a255f5f626a5f509": { name: "Poulet braisé", originalUri: "https://afroeat-api-staging.vercel.app/api/images/6afc8c9ae66efd5729898f1d", source: require("../assets/images/osaveurs/poulet-braise.jpg") },
+  "6afc7763a255f5f626a5f4f9": { name: "Gésiers de poulet", originalUri: "https://afroeat-api-staging.vercel.app/api/images/6afc8c95e66efd5729898f0d", source: require("../assets/images/osaveurs-official/gesiers.jpg") },
+  "6afc7763a255f5f626a5f4f8": { name: "Samoussas", originalUri: "https://afroeat-api-staging.vercel.app/api/images/6afc8c95e66efd5729898f0c", source: require("../assets/images/osaveurs-official/samoussas.jpg") },
+  "6afc7762a255f5f626a5f4f7": { name: "Pastels (viande ou poisson)", originalUri: "https://afroeat-api-staging.vercel.app/api/images/6afc8c95e66efd5729898f0b", source: require("../assets/images/osaveurs-official/pastels.jpg") },
+  "6afc7764a255f5f626a5f509": { name: "Poulet braisé", originalUri: "https://afroeat-api-staging.vercel.app/api/images/6afc8c9ae66efd5729898f1d", source: require("../assets/images/osaveurs-official/poulet-braise.jpg") },
   "6afc7765a255f5f626a5f510": { name: "Choukouya", originalUri: "https://afroeat-api-staging.vercel.app/api/images/6afc8c9ce66efd5729898f24", source: require("../assets/images/osaveurs/choukouya.jpg") },
   "6afc7765a255f5f626a5f50f": { name: "Garba thon", originalUri: "https://afroeat-api-staging.vercel.app/api/images/6afc8c9be66efd5729898f23", source: require("../assets/images/osaveurs/garba.jpg") },
   "6afc7765a255f5f626a5f50e": { name: "Pintade braisée", originalUri: "https://afroeat-api-staging.vercel.app/api/images/6afc8c9be66efd5729898f22", source: require("../assets/images/osaveurs/pintade-braisee.jpg") },
-  "6afc7765a255f5f626a5f50d": { name: "Capitaine grillé", originalUri: "https://afroeat-api-staging.vercel.app/api/images/6afc8c9be66efd5729898f21", source: require("../assets/images/osaveurs/capitaine-grille.jpg") },
-  "6afc7765a255f5f626a5f50c": { name: "Capitaine braisé", originalUri: "https://afroeat-api-staging.vercel.app/api/images/6afc8c9be66efd5729898f20", source: require("../assets/images/osaveurs/capitaine-braise.jpg") },
-  "6afc7765a255f5f626a5f50b": { name: "Tilapia grillé", originalUri: "https://afroeat-api-staging.vercel.app/api/images/6afc8c9ae66efd5729898f1f", source: require("../assets/images/osaveurs/tilapia-grille.jpg") },
-  "6afc7765a255f5f626a5f50a": { name: "Tilapia braisé", originalUri: "https://afroeat-api-staging.vercel.app/api/images/6afc8c9ae66efd5729898f1e", source: require("../assets/images/osaveurs/tilapia-braise.jpg") },
+  "6afc7765a255f5f626a5f50d": { name: "Capitaine grillé", originalUri: "https://afroeat-api-staging.vercel.app/api/images/6afc8c9be66efd5729898f21", source: require("../assets/images/osaveurs-official/capitaine-grille.jpg") },
+  "6afc7765a255f5f626a5f50c": { name: "Capitaine braisé", originalUri: "https://afroeat-api-staging.vercel.app/api/images/6afc8c9be66efd5729898f20", source: require("../assets/images/osaveurs-official/capitaine-braise.jpg") },
+  "6afc7765a255f5f626a5f50b": { name: "Tilapia grillé", originalUri: "https://afroeat-api-staging.vercel.app/api/images/6afc8c9ae66efd5729898f1f", source: require("../assets/images/osaveurs-official/tilapia-grille.jpg") },
+  "6afc7765a255f5f626a5f50a": { name: "Tilapia braisé", originalUri: "https://afroeat-api-staging.vercel.app/api/images/6afc8c9ae66efd5729898f1e", source: require("../assets/images/osaveurs-official/tilapia-braise.jpg") },
   "6afc7766a255f5f626a5f51a": { name: "Menu enfant", originalUri: "https://afroeat-api-staging.vercel.app/api/images/6afc8c9ee66efd5729898f2e", source: require("../assets/images/osaveurs/menu-enfant.jpg") },
-  "6afc7763a255f5f626a5f4ff": { name: "Mafé poulet", originalUri: "https://afroeat-api-staging.vercel.app/api/images/6afc8c97e66efd5729898f13", source: require("../assets/images/osaveurs/mafe-poulet.jpg") },
-  "6afc7763a255f5f626a5f4fd": { name: "Yassa poulet", originalUri: "https://afroeat-api-staging.vercel.app/api/images/6afc8c96e66efd5729898f11", source: require("../assets/images/osaveurs/yassa-poulet.jpg") },
-  "6afc7763a255f5f626a5f4fb": { name: "Tchèp rouge poisson", originalUri: "https://afroeat-api-staging.vercel.app/api/images/6afc8c96e66efd5729898f0f", source: require("../assets/images/osaveurs/tchep-poisson.jpg") },
-  "6afc7764a255f5f626a5f501": { name: "Spaghetti rognons ou gésiers", originalUri: "https://afroeat-api-staging.vercel.app/api/images/6afc8c98e66efd5729898f15", source: require("../assets/images/osaveurs/spaghetti-rognons.jpg") },
+  "6afc7763a255f5f626a5f4ff": { name: "Mafé poulet", originalUri: "https://afroeat-api-staging.vercel.app/api/images/6afc8c97e66efd5729898f13", source: require("../assets/images/osaveurs-official/mafe-poulet.jpg") },
+  "6afc7763a255f5f626a5f4fd": { name: "Yassa poulet", originalUri: "https://afroeat-api-staging.vercel.app/api/images/6afc8c96e66efd5729898f11", source: require("../assets/images/osaveurs-official/yassa-poulet.jpg") },
+  "6afc7763a255f5f626a5f4fb": { name: "Tchèp rouge poisson", originalUri: "https://afroeat-api-staging.vercel.app/api/images/6afc8c96e66efd5729898f0f", source: require("../assets/images/osaveurs-official/tchep-poisson.jpg") },
+  "6afc7764a255f5f626a5f501": { name: "Spaghetti rognons ou gésiers", originalUri: "https://afroeat-api-staging.vercel.app/api/images/6afc8c98e66efd5729898f15", source: require("../assets/images/osaveurs-official/spaghetti-rognons.jpg") },
   "6afc7763a255f5f626a5f500": { name: "Mafé poisson", originalUri: "https://afroeat-api-staging.vercel.app/api/images/6afc8c97e66efd5729898f14", source: require("../assets/images/osaveurs/mafe-poisson.jpg") },
   "6afc7763a255f5f626a5f4fe": { name: "Yassa poisson", originalUri: "https://afroeat-api-staging.vercel.app/api/images/6afc8c97e66efd5729898f12", source: require("../assets/images/osaveurs/yassa-poisson.jpg") },
-  "6afc7763a255f5f626a5f4fc": { name: "Tchèp rouge viande", originalUri: "https://afroeat-api-staging.vercel.app/api/images/6afc8c96e66efd5729898f10", source: require("../assets/images/osaveurs/tchep-viande.jpg") },
+  "6afc7763a255f5f626a5f4fc": { name: "Tchèp rouge viande", originalUri: "https://afroeat-api-staging.vercel.app/api/images/6afc8c96e66efd5729898f10", source: require("../assets/images/osaveurs-official/tchep-viande.jpg") },
   "6afc7764a255f5f626a5f508": { name: "Soupe du pêcheur", originalUri: "https://afroeat-api-staging.vercel.app/api/images/6afc8c9ae66efd5729898f1c", source: require("../assets/images/osaveurs/soupe-pecheur.jpg") },
   "6afc7764a255f5f626a5f507": { name: "Soupe de machoiron", originalUri: "https://afroeat-api-staging.vercel.app/api/images/6afc8c99e66efd5729898f1b", source: require("../assets/images/osaveurs/soupe-machoiron.jpg") },
-  "6afc7764a255f5f626a5f506": { name: "Soupe de pintade", originalUri: "https://afroeat-api-staging.vercel.app/api/images/6afc8c99e66efd5729898f1a", source: require("../assets/images/osaveurs/soupe-pintade.jpg") },
-  "6afc7764a255f5f626a5f505": { name: "Soupe de tripes et pattes de veau", originalUri: "https://afroeat-api-staging.vercel.app/api/images/6afc8c99e66efd5729898f19", source: require("../assets/images/osaveurs/soupe-tripes.jpg") },
+  "6afc7764a255f5f626a5f506": { name: "Soupe de pintade", originalUri: "https://afroeat-api-staging.vercel.app/api/images/6afc8c99e66efd5729898f1a", source: require("../assets/images/osaveurs-official/soupe-pintade.jpg") },
+  "6afc7764a255f5f626a5f505": { name: "Soupe de tripes et pattes de veau", originalUri: "https://afroeat-api-staging.vercel.app/api/images/6afc8c99e66efd5729898f19", source: require("../assets/images/osaveurs-official/soupe-tripes.jpg") },
   "6afc7764a255f5f626a5f504": { name: "Sauce avec riz", originalUri: "https://afroeat-api-staging.vercel.app/api/images/6afc8c98e66efd5729898f18", source: require("../assets/images/osaveurs/sauce-riz.jpg") },
   "6afc7764a255f5f626a5f503": { name: "Sauce avec foutou", originalUri: "https://afroeat-api-staging.vercel.app/api/images/6afc8c98e66efd5729898f17", source: require("../assets/images/osaveurs/sauce-foutou.jpg") },
-  "6afc7764a255f5f626a5f502": { name: "Sauce simple", originalUri: "https://afroeat-api-staging.vercel.app/api/images/6afc8c98e66efd5729898f16", source: require("../assets/images/osaveurs/sauce-simple.jpg") },
+  "6afc7764a255f5f626a5f502": { name: "Sauce simple", originalUri: "https://afroeat-api-staging.vercel.app/api/images/6afc8c98e66efd5729898f16", source: require("../assets/images/osaveurs-official/sauce-simple.jpg") },
 });
 const clean = value => typeof value === 'string' ? value.trim() : '';
 const identity = value => typeof value === 'object' && value !== null ? clean(value._id || value.id) : clean(value);
@@ -94,6 +94,7 @@ function merchantLogoSource(item, suppliedUri) {
 }
 function dishPhotoSource(item, restaurant) {
   const uri = clean(item?.image);
+  if (item?.imageIsIllustration === false) return remote(uri);
   const dishId = identity(item?.menuItemId || item?.menuItem || item?.productId || item?._id || item?.id);
   const merchantId = identity(restaurant || item?.restaurantId || item?.restaurant);
   const known = Object.prototype.hasOwnProperty.call(DISH_MEDIA, dishId) && DISH_MEDIA[dishId];

@@ -50,6 +50,12 @@ for(const row of proof.menu){
  eq(media.dishPhotoSource({...item,restaurant:{_id:'another'}}),{uri:row.originalUri});
  eq(media.dishPhotoSource({...item,name:'Not this dish'}),{uri:row.originalUri});
  eq(media.dishPhotoSource({...item,image:'https://example.com/new.jpg'}),{uri:'https://example.com/new.jpg'});
+ eq(media.dishPhotoSource({...item,imageIsIllustration:false}),{uri:row.originalUri});
+ if(row.officialSiteSource){
+   assert.match(row.officialSiteSource,/^https:\/\/osaveursdafrique\.com\//);checks++;
+   const digest=require('node:crypto').createHash('sha256').update(fs.readFileSync(path.join(__dirname,'../assets/images/osaveurs',row.media))).digest('hex');
+   eq(digest,row.bundledSha256);
+ }
  eq(media.dishPhotoSource({...item,image:''}),null);
  eq(media.dishPhotoSource({...item,_id:'unknown'}),{uri:row.originalUri});
 }
