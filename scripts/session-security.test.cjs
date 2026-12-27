@@ -24,7 +24,7 @@ test('F2: apiClient refuses cross-origin requests that carry a token', () => {
   assert.match(src, /isTokenAllowedForUrl\(url, API_BASE_URL\)/);
 });
 
-test('M3: app storage cleanup covers cart, inbox and pending orders but keeps language', () => {
+test('M3: app storage cleanup covers cart and inbox, preserves recognized recovery and language', () => {
   const keys = [
     '@afroeat_user', '@afroeat_token', '@afroeat_cart_v2',
     '@afroeat/notification-inbox:u1', '@afroeat/pending-order:abc',
@@ -32,7 +32,7 @@ test('M3: app storage cleanup covers cart, inbox and pending orders but keeps la
   ];
   assert.deepEqual(session.selectAppStorageKeys(keys), [
     '@afroeat_user', '@afroeat_token', '@afroeat_cart_v2',
-    '@afroeat/notification-inbox:u1', '@afroeat/pending-order:abc',
+    '@afroeat/notification-inbox:u1',
   ]);
 });
 
@@ -54,10 +54,11 @@ test('M3: clearAppStorage removes every matching key, with fallback if getAllKey
   assert.deepEqual(removed, session.FALLBACK_SESSION_KEYS);
 });
 
-test('M3: logout and account deletion both use the full cleanup', () => {
+test('M3: logout preserves recovery while explicit full deletion purges it', () => {
   const src = read('context', 'AuthContext.js');
   assert.doesNotMatch(src, /ALL_APP_STORAGE_KEYS/);
-  assert.equal((src.match(/clearAppStorage\(AsyncStorage\)/g) || []).length >= 3, true);
+  assert.equal((src.match(/clearAppStorage\(AsyncStorage\)/g) || []).length >= 2, true);
+  assert.match(src,/clearAppStorage\(AsyncStorage, \{preserveRecovery:false\}\)/);
 });
 
 test('M2: revalidation keeps local state on network errors, logs out on 401', () => {
