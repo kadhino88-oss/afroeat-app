@@ -1,0 +1,97 @@
+name: AfroEat Android exact APK managed emulator QA
+on:
+  push:
+    branches: [qa/native-release-20261227]
+    paths: ['.github/workflows/android-native-emulator-managed.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  test-existing-apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      CI: 'true'
+      PYTHONDONTWRITEBYTECODE: '1'
+      EXPO_PUBLIC_API_URL: https://afroeat-api-test.vercel.app/api
+      EXPO_PUBLIC_ENABLE_APPLE_PAY: 'false'
+      EXPO_PUBLIC_ENABLE_GOOGLE_PAY: 'false'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Verify native test guardrails
+        run: |
+          set -euo pipefail
+          test "$RUNNER_ARCH" = X64
+          test "$(uname -m)" = x86_64
+          test -d "$ANDROID_HOME"
+          test -e /dev/kvm
+          test -d "$JAVA_HOME_17_X64"
+          printf 'JAVA_HOME=%s\n' "$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+          printf '%s/bin\n' "$JAVA_HOME_17_X64" >> "$GITHUB_PATH"
+          printf '%s/platform-tools\n%s/emulator\n' "$ANDROID_HOME" "$ANDROID_HOME" >> "$GITHUB_PATH"
+          test "$EXPO_PUBLIC_API_URL" = https://afroeat-api-test.vercel.app/api
+          curl -fsS --max-time 25 "$EXPO_PUBLIC_API_URL/restaurants/commerce-status" |
+            jq -e '.marketplaceCommerceEnabled == false' >/dev/null
+          python3 scripts/android/test-native-smoke.py
+      - name: Download exact prior APK artifact (no build)
+        uses: actions/download-artifact@v7
+        with:
+          artifact-ids: '17998309294'
+          repository: kadhino88-oss/afroeat-app
+          run-id: '52165632645'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/afroeat-qa
+      - name: Verify APK fingerprint and test signing
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/afroeat-qa"
+          test "$(find . -maxdepth 1 -type f | wc -l)" -eq 2
+          test -s afroeat-TEST.apk
+          test -s SHA256SUMS.txt
+          printf '%s  %s\n' a565ad5834e6c5c1b21de7c5ec6b14a7f4277f7d76799637ca9da6d2af48a2b7 afroeat-TEST.apk | sha256sum -c -
+          sha256sum -c SHA256SUMS.txt
+          test "$(stat -c '%s' afroeat-TEST.apk)" = 81497044
+          apksigner="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)"
+          test -x "$apksigner"
+          "$apksigner" verify --print-certs afroeat-TEST.apk | grep -F 'CN=Android Debug'
+          echo 'PASS: existing APK exact bytes; no compilation'
+      - name: Enable KVM and retain runner diagnostics
+        run: |
+          set -euo pipefail
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          test -r /dev/kvm && test -w /dev/kvm
+          ls -l /dev/kvm
+          df -h "$RUNNER_TEMP"
+      - name: Managed API35 x86_64 emulator and exact APK navigation
+        timeout-minutes: 35
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        with:
+          api-level: '35'
+          target: google_apis
+          arch: x86_64
+          profile: pixel_5
+          avd-name: afroeat-qa-managed
+          force-avd-creation: true
+          cores: 2
+          ram-size: 3072M
+          emulator-boot-timeout: 720
+          emulator-port: 5554
+          disable-linux-hw-accel: false
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader -no-snapshot -noaudio -no-boot-anim -camera-back none -camera-front none -verbose
+          script: bash scripts/android/run-managed-smoke.sh
+      - name: Failure diagnostics for emulator runtime
+        if: failure()
+        run: |
+          echo 'Managed runner startup failed; emulator stdout/stderr are in the action Launch Emulator step'
+          ls -l /dev/kvm || true
+          df -h "$RUNNER_TEMP" || true
+          if test -x "$ANDROID_HOME/emulator/emulator"; then
+            "$ANDROID_HOME/emulator/emulator" -version || true
+            "$ANDROID_HOME/emulator/emulator" -accel-check || true
+          fi
+          "$ANDROID_HOME/platform-tools/adb" devices -l || true
