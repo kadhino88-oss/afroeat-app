@@ -1,0 +1,97 @@
+name: AfroEat Android exact APK emulator QA
+on:
+  push:
+    branches: [qa/native-release-20261227]
+    paths: ['.github/workflows/android-native-emulator-qa.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  test-existing-apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      CI: 'true'
+      PYTHONDONTWRITEBYTECODE: '1'
+      EXPO_PUBLIC_API_URL: https://afroeat-api-test.vercel.app/api
+      EXPO_PUBLIC_ENABLE_APPLE_PAY: 'false'
+      EXPO_PUBLIC_ENABLE_GOOGLE_PAY: 'false'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Verify native test guardrails
+        run: |
+          set -euo pipefail
+          test "$RUNNER_ARCH" = X64
+          test "$(uname -m)" = x86_64
+          test -d "$ANDROID_HOME"
+          test -e /dev/kvm
+          test -d "$JAVA_HOME_17_X64"
+          printf 'JAVA_HOME=%s\n' "$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+          printf '%s/bin\n' "$JAVA_HOME_17_X64" >> "$GITHUB_PATH"
+          printf '%s/platform-tools\n%s/emulator\n' "$ANDROID_HOME" "$ANDROID_HOME" >> "$GITHUB_PATH"
+          test "$EXPO_PUBLIC_API_URL" = https://afroeat-api-test.vercel.app/api
+          curl -fsS --max-time 25 "$EXPO_PUBLIC_API_URL/restaurants/commerce-status" |
+            jq -e '.marketplaceCommerceEnabled == false' >/dev/null
+          python3 scripts/android/test-native-smoke.py
+      - name: Download exact prior APK artifact (no build)
+        uses: actions/download-artifact@v7
+        with:
+          artifact-ids: '17998309294'
+          repository: kadhino88-oss/afroeat-app
+          run-id: '52165632645'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/afroeat-qa
+      - name: Verify APK fingerprint and test signing
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/afroeat-qa"
+          test "$(find . -maxdepth 1 -type f | wc -l)" -eq 2
+          test -s afroeat-TEST.apk
+          test -s SHA256SUMS.txt
+          printf '%s  %s\n' a565ad5834e6c5c1b21de7c5ec6b14a7f4277f7d76799637ca9da6d2af48a2b7 afroeat-TEST.apk | sha256sum -c -
+          sha256sum -c SHA256SUMS.txt
+          test "$(stat -c '%s' afroeat-TEST.apk)" = 81497044
+          apksigner="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)"
+          test -x "$apksigner"
+          "$apksigner" verify --print-certs afroeat-TEST.apk | grep -F 'CN=Android Debug'
+          echo 'PASS: existing APK exact bytes; no compilation'
+      - name: Locate installed SDK managers and provision fresh emulator
+        timeout-minutes: 20
+        run: |
+          set -euo pipefail
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if ! test -x "$sdkmanager"; then
+            sdkmanager="$(find "$ANDROID_HOME/cmdline-tools" \( -type f -o -type l \) -name sdkmanager -print | sort -V | tail -1)"
+          fi
+          test -n "$sdkmanager" && test -x "$sdkmanager"
+          avdmanager="$(dirname "$sdkmanager")/avdmanager"
+          test -x "$avdmanager"
+          printf 'SDK manager path: %s\n' "${sdkmanager#"$ANDROID_HOME"/}"
+          "$sdkmanager" --sdk_root="$ANDROID_HOME" --version
+          sudo chmod a+rw /dev/kvm
+          "$sdkmanager" --sdk_root="$ANDROID_HOME" 'emulator' 'system-images;android-36;google_apis;x86_64'
+          test -x "$ANDROID_HOME/emulator/emulator"
+          test -x "$ANDROID_HOME/platform-tools/adb"
+          printf 'no\n' | "$avdmanager" create avd -n afroeat-qa -k 'system-images;android-36;google_apis;x86_64' --force
+          "$ANDROID_HOME/emulator/emulator" -accel-check
+          "$ANDROID_HOME/emulator/emulator" -avd afroeat-qa -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -accel on -cores 2 -memory 2048 >"$RUNNER_TEMP/afroeat-emulator.log" 2>&1 &
+          timeout 240 adb -s emulator-5554 wait-for-device
+          for i in $(seq 1 90); do
+            if test "$(adb -s emulator-5554 shell getprop sys.boot_completed | tr -d '\r')" = 1; then break; fi
+            sleep 2
+          done
+          test "$(adb -s emulator-5554 shell getprop sys.boot_completed | tr -d '\r')" = 1
+          adb -s emulator-5554 shell input keyevent 82
+          adb -s emulator-5554 shell settings put global window_animation_scale 0
+          adb -s emulator-5554 shell settings put global transition_animation_scale 0
+          adb -s emulator-5554 shell settings put global animator_duration_scale 0
+          echo 'PASS: fresh API36 emulator booted'
+      - name: Validate actual app cold starts cart and Explore
+        timeout-minutes: 10
+        run: |
+          set -euo pipefail
+          curl -fsS --max-time 25 "$EXPO_PUBLIC_API_URL/restaurants/commerce-status" |
+            jq -e '.marketplaceCommerceEnabled == false' >/dev/null
+          python3 scripts/android/native-smoke.py "$RUNNER_TEMP/afroeat-qa/afroeat-TEST.apk"
