@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -18,7 +18,8 @@ import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { getNearbyPlaces } from '../services/placeService';
 import { uniqueDirectoryPlaces } from '../services/catalogIdentity';
-import { NEARBY_RADIUS_OPTIONS } from '../services/nearbySearchSettings';
+import { NEARBY_RADIUS_OPTIONS, normalizeNearbyRadius, loadNearbyRadius, saveNearbyRadius } from '../services/nearbySearchSettings';
+import nearbyDiscovery from '../services/nearbyDiscoveryController.cjs';
 import PlaceCover from '../components/PlaceCover';
 import { getAllRestaurants } from '../services/restaurantService';
 import { restaurantLogo } from '../services/merchantBrand';
@@ -145,10 +146,15 @@ export default function WebDiscoveryHome() {
   const tablet = width >= 720 && width < 1080;
   const [search, setSearch] = useState('');
   const [distance, setDistance] = useState(10);
-  const [nearby, setNearby] = useState([]);
-  const [nearbyLoading, setNearbyLoading] = useState(false);
-  const [nearbySearched, setNearbySearched] = useState(false);
-  const [notice, setNotice] = useState('');
+  const [nearbyState, setNearbyState] = useState({ status: 'idle', places: [], radius: 10, partial: false });
+  const nearby = nearbyState.places;
+  const nearbyLoading = nearbyState.status === 'loading';
+  const nearbySearched = nearbyState.status === 'ready';
+  const radiusTouched = useRef(false);
+  const radiusWrite = useRef(Promise.resolve());
+  const tokenRef = useRef(auth.token || null);
+  tokenRef.current = auth.token || null;
+  const nearbyController = useRef(null);
   const [featuredRestaurants, setFeaturedRestaurants] = useState([]);
   const [featuredStatus, setFeaturedStatus] = useState('loading');
   useEffect(() => {
@@ -200,51 +206,45 @@ export default function WebDiscoveryHome() {
     [faqItems]
   );
 
-  const showNotice = useCallback((message) => {
-    setNotice(message);
-    setTimeout(() => setNotice(''), 3600);
+  if (!nearbyController.current) {
+    nearbyController.current = nearbyDiscovery.createNearbyDiscoveryController({
+      getPosition: () => new Promise((resolve, reject) => {
+        const geolocation = globalThis?.navigator?.geolocation;
+        if (!geolocation) { reject(new Error('POSITION_UNAVAILABLE')); return; }
+        geolocation.getCurrentPosition(({ coords }) => resolve(coords), reject,
+          { enableHighAccuracy: false, timeout: 15000, maximumAge: 300000 });
+      }),
+      loadPlaces: async (params) => {
+        const result = await getNearbyPlaces({ ...params, token: tokenRef.current });
+        const places = [
+          ...(Array.isArray(result?.restaurants) ? result.restaurants : []),
+          ...(Array.isArray(result?.fastFoods) ? result.fastFoods : []),
+          ...(Array.isArray(result?.groceries) ? result.groceries : []),
+          ...(Array.isArray(result?.businesses) ? result.businesses : []),
+        ].filter(isRealDirectoryPlace);
+        return { places: uniqueDirectoryPlaces(places), partial: result?.directoryPartial === true };
+      },
+      onState: setNearbyState,
+    });
+  }
+  useEffect(() => {
+    let active = true;
+    loadNearbyRadius().then(value => {
+      if (active && !radiusTouched.current) setDistance(normalizeNearbyRadius(value));
+    });
+    return () => { active = false; nearbyController.current?.invalidate(); };
   }, []);
-
   const findNearby = useCallback(() => {
-    const geolocation = globalThis?.navigator?.geolocation;
-    if (!geolocation) {
-      showNotice('La géolocalisation n’est pas disponible dans ce navigateur.');
-      return;
-    }
-
-    setNearbyLoading(true);
-    geolocation.getCurrentPosition(
-      async ({ coords }) => {
-        try {
-          const result = await getNearbyPlaces({
-            latitude: coords.latitude,
-            longitude: coords.longitude,
-            radius: distance,
-            token: auth.token || null,
-          });
-          const places = [
-            ...(Array.isArray(result?.restaurants) ? result.restaurants : []),
-            ...(Array.isArray(result?.fastFoods) ? result.fastFoods : []),
-            ...(Array.isArray(result?.groceries) ? result.groceries : []),
-            ...(Array.isArray(result?.businesses) ? result.businesses : []),
-          ].filter(isRealDirectoryPlace);
-          setNearby(uniqueDirectoryPlaces(places));
-          setNearbySearched(true);
-        } catch (error) {
-          showNotice(error?.message || 'Les commerces proches sont momentanément indisponibles.');
-        } finally {
-          setNearbyLoading(false);
-        }
-      },
-      (error) => {
-        setNearbyLoading(false);
-        showNotice(error?.code === 1
-          ? 'Autorisez la localisation pour afficher les adresses africaines près de vous.'
-          : 'Impossible de récupérer votre position. Vous pouvez aussi rechercher une ville.');
-      },
-      { enableHighAccuracy: false, timeout: 15000, maximumAge: 300000 }
-    );
-  }, [auth.token, distance, showNotice]);
+    radiusTouched.current = true;
+    return nearbyController.current.search(normalizeNearbyRadius(distance), { forcePosition: true });
+  }, [distance]);
+  const selectDistance = useCallback((value) => {
+    const radius = normalizeNearbyRadius(value);
+    radiusTouched.current = true;
+    setDistance(radius);
+    radiusWrite.current = radiusWrite.current.then(() => saveNearbyRadius(radius)).catch(() => {});
+    return nearbyController.current.selectRadius(radius);
+  }, []);
 
   const openPlace = useCallback((place) => {
     router.push({
@@ -410,7 +410,7 @@ export default function WebDiscoveryHome() {
                 <Text style={styles.heroPartnerLinkText}>Devenir partenaire</Text>
               </Pressable>
             </View>
-            <Pressable style={styles.locationAction} onPress={findNearby} accessibilityRole="button">
+            <Pressable style={styles.locationAction} onPress={() => findNearby()} accessibilityRole="button">
               <WebIcon name="navigate-outline" size={16} color="#EAB02F" />
               <Text style={styles.locationActionText}>Autour de moi</Text>
             </Pressable>
@@ -488,7 +488,7 @@ export default function WebDiscoveryHome() {
                 <Text style={styles.nearbyTitle}>Les adresses africaines à découvrir</Text>
                 <Text style={styles.nearbySubtitle}>Les lieux affichés viennent de l’annuaire public selon votre position. Leur présence ici ne signifie pas qu’ils acceptent des commandes sur AFROEAT.</Text>
               </View>
-              <Pressable style={styles.nearbyButton} onPress={findNearby} disabled={nearbyLoading}>
+              <Pressable style={styles.nearbyButton} onPress={() => findNearby()} disabled={nearbyLoading}>
                 {nearbyLoading ? <ActivityIndicator size="small" color={COLORS.ink} /> : <WebIcon name="locate-outline" size={17} color={COLORS.ink} />}
                 <Text style={styles.nearbyButtonText}>{nearbyLoading ? 'Recherche…' : 'Autour de moi'}</Text>
               </Pressable>
@@ -497,13 +497,30 @@ export default function WebDiscoveryHome() {
             <View style={styles.distanceRow}>
               <Text style={styles.distanceLabel}>Rayon</Text>
               {NEARBY_RADIUS_OPTIONS.map((km) => (
-                <Pressable key={km} style={[styles.distanceChip, distance === km && styles.distanceChipActive]} onPress={() => setDistance(km)} accessibilityRole="button" accessibilityState={{ selected: distance === km }}>
+                <Pressable key={km} style={[styles.distanceChip, distance === km && styles.distanceChipActive]} onPress={() => selectDistance(km)} accessibilityRole="button" accessibilityState={{ selected: distance === km }}>
                   <Text style={[styles.distanceChipText, distance === km && styles.distanceChipTextActive]}>{km} km</Text>
                 </Pressable>
               ))}
             </View>
 
-            {nearby.length > 0 ? (
+            {nearbyState.partial && (
+              <Text accessibilityRole="alert" style={styles.nearbyStatusText}>Une partie de l’annuaire est momentanément indisponible. Les résultats affichés peuvent être incomplets.</Text>
+            )}
+            {nearbyLoading ? (
+              <View style={styles.nearbyEmpty} accessibilityLiveRegion="polite">
+                <ActivityIndicator size="small" color={COLORS.gold} />
+                <Text style={styles.nearbyEmptyTitle}>Recherche des adresses dans un rayon de {distance} km…</Text>
+              </View>
+            ) : nearbyState.status === 'error' ? (
+              <View style={[styles.nearbyEmpty, compact && styles.nearbyEmptyCompact]} accessibilityLiveRegion="polite">
+                <View style={styles.nearbyEmptyCopy}>
+                  <Text style={styles.nearbyEmptyTitle}>{nearbyState.reason === 'directory' ? 'Recherche momentanément indisponible' : 'Votre position n’a pas pu être récupérée'}</Text>
+                  <Text style={styles.nearbyEmptyText}>{nearbyState.reason === 'permission' ? 'Autorisez la localisation dans votre navigateur ou explorez l’annuaire sans partager votre position.' : 'Réessayez ou explorez l’annuaire sans localisation.'}</Text>
+                </View>
+                <Pressable accessibilityRole="button" onPress={() => findNearby()} style={styles.nearbyButton}><Text style={styles.nearbyButtonText}>Réessayer</Text></Pressable>
+                <Pressable accessibilityRole="link" style={styles.nearbyEmptyAction} onPress={() => openExplorer()}><Text style={styles.nearbyEmptyActionText}>Explorer l’annuaire</Text></Pressable>
+              </View>
+            ) : nearby.length > 0 ? (
               <View style={[styles.nearbyGrid, compact && styles.nearbyGridCompact]}>
                 {nearby.slice(0, 6).map((place) => (
                   <Pressable key={`${place.source}-${place.id || place.osmId}`} style={({ pressed }) => [styles.placeCard, { width: compact ? '100%' : tablet ? '48.5%' : '31.8%', minWidth: compact ? 0 : 235 }, pressed && styles.offerCardPressed]} onPress={() => openPlace(place)} accessibilityRole="button">
@@ -523,8 +540,8 @@ export default function WebDiscoveryHome() {
               <View style={[styles.nearbyEmpty, compact && styles.nearbyEmptyCompact]}>
                 <View style={styles.nearbyEmptyIcon}><WebIcon name={nearbySearched ? 'search-outline' : 'map-outline'} size={23} color={COLORS.gold} /></View>
                 <View style={styles.nearbyEmptyCopy}>
-                  <Text style={styles.nearbyEmptyTitle}>{nearbySearched ? 'Aucune adresse trouvée dans ce rayon' : 'L’annuaire se révèle selon votre position'}</Text>
-                  <Text style={styles.nearbyEmptyText}>{nearbySearched ? 'Essayez un rayon plus large ou relancez la recherche depuis Explorer.' : 'Autorisez la localisation pour voir les restaurants, épiceries et commerces africains réellement répertoriés autour de vous.'}</Text>
+                  <Text style={styles.nearbyEmptyTitle}>{nearbyState.partial ? 'Résultats incomplets' : nearbySearched ? 'Aucune adresse trouvée dans ce rayon' : 'L’annuaire se révèle selon votre position'}</Text>
+                  <Text style={styles.nearbyEmptyText}>{nearbyState.partial ? 'Réessayez pour obtenir les résultats complets.' : nearbySearched ? 'Essayez un rayon plus large ou relancez la recherche depuis Explorer.' : 'Autorisez la localisation pour voir les restaurants, épiceries et commerces africains réellement répertoriés autour de vous.'}</Text>
                 </View>
                 <Pressable style={styles.nearbyEmptyAction} onPress={() => openExplorer()}><Text style={styles.nearbyEmptyActionText}>Explorer l’annuaire</Text><WebIcon name="arrow-forward" size={15} color={COLORS.gold} /></Pressable>
               </View>
@@ -622,9 +639,6 @@ export default function WebDiscoveryHome() {
         </View>
       </ScrollView>
 
-      {notice ? (
-        <View style={styles.notice} accessibilityRole="alert"><WebIcon name="information-circle-outline" size={18} color="#EAB02F" /><Text style={styles.noticeText}>{notice}</Text></View>
-      ) : null}
     </View>
   );
 }
@@ -751,6 +765,7 @@ const styles = StyleSheet.create({
   placeName: { color: COLORS.ink, fontFamily: BrandFonts.display, fontSize: 16 },
   placeAddress: { marginTop: 5, color: COLORS.muted, fontSize: 10 },
   placeDistance: { marginTop: 8, color: COLORS.goldText, fontSize: 10, fontWeight: '800' },
+  nearbyStatusText: { marginTop: 14, color: COLORS.ink, fontSize: 12, lineHeight: 18, fontWeight: '700' },
   nearbyEmpty: { marginTop: 22, padding: 18, flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 10, borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.card },
   nearbyEmptyCompact: { flexDirection: 'column', alignItems: 'flex-start' },
   nearbyEmptyIcon: { width: 43, height: 43, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: '#F3E7CA' },

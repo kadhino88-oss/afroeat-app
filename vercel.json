@@ -87,7 +87,8 @@
   ],
   "git": {
     "deploymentEnabled": {
-      "livraison/afroeat-idempotence-live-20261228": false
+      "livraison/afroeat-idempotence-live-20261228": false,
+      "livraison/afroeat-ux-final-20261228": false
     }
   }
 }

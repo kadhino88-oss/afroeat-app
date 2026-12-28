@@ -566,6 +566,7 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
   const [allDishes, setAllDishes] = useState([]);
   const [loading, setLoading] = useState(true);
   const [publicPlacesLoading, setPublicPlacesLoading] = useState(false);
+  const [publicPlacesProblem, setPublicPlacesProblem] = useState('');
   const [needsLocationPermission, setNeedsLocationPermission] = useState(false);
   const [usingDefaultArea, setUsingDefaultArea] = useState(false);
   const [selectedDistance, setSelectedDistance] = useState(DEFAULT_NEARBY_RADIUS);
@@ -607,6 +608,8 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
   useEffect(() => { tokenRef.current = token; }, [token]);
   const restaurantsRequestId = useRef(0);
   const publicPlacesRequestId = useRef(0);
+  const selectedDistanceRef = useRef(selectedDistance);
+  const radiusWriteRef = useRef(Promise.resolve());
   const searchCoordinatesRequest = useRef(null);
 
   const getSearchCoordinates = useCallback(async () => {
@@ -628,6 +631,7 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
   const loadPublicPlaces = useCallback(async (radiusOverride = null) => {
     const requestId = ++publicPlacesRequestId.current;
     setPublicPlacesLoading(true);
+    setPublicPlacesProblem('');
 
     try {
       const radiusKm = normalizeNearbyRadius(
@@ -648,6 +652,7 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
       });
       if (requestId !== publicPlacesRequestId.current) return;
       setExpandedRadius(payload?.expanded ? payload.effectiveRadius : null);
+      setPublicPlacesProblem(payload?.directoryPartial ? 'partial' : '');
 
       const foundPlaces = [
         ...(Array.isArray(payload?.restaurants) ? payload.restaurants : []).map((item) =>
@@ -666,6 +671,10 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
 
       setPublicPlaces(foundPlaces);
     } catch (error) {
+      if (requestId !== publicPlacesRequestId.current) return;
+      setPublicPlaces([]);
+      setExpandedRadius(null);
+      setPublicPlacesProblem('unavailable');
       console.log('Commerces africains publics indisponibles :', error);
     } finally {
       if (requestId === publicPlacesRequestId.current) {
@@ -1072,19 +1081,26 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
     await Promise.all([loadRestaurants(true), loadPublicPlaces()]);
   }, [loadPublicPlaces, loadRestaurants]);
 
+  useEffect(() => { selectedDistanceRef.current = selectedDistance; }, [selectedDistance]);
   const handleDistanceChange = useCallback(async (radiusKm) => {
-    if (radiusKm === selectedDistance) return;
-
+    if (radiusKm === selectedDistanceRef.current) return;
     const safeRadius = normalizeNearbyRadius(radiusKm);
+    selectedDistanceRef.current = safeRadius;
+    // Invalidate previous responses before any asynchronous storage write.
+    restaurantsRequestId.current++;
+    publicPlacesRequestId.current++;
     setSelectedDistance(safeRadius);
     setRestaurants([]);
     setPublicPlaces([]);
-    await saveNearbyRadius(safeRadius);
+    setExpandedRadius(null);
+    setPublicPlacesProblem('');
+    radiusWriteRef.current = radiusWriteRef.current.then(() => saveNearbyRadius(safeRadius)).catch(() => {});
     await Promise.all([
       loadRestaurants(true, safeRadius),
       loadPublicPlaces(safeRadius),
+      radiusWriteRef.current,
     ]);
-  }, [loadPublicPlaces, loadRestaurants, selectedDistance]);
+  }, [loadPublicPlaces, loadRestaurants]);
 
   const handleEnableNearbySearch = useCallback(async () => {
     try {
@@ -1367,6 +1383,15 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
           </Text>
         </View>
 
+        {!!publicPlacesProblem && !publicPlacesLoading && !partnersOnly && (
+          <View style={styles.errorCard} accessibilityLiveRegion="polite">
+            <Ionicons name="information-circle-outline" size={18} color="#C8331A" />
+            <Text style={styles.errorText}>{t(publicPlacesProblem === 'partial' ? 'explore.directoryPartialText' : 'explore.directoryUnavailableText')}</Text>
+            <Pressable accessibilityRole="button" onPress={handleRetry} style={styles.locationNoticeButton}>
+              <Text style={styles.locationNoticeButtonText}>{t('explore.retry')}</Text>
+            </Pressable>
+          </View>
+        )}
         {!!errorMessage && !loading && (
           <View style={styles.errorCard}>
             <Ionicons name="warning-outline" size={18} color="#C8331A" />
@@ -1381,6 +1406,7 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
     displayAvatar,
     displayName,
     handleDistanceChange,
+    handleRetry,
     errorMessage,
     expandedRadius,
     getDishCurrency,
@@ -1394,6 +1420,7 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
     openOnly,
     partnersOnly,
     publicPlacesLoading,
+    publicPlacesProblem,
     query,
     resultCount,
     selectedDistance,
@@ -1583,12 +1610,12 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
                 color="#EAB02F"
               />
               <Text style={styles.emptyTitle}>
-                {showEmptySearchState
+                {!partnersOnly && publicPlacesProblem ? t(publicPlacesProblem === 'partial' ? 'explore.directoryPartialTitle' : 'explore.directoryUnavailableTitle') : showEmptySearchState
                   ? t('explore.noResultsTitle')
                   : t('explore.noRestaurantsTitle')}
               </Text>
               <Text style={styles.emptyText}>
-                {showEmptySearchState
+                {!partnersOnly && publicPlacesProblem ? t(publicPlacesProblem === 'partial' ? 'explore.directoryPartialText' : 'explore.directoryUnavailableText') : showEmptySearchState
                   ? t('explore.noResultsText')
                   : t('explore.noRestaurantsText')}
               </Text>
@@ -1598,10 +1625,10 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
                   styles.resetButton,
                   pressed && styles.filterChipPressed,
                 ]}
-                onPress={showEmptySearchState ? handleResetFilters : handleRetry}
+                onPress={showEmptySearchState && !publicPlacesProblem ? handleResetFilters : handleRetry}
               >
                 <Text style={styles.resetButtonText}>
-                  {showEmptySearchState ? t('explore.reset') : t('explore.retry')}
+                  {showEmptySearchState && !publicPlacesProblem ? t('explore.reset') : t('explore.retry')}
                 </Text>
               </Pressable>
             </View>

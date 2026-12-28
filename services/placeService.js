@@ -63,6 +63,7 @@ export const getNearbyPlaces = async (params) => {
     businesses: [...list(places?.businesses), ...list(groceries?.businesses)],
     total: Number(places?.total || 0) + Number(groceries?.total || 0),
     hasMore: Boolean(places?.hasMore || groceries?.hasMore),
+    directoryPartial: placesResult.status === 'rejected' || groceriesResult.status === 'rejected',
   };
 };
 
@@ -92,7 +93,7 @@ export const getNearbyPlacesAdaptive = async (params, minResults = MIN_ADAPTIVE_
   for (const radius of radii) {
     payload = await getNearbyPlaces({ ...params, radius });
     usedRadius = radius;
-    if (countPlaces(payload) >= minResults) break;
+    if (payload.directoryPartial || countPlaces(payload) >= minResults) break;
   }
 
   return { ...payload, effectiveRadius: usedRadius, expanded: usedRadius > requested };

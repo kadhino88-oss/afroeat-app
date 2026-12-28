@@ -40,7 +40,7 @@ test('Accueil et Explorer privilégient le catalogue, la vitrine publique évite
   const landing = fs.readFileSync('app/index.web.js', 'utf8');
   assert.equal((home.match(/mergeCatalogPlaces\(partners, publicPlaces\)/g) || []).length, 2);
   assert.match(explore, /mergeCatalogPlaces\(categoryRestaurants \?\? restaurants, publicPlaces\)/);
-  assert.match(landing, /setNearby\(uniqueDirectoryPlaces\(places\)\)/);
+  assert.match(landing, /places:\s*uniqueDirectoryPlaces\(places\)/);
 });
 
 test('frais et délais de livraison masqués pendant la vérification, la fermeture ou une erreur API', async () => {
