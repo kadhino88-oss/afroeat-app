@@ -5,6 +5,7 @@ const { readFileSync } = require('node:fs');
 const path = require('node:path');
 
 const clientSource = readFileSync(path.join(__dirname,'../services/apiClient.js'),'utf8');
+const recoverySource = readFileSync(path.join(__dirname,'../services/orderRecovery.cjs'),'utf8');
 const orderSource = readFileSync(path.join(__dirname,'../services/orderService.js'),'utf8');
 const authSource = readFileSync(path.join(__dirname,'../services/apiAuthPolicy.js'),'utf8');
 // Only the local fixture deadline is enlarged; production timeouts are unchanged.
@@ -132,19 +133,20 @@ test('double clic et réponse perdue : la reprise retrouve un seul enregistremen
   const orderModule = await import(asData(orderSource
     .replace("'@react-native-async-storage/async-storage'",JSON.stringify(storage))
     .replace("'./apiClient'",JSON.stringify(clientModule))
+    .replace("'./orderRecovery.cjs'",JSON.stringify(asData('const module={exports:{}};\n'+recoverySource+'\nexport default module.exports;')))
     .replace("import { API_ENDPOINTS } from '../constants/api';",
       "const API_ENDPOINTS = { orders: { create: '/recette/commandes' } };")));
   const payload = {
     restaurant:'b'.repeat(24), fulfillment:'pickup', items:[{menuItem:'c'.repeat(24),quantity:1}],
   };
   const first = await Promise.allSettled([
-    orderModule.createOrder(payload,'jeton-factice'),
-    orderModule.createOrder(payload,'jeton-factice'),
+    orderModule.createOrder(payload,'jeton-factice','a'.repeat(24)),
+    orderModule.createOrder(payload,'jeton-factice','a'.repeat(24)),
   ]);
   assert.deepEqual(first.map(outcome=>outcome.status),['rejected','rejected']);
   assert.equal(calls.length,1);
   assert.equal(fakeOrders.size,1);
-  const retry = await orderModule.createOrder(payload,'jeton-factice');
+  const retry = await orderModule.createOrder(payload,'jeton-factice','a'.repeat(24));
   assert.equal(retry.order._id,id);
   assert.equal(calls.length,2);
   assert.equal(fakeOrders.size,1);

@@ -3,6 +3,7 @@
 // Pure session helpers for AuthContext (no React Native imports, testable in node).
 
 const APP_STORAGE_PREFIX = '@afroeat';
+const {parseStorageKey,isValidStoredRecoveryEntry} = require('./orderRecovery.cjs');
 // Device preferences that are not tied to an account survive logout.
 const PRESERVED_STORAGE_KEYS = ['@afroeat_language'];
 
@@ -14,20 +15,27 @@ const FALLBACK_SESSION_KEYS = [
   '@afroeat_cart_v2',
 ];
 
-const selectAppStorageKeys = (keys) =>
+const selectAppStorageKeys = (keys, {preserveRecovery=true}={}) =>
   (Array.isArray(keys) ? keys : []).filter(
     (key) =>
       typeof key === 'string' &&
       key.startsWith(APP_STORAGE_PREFIX) &&
-      !PRESERVED_STORAGE_KEYS.includes(key)
+      !PRESERVED_STORAGE_KEYS.includes(key) && (!preserveRecovery || !parseStorageKey(key))
   );
 
-// Removes every account-related app key (session, cart, notification inbox, pending orders…).
-const clearAppStorage = async (storage) => {
+// Removes account data; preserves only opaque recovery records on ordinary logout.
+const clearAppStorage = async (storage, {preserveRecovery=true}={}) => {
   let keys = FALLBACK_SESSION_KEYS;
   try {
     const all = await storage.getAllKeys();
-    keys = Array.from(new Set([...FALLBACK_SESSION_KEYS, ...selectAppStorageKeys(all)]));
+    keys = Array.from(new Set([...FALLBACK_SESSION_KEYS, ...selectAppStorageKeys(all,{preserveRecovery})]));
+    if (preserveRecovery) {
+      for (const k of Array.isArray(all)?all:[]) {
+        if (!parseStorageKey(k)) continue;
+        try { if (!isValidStoredRecoveryEntry(k, await storage.getItem(k))) keys.push(k); }
+        catch { /* Unreadable recognized key retained, no blind delete. */ }
+      }
+    }
   } catch {
     // keep the static fallback list
   }

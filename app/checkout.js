@@ -22,7 +22,7 @@ import { useAuth } from '../context/AuthContext';
 import { API_ENDPOINTS } from '../constants/api';
 import { apiGet } from '../services/apiClient';
 import { readMarketplaceCommerceStatus, restaurantCommerceStatusEndpoint } from '../services/marketplaceCommerce';
-import { createOrder, getOrderQuote } from '../services/orderService';
+import { createOrder, getOrderQuote, retirePendingOrder } from '../services/orderService';
 import { getMinimumOrderShortfall } from '../services/minimumOrder';
 import { useTranslation } from 'react-i18next';
 import { listMyAddresses, saveMyAddress, removeMyAddress } from '../services/userService';
@@ -569,7 +569,7 @@ export default function CheckoutScreen() {
         notes: '',
       };
 
-      const response = await createOrder(payload, token);
+      const response = await createOrder(payload, token, user?._id);
       const createdOrder = response?.order || response?.data?.order || response?.data || response;
       const orderId = getOrderIdFromResponse(response);
 
@@ -577,6 +577,12 @@ export default function CheckoutScreen() {
         throw new Error(
           'La commande a été créée, mais son identifiant est introuvable. Vérifie tes commandes avant de réessayer.'
         );
+      }
+
+      if (response?.duplicate === true && (createdOrder?.status !== 'En attente' || createdOrder?.paymentStatus !== 'Non payé')) {
+        await retirePendingOrder(orderId, user?._id, token);
+        router.replace(`/order/${orderId}`);
+        return;
       }
 
       const serverAmount = Number(
@@ -610,6 +616,15 @@ export default function CheckoutScreen() {
 
       return;
     } catch (error) {
+      if (error?.data?.code === 'IDEMPOTENCY_KEY_REUSED' || error?.code === 'ORDER_INTENT_IN_FLIGHT' || error?.code === 'ORDER_RECOVERY_STORAGE_UNAVAILABLE') {
+        const existingId = String(error?.data?.existingOrderId || '');
+        const path = /^[a-f0-9]{24}$/i.test(existingId) ? '/order/' + existingId : '/(tabs)/orders';
+        Alert.alert(t('checkout.alertOrderFailedTitle'), error.message, [
+          { text: t('common.cancel', { defaultValue: 'Fermer' }), style: 'cancel' },
+          { text: t('order.viewMyOrders'), onPress: () => router.push(path) },
+        ]);
+        return;
+      }
       if (error?.data?.code === 'QUOTE_CHANGED') {
         try {
           const refreshedQuote = await getOrderQuote(
@@ -687,6 +702,7 @@ export default function CheckoutScreen() {
     restaurantId,
     t,
     token,
+    user?._id,
   ]);
 
   if (!orderingOpen) {

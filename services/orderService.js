@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { apiGet, apiPost, apiPut } from './apiClient';
 import { API_ENDPOINTS } from '../constants/api';
+import orderRecovery from './orderRecovery.cjs';
 
 /**
  * =========================================================
@@ -258,37 +259,56 @@ const fingerprintPayload = (payload) => {
   return (hash >>> 0).toString(16);
 };
 
-const getOrCreateIdempotencyKey = async (payload) => {
-  const storageKey = `@afroeat/pending-order:${fingerprintPayload(payload)}`;
-  let key = null;
-  try {
-    key = await AsyncStorage.getItem(storageKey);
-    if (!key) {
-      key = `afroeat-${Date.now()}-${Math.random().toString(36).slice(2, 14)}`;
-      await AsyncStorage.setItem(storageKey, key);
-    }
-  } catch {
-    // If local persistence is unavailable, the in-flight request guard below
-    // still prevents duplicate requests during the current app session.
-    key = `afroeat-${Date.now()}-${Math.random().toString(36).slice(2, 14)}`;
-  }
-  return { key, storageKey };
-};
+const getOrCreateIdempotencyKey = async (payload, clientId) =>
+  orderRecovery.prepareRecovery(AsyncStorage, clientId, fingerprintPayload(payload));
 
 // Prevent two rapid taps from racing through AsyncStorage and receiving two
 // different idempotency keys for the same checkout payload.
+// Keep the persisted v1 key until the order is resolved: changing its format
+// could lose a previously created order. Compare complete intent in memory.
+const semanticFingerprintPayload = (payload) => JSON.stringify({
+  restaurant: String(payload?.restaurant || '').trim(),
+  items: normalizeArray(payload?.items).map(item => ({
+    menuItem: String(item?.menuItem || '').trim(), quantity: Number(item?.quantity || 0),
+    notes: normalizeText(item?.notes).slice(0, 300),
+  })),
+  deliveryAddress: normalizeText(payload?.deliveryAddress),
+  notes: normalizeText(payload?.notes).slice(0, 500),
+  fulfillment: payload?.fulfillment === 'pickup' ? 'pickup' : 'delivery',
+  scheduledFor: payload?.scheduledFor ?? null,
+  tipAmount: Number(payload?.tipAmount ?? 0),
+  promoCode: String(payload?.promoCode || '').trim().toUpperCase(),
+  ageConfirmed: payload?.ageConfirmed === true || payload?.ageConfirmed === 'true',
+  donationAmount: Number(payload?.donationAmount ?? 0),
+  quotedTotal: payload?.quotedTotal == null ? null : Number(payload.quotedTotal),
+  quotedCurrency: payload?.quotedTotal == null ? '' : String(payload?.quotedCurrency || '').trim().toUpperCase(),
+  customerLocation: payload?.customerLocation ?? null,
+});
+
 const inFlightOrderRequests = new Map();
 
-export const createOrder = async (payload, token) => {
+export const createOrder = async (payload, token, clientId) => {
   const endpoint = ensureEndpoint(API_ENDPOINTS?.orders?.create, 'orders.create');
   const storageKey = `@afroeat/pending-order:${fingerprintPayload(payload)}`;
 
-  if (inFlightOrderRequests.has(storageKey)) {
-    return inFlightOrderRequests.get(storageKey);
+  const semanticFingerprint = semanticFingerprintPayload(payload);
+  // A session switch must never receive another account's pending response.
+  // This token comparison is in-memory only, never persisted or logged.
+  const authScope = typeof token === 'string' ? token.trim()
+    : token && typeof token === 'object'
+      ? String(token?.token || token?.accessToken || token?.access_token || token?.jwt || '').trim() : '';
+  if (!authScope) throw Object.assign(new Error('Reconnecte-toi pour sécuriser la reprise de cette commande.'), {code:'ORDER_RECOVERY_STORAGE_UNAVAILABLE'});
+  const pending = inFlightOrderRequests.get(storageKey);
+  if (pending) {
+    if (!authScope || pending.semanticFingerprint !== semanticFingerprint || pending.authScope !== authScope) {
+      throw Object.assign(new Error('Une commande similaire est en cours. Consulte tes commandes avant de réessayer.'), { code: 'ORDER_INTENT_IN_FLIGHT' });
+    }
+    return pending.promise;
   }
 
   const requestPromise = (async () => {
-    const { key } = await getOrCreateIdempotencyKey(payload);
+    const prepared = await getOrCreateIdempotencyKey(payload, clientId);
+    const { key } = prepared;
 
     // Keep the key if the request fails or the response cannot be identified.
     // A retry can then recover the original order instead of creating a duplicate.
@@ -306,6 +326,8 @@ export const createOrder = async (payload, token) => {
       );
     }
 
+    await orderRecovery.bindRecovery(AsyncStorage, prepared, order);
+
     // Keep the idempotency key until the payment/order flow is completed.
     // If the app loses the response or the user returns to checkout, a second
     // submit with the same cart must recover the original order, not create a
@@ -318,33 +340,28 @@ export const createOrder = async (payload, token) => {
     };
   })();
 
-  inFlightOrderRequests.set(storageKey, requestPromise);
+  inFlightOrderRequests.set(storageKey, { semanticFingerprint, authScope, promise: requestPromise });
   try {
     return await requestPromise;
   } finally {
-    if (inFlightOrderRequests.get(storageKey) === requestPromise) {
+    if (inFlightOrderRequests.get(storageKey)?.promise === requestPromise) {
       inFlightOrderRequests.delete(storageKey);
     }
   }
 };
 
 /**
- * Clear local idempotency keys only after the server has accepted the order's
- * payment method (Stripe confirmation or cash-on-delivery acceptance). This
- * allows a later, intentional purchase with the same cart to create a new order.
+ * Retire only an exact mapped order after fresh server-confirmed payment.
  */
-export const clearPendingOrderKeys = async () => {
+export const retirePendingOrder = async (orderId, clientId, token) => {
   try {
-    const keys = await AsyncStorage.getAllKeys();
-    const pendingKeys = normalizeArray(keys).filter((key) =>
-      String(key).startsWith('@afroeat/pending-order:')
-    );
-    if (pendingKeys.length) await AsyncStorage.multiRemove(pendingKeys);
-    return pendingKeys.length;
-  } catch {
-    // Cleanup failure must not turn a confirmed payment into a reported failure.
-    return 0;
-  }
+    if (!/^[a-f0-9]{24}$/i.test(String(orderId || '')) || !/^[a-f0-9]{24}$/i.test(String(clientId || '')) || !token) return 0;
+    const order = await getOrderById(orderId, token);
+    return await orderRecovery.retireRecovery(AsyncStorage, {
+      clientId, orderId, order,
+      isBusy: (hash) => inFlightOrderRequests.has(`@afroeat/pending-order:${hash}`),
+    });
+  } catch { return 0; }
 };
 
 export const getOrderQuote = async (payload, token) => {

@@ -6,11 +6,11 @@ import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
 import { apiPost } from '../../services/apiClient';
 import { API_ENDPOINTS } from '../../constants/api';
-import { clearPendingOrderKeys } from '../../services/orderService';
+import { retirePendingOrder } from '../../services/orderService';
 
 export default function PaymentSuccessScreen() {
   const params = useLocalSearchParams();
-  const { token, loading: authLoading } = useAuth() || {};
+  const { token, user, loading: authLoading } = useAuth() || {};
   const { clearCart } = useCart() || {};
   const orderId = String(params?.orderId || '').trim();
   const sessionId = String(params?.session_id || params?.sessionId || '').trim();
@@ -45,7 +45,7 @@ export default function PaymentSuccessScreen() {
           }
           try {
             if (typeof clearCart === 'function') await Promise.resolve(clearCart());
-            await clearPendingOrderKeys();
+            await retirePendingOrder(orderId, user?._id, token);
           } catch {
             // Cart/key cleanup must never override the server-confirmed payment.
           }
@@ -65,7 +65,7 @@ export default function PaymentSuccessScreen() {
       active = false;
       clearTimeout(timer);
     };
-  }, [authLoading, token, orderId, sessionId, clearCart]);
+  }, [authLoading, token, orderId, sessionId, clearCart, user?._id]);
 
   return (
     <View style={styles.container}>

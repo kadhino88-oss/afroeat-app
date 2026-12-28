@@ -479,7 +479,7 @@ export function AuthProvider({ children }) {
    */
   const clearAllLocalAppData = useCallback(async () => {
     try {
-      await clearAppStorage(AsyncStorage);
+      await clearAppStorage(AsyncStorage, {preserveRecovery:false});
       resetLocalState();
       return true;
     } catch (error) {
