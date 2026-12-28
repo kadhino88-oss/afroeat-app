@@ -172,8 +172,9 @@ const styles = StyleSheet.create({
   tabBar: {
     backgroundColor: '#FFFFFF',
     borderTopWidth: 0,
-    height: Platform.OS === 'ios' ? 84 : 70,
-    paddingBottom: Platform.OS === 'ios' ? 18 : 10,
+    // React Navigation computes tab bar height and bottom padding from
+    // the device's actual safe-area inset. Fixed values override those
+    // calculations and put labels behind the Android gesture bar.
     paddingTop: 8,
     elevation: 16,
     shadowColor: '#000000',
