@@ -2401,7 +2401,8 @@
     "noticeBody": "Check the customer’s ID on delivery. Do not hand over alcohol to anyone underage or intoxicated."
   },
   "menu": {
-    "illustrationPhoto": "Illustrative photo"
+    "illustrationPhoto": "Illustrative photo",
+    "illustrationNotice": "Some images are illustrative."
   },
   "review": {
     "title": "Your review matters",

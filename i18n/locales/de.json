@@ -2401,7 +2401,8 @@
     "noticeBody": "Prüfen Sie bei der Übergabe den Ausweis der Kundin bzw. des Kunden. Keine Abgabe von Alkohol an Minderjährige oder Betrunkene."
   },
   "menu": {
-    "illustrationPhoto": "Beispielfoto"
+    "illustrationPhoto": "Beispielfoto",
+    "illustrationNotice": "Einige Bilder dienen der Veranschaulichung."
   },
   "review": {
     "title": "Ihre Meinung zählt",

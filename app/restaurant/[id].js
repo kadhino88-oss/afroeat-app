@@ -760,11 +760,6 @@ export default function RestaurantScreen() {
                 source={itemImageSource}
                 style={[styles.itemImage, IS_WEB && styles.webItemImage, styles.itemImageInWrap]}
               />
-              {item.imageIsIllustration ? (
-                <Text style={styles.illustrationLabel} numberOfLines={1}>
-                  {t('menu.illustrationPhoto')}
-                </Text>
-              ) : null}
             </View>
 
             <View style={styles.textContent}>
@@ -1087,6 +1082,11 @@ export default function RestaurantScreen() {
             <RestaurantReviews restaurantId={restaurant._id} />
 
             <Text style={styles.menuSectionTitle}>{t('restaurant.menu')}</Text>
+            {filteredMenu.some(item => item?.imageIsIllustration === true) ? (
+              <Text style={styles.menuIllustrationNotice}>
+                {t('menu.illustrationNotice')}
+              </Text>
+            ) : null}
 
             <View style={styles.menuSearchBox}>
               <Ionicons name="search-outline" size={18} color="#606D5D" />
@@ -1467,6 +1467,13 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
 
+  menuIllustrationNotice: {
+    color: '#475647',
+    fontSize: 12,
+    lineHeight: 18,
+    marginBottom: 8,
+  },
+
   menuSearchBox: {
     minHeight: 48,
     flexDirection: 'row',
@@ -1565,20 +1572,6 @@ const styles = StyleSheet.create({
   itemImageWrap: { position: 'relative', alignSelf: 'flex-start', marginRight: 12 },
   webItemImageWrap: { marginRight: 16 },
   itemImageInWrap: { marginRight: 0 },
-  illustrationLabel: {
-    position: 'absolute',
-    left: 4,
-    right: 4,
-    bottom: 4,
-    paddingHorizontal: 4,
-    paddingVertical: 2,
-    borderRadius: 6,
-    backgroundColor: 'rgba(13, 28, 17, 0.62)',
-    color: '#FFFFFF',
-    fontSize: 9,
-    fontWeight: '700',
-    textAlign: 'center',
-  },
   itemImage: {
     width: 78,
     height: 78,

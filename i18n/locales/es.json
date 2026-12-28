@@ -2401,7 +2401,8 @@
     "noticeBody": "Verifique el documento de identidad del cliente en la entrega. No entregue alcohol a menores ni a personas ebrias."
   },
   "menu": {
-    "illustrationPhoto": "Foto ilustrativa"
+    "illustrationPhoto": "Foto ilustrativa",
+    "illustrationNotice": "Algunas imágenes son ilustrativas."
   },
   "review": {
     "title": "Su opinión cuenta",

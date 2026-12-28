@@ -71,7 +71,7 @@ check('components/PlaceCover.js',/onLoad=\{\(\) => setImageLoaded\(true\)\}/);
 check('components/OwnImage.js',/transition=\{Platform.OS === 'web' \? 0 : 160\}/);
 check('app/(tabs)/index.js',/const showDelivery = !isPublicListing && canOrderAtRestaurant/);
 check('app/(tabs)/explore.js',/accessibilityLabel=\{t\('explore\.openRestaurant'/);
-check('app/restaurant/[id].js',/item\.imageIsIllustration \?/);
+check('app/restaurant/[id].js',/filteredMenu\.some\(item => item\?\.imageIsIllustration === true\)/);
 check('app/cart.js',/item\?\.imageIsIllustration === true/);
 check('app/(tabs)/index.js',/dish\.imageIsIllustration === true/);
 check('app/(tabs)/explore.js',/item\?\.imageIsIllustration === true/);
