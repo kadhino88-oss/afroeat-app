@@ -1,3 +1,4 @@
+import ListingCommerceBand from '../../components/ListingCommerceBand';
 import React, { useMemo } from 'react';
 import {
   Linking,
@@ -124,6 +125,7 @@ export default function PublicPlaceScreen() {
           <Text style={styles.heroCaption}>{t('publicPlace.publicListing')}</Text>
         </View>
 
+        <ListingCommerceBand status="unavailable" place={place} directory />
         <View style={styles.infoCard}>
           <Text style={styles.sectionTitle}>{t('publicPlace.about')}</Text>
           {!!place.cuisine && (

@@ -1,4 +1,12 @@
 {
+    "listingCommerce": {
+      "partnerTitle": "AfroEat partner",
+      "orderAction": "Online ordering available",
+      "referenceTitle": "Listed business",
+      "referenceAction": "Online ordering unavailable",
+      "testTitle": "Test partner",
+      "testAction": "Test ordering available"
+    },
   "common": {
     "retry": "Retry",
     "seeAll": "See all",

@@ -1,4 +1,12 @@
 {
+    "listingCommerce": {
+      "partnerTitle": "Socio de AfroEat",
+      "orderAction": "Pedido en línea disponible",
+      "referenceTitle": "Establecimiento registrado",
+      "referenceAction": "Pedido en línea no disponible",
+      "testTitle": "Socio de prueba",
+      "testAction": "Pedidos de prueba disponibles"
+    },
   "common": {
     "retry": "Reintentar",
     "seeAll": "Ver todo",

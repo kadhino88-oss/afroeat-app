@@ -1,4 +1,12 @@
 {
+    "listingCommerce": {
+      "partnerTitle": "Partner AfroEat",
+      "orderAction": "Ordini online disponibili",
+      "referenceTitle": "Attività in elenco",
+      "referenceAction": "Ordini online non disponibili",
+      "testTitle": "Partner di test",
+      "testAction": "Ordini di test disponibili"
+    },
   "common": {
     "retry": "Riprova",
     "seeAll": "Vedi tutto",

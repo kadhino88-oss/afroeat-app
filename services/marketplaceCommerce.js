@@ -31,8 +31,25 @@ export function restaurantCommerceStatusEndpoint(base, restaurantId) {
   const id = String(restaurantId ?? '').trim();
   return /^[a-f0-9]{24}$/i.test(id) ? base + '?restaurantId=' + encodeURIComponent(id) : null;
 }
+function hasVerifiedOrderingEligibility(status, restaurant) {
+  return status === 'open' && restaurant?.onlineOrderingEligible === true &&
+    restaurant?.isPublicListing !== true && !['openstreetmap', 'public-directory'].includes(restaurant?.source) &&
+    restaurant?.isDemo !== true && restaurant?.isDemoMenu !== true;
+}
 export function canOrderAtRestaurant(status, restaurant) {
-  return status === 'open' && restaurant?.isOpen === true && restaurant?.onlineOrderingEligible === true;
+  return hasVerifiedOrderingEligibility(status, restaurant) && restaurant?.isOpen === true;
+}
+
+// The public eligibility field is withheld when commerce is disabled. A
+// reference-only entry is not proof that a restaurant is or is not affiliated.
+export function getListingCommerce(status, place, directory = false, testBuild = isTestCommerceBuild()) {
+  const partner = !directory && hasVerifiedOrderingEligibility(status, place);
+  const available = partner && place?.isOpen === true;
+  return {
+    available,
+    titleKey: partner ? (testBuild ? 'listingCommerce.testTitle' : 'listingCommerce.partnerTitle') : 'listingCommerce.referenceTitle',
+    actionKey: available ? (testBuild ? 'listingCommerce.testAction' : 'listingCommerce.orderAction') : 'listingCommerce.referenceAction',
+  };
 }
 
 // A draft cart is local planning only: no order, reservation, price guarantee

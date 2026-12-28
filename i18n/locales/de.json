@@ -1,4 +1,12 @@
 {
+    "listingCommerce": {
+      "partnerTitle": "AfroEat-Partner",
+      "orderAction": "Online-Bestellung verfügbar",
+      "referenceTitle": "Verzeichniseintrag",
+      "referenceAction": "Online-Bestellung nicht verfügbar",
+      "testTitle": "Testpartner",
+      "testAction": "Testbestellungen verfügbar"
+    },
   "common": {
     "retry": "Erneut versuchen",
     "seeAll": "Alle anzeigen",

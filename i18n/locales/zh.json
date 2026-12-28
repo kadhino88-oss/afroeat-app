@@ -1,4 +1,12 @@
 {
+    "listingCommerce": {
+      "partnerTitle": "AfroEat 合作商家",
+      "orderAction": "可在线点单",
+      "referenceTitle": "名录商家",
+      "referenceAction": "暂不可在线点单",
+      "testTitle": "测试合作商家",
+      "testAction": "可测试点单"
+    },
   "common": {
     "retry": "重试",
     "seeAll": "查看全部",

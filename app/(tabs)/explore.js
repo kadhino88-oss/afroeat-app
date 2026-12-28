@@ -19,6 +19,9 @@ import * as Location from 'expo-location';
 import FadeInView from '../../components/FadeInView';
 import HomeHeader from '../../components/HomeHeader';
 import PlaceCover from '../../components/PlaceCover';
+import ListingCommerceBand from '../../components/ListingCommerceBand';
+import useMarketplaceCommerce from '../../hooks/use-marketplace-commerce';
+import { canOrderAtRestaurant, getListingCommerce } from '../../services/marketplaceCommerce';
 import ownMedia from '../../services/ownMedia.cjs';
 import { restaurantLogo } from '../../services/merchantBrand';
 import OwnImage from '../../components/OwnImage';
@@ -196,7 +199,7 @@ const FILTER_SLUG_BY_LABEL = {
 };
 
 const isPublicDirectoryPlace = (item) =>
-  item?.source === 'openstreetmap' || item?.source === 'public-directory';
+  item?.isPublicListing === true || item?.source === 'openstreetmap' || item?.source === 'public-directory';
 
 const getPublicPlaceTypeLabel = (category, t) => {
   const keyByCategory = {
@@ -454,7 +457,7 @@ const normalizeRestaurant = (item = {}) => {
     image,
     coverImage,
     isFeatured: normalizeBoolean(item?.isFeatured, false),
-    isOpen: normalizeBoolean(item?.isOpen, false),
+    isOpen: typeof item?.isOpen === 'boolean' ? item.isOpen : null,
     rating: clampRating(item?.ratingAverage ?? item?.rating),
     ratingCount: normalizeNumber(item?.ratingCount, 0),
     deliveryTimeMinutes: normalizeDeliveryTimeValue(
@@ -601,6 +604,7 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
 
     return null;
   }, [authLoading, isAuthenticated, currentRole]);
+  const commerceStatus = useMarketplaceCommerce(!redirectPath);
 
   /**
    * =========================================================
@@ -890,7 +894,11 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
         return matchesQuery && matchesFilter && matchesAvailability && matchesPartner;
       })
       .sort((a, b) => {
-        // Toujours afficher les véritables partenaires avant l'annuaire public.
+        // Priorité transactionnelle uniquement si confirmée par le serveur.
+        const aOrder = Number(canOrderAtRestaurant(commerceStatus, a));
+        const bOrder = Number(canOrderAtRestaurant(commerceStatus, b));
+        if (aOrder !== bOrder) return bOrder - aOrder;
+        // Les fiches de catalogue précèdent les références d'annuaire.
         const aDirectory = Number(isPublicDirectoryPlace(a));
         const bDirectory = Number(isPublicDirectoryPlace(b));
         if (aDirectory !== bDirectory) return aDirectory - bDirectory;
@@ -914,7 +922,7 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
         const bDistance = Number.isFinite(b?.distanceKm) ? b.distanceKm : Infinity;
         return aDistance - bDistance;
       });
-  }, [directoryItems, query, activeFilter, openOnly, partnersOnly, t]);
+  }, [directoryItems, query, activeFilter, openOnly, partnersOnly, commerceStatus, t]);
 
   const matchingDishes = useMemo(() => {
     const normalizedQuery = normalizeSearch(query);
@@ -1456,11 +1464,13 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
   const renderRestaurant = useCallback(
     ({ item }) => {
       const isPublicPlace = isPublicDirectoryPlace(item);
-      const isOpen = !isPublicPlace && item?.isOpen !== false;
+      const isOpen = item?.isOpen === true;
+      const hasOpeningStatus = typeof item?.isOpen === 'boolean';
+      const orderAvailable = !isPublicPlace && canOrderAtRestaurant(commerceStatus, item);
       const hasRating = normalizeNumber(item?.ratingCount, 0) > 0;
       const rating = clampRating(item?.rating).toFixed(1);
       // Pas de délai connu : on n'affiche rien plutôt qu'un « indisponible » sur chaque carte.
-      const deliveryTime = formatDeliveryTime(item?.deliveryTimeMinutes, '');
+      const deliveryTime = orderAvailable ? formatDeliveryTime(item?.deliveryTimeMinutes, '') : '';
       const coverSource = ownMedia.merchantCoverSource(item, getRestaurantImageUri(item));
       const placeWithLogo = isPublicPlace ? item : { ...item, logoUrl: restaurantLogo(item) };
       const publicPlaceType = getPublicPlaceTypeLabel(item?.category, t);
@@ -1468,7 +1478,7 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
       return (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={t('explore.openRestaurant', { name: item?.name })}
+          accessibilityLabel={t('explore.openRestaurant', { name: item?.name }) + ', ' + t(getListingCommerce(commerceStatus, item, isPublicPlace).actionKey)}
           style={({ pressed, hovered }) => [
             styles.card,
             IS_WEB && styles.webCard,
@@ -1493,6 +1503,7 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
             ) : null}
           </View>
 
+          <ListingCommerceBand status={commerceStatus} place={item} directory={isPublicPlace} />
           <View style={[styles.cardBody, IS_WEB && styles.webCardBody]}>
             <View style={styles.cardTop}>
               <Text style={styles.cardTitle} numberOfLines={1}>
@@ -1530,7 +1541,7 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
                 <Text style={styles.deliveryTime}>{t('publicPlace.openDetails')}</Text>
               </View>
             ) : <View style={styles.cardFooter}>
-              <View
+              {hasOpeningStatus ? <View
                 style={[
                   styles.statusPill,
                   isOpen ? styles.statusOpen : styles.statusClosed,
@@ -1542,9 +1553,9 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
                     isOpen ? styles.statusTextOpen : styles.statusTextClosed,
                   ]}
                 >
-                  {isOpen ? t('home.open') : t('home.closed')}
+                  {t(isOpen ? 'restaurant.onPremisesOpen' : 'restaurant.onPremisesClosed')}
                 </Text>
-              </View>
+              </View> : null}
 
               {deliveryTime ? <Text style={styles.deliveryTime}>{deliveryTime}</Text> : null}
             </View>}
@@ -1552,7 +1563,7 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
         </Pressable>
       );
     },
-    [columns, handleOpenDirectoryItem, t]
+    [columns, commerceStatus, handleOpenDirectoryItem, t]
   );
   const renderGridItem = useCallback(
     (info) => (

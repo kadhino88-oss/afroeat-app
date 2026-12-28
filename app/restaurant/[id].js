@@ -1,3 +1,4 @@
+import ListingCommerceBand from '../../components/ListingCommerceBand';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
   View,
@@ -204,7 +205,7 @@ const normalizeRestaurant = (data) => {
     address: normalizeText(
       data?.address || data?.location?.address || data?.fullAddress
     ),
-    isOpen: normalizeBoolean(data?.isOpen, false),
+    isOpen: typeof data?.isOpen === 'boolean' ? data.isOpen : null,
     city: normalizeText(data?.city || data?.location?.city),
     country: normalizeText(data?.country || data?.location?.country),
     deliveryFee: normalizeNumber(
@@ -1039,13 +1040,14 @@ export default function RestaurantScreen() {
             </View>
             )}
 
+            <ListingCommerceBand status={commerceStatus} place={restaurant} />
             <View style={styles.infoCard}>
               <View style={styles.metaRow}>
                 <Ionicons name="restaurant-outline" size={16} color="#C8331A" />
                 <Text style={styles.metaText}>
                   {restaurant.cuisine}
                   {restaurant.city ? ` • ${restaurant.city}` : ''}
-                  {` • ${t(restaurant.isOpen ? 'restaurant.onPremisesOpen' : 'restaurant.onPremisesClosed')}`}
+                  {typeof restaurant.isOpen === 'boolean' ? ` • ${t(restaurant.isOpen ? 'restaurant.onPremisesOpen' : 'restaurant.onPremisesClosed')}` : ''}
                 </Text>
               </View>
 
@@ -1068,8 +1070,7 @@ export default function RestaurantScreen() {
                   <Ionicons name="information-circle-outline" size={16} color="#606D5D" />
                   <Text style={styles.metaText} accessibilityLiveRegion="polite">
                     {t(commerceStatus === 'checking' ? 'restaurant.onlineOrderChecking' :
-                      commerceStatus === 'not-yet' || (commerceStatus === 'open' && restaurant.onlineOrderingEligible !== true) ? 'restaurant.onlineOrderComingSoon' :
-                        'restaurant.onlineOrderUnavailable')}
+                      'restaurant.onlineOrderUnavailable')}
                   </Text>
                 </View>
               ) : null}

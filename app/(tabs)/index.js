@@ -35,10 +35,11 @@ import { getAllMenuItems } from '../../services/menuService';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../context/AuthContext';
 import PlaceCover from '../../components/PlaceCover';
+import ListingCommerceBand from '../../components/ListingCommerceBand';
 import ownMedia from '../../services/ownMedia.cjs';
 import { restaurantLogo } from '../../services/merchantBrand';
 import { mergeCatalogPlaces } from '../../services/catalogIdentity';
-import { canOrderAtRestaurant, readMarketplaceCommerceStatus } from '../../services/marketplaceCommerce';
+import { canOrderAtRestaurant, getListingCommerce, readMarketplaceCommerceStatus } from '../../services/marketplaceCommerce';
 import { apiGet } from '../../services/apiClient';
 import { API_ENDPOINTS } from '../../constants/api';
 import OwnImage from '../../components/OwnImage';
@@ -241,10 +242,7 @@ const normalizeRestaurant = (item = {}) => {
     image: normalizeText(item?.image || item?.imageUrl),
     coverImage: normalizeText(item?.coverImage || item?.image || item?.imageUrl),
     logo: isPublicListing ? '' : normalizeText(item?.logo),
-    isOpen:
-      isPublicListing && item?.isOpen == null
-        ? null
-        : normalizeBoolean(item?.isOpen, true),
+    isOpen: typeof item?.isOpen === 'boolean' ? item.isOpen : null,
     isFeatured: normalizeBoolean(item?.isFeatured, false),
     rating: normalizeNumber(item?.ratingAverage ?? item?.rating, 0),
     ratingCount: normalizeNumber(item?.ratingCount, 0),
@@ -758,6 +756,8 @@ export default function HomeScreen() {
     });
 
     return filtered.sort((a, b) => {
+      const orderDifference = Number(canOrderAtRestaurant(commerceStatus, b)) - Number(canOrderAtRestaurant(commerceStatus, a));
+      if (orderDifference) return orderDifference;
       const aOpen = a?.isOpen ? 1 : 0;
       const bOpen = b?.isOpen ? 1 : 0;
 
@@ -785,7 +785,7 @@ export default function HomeScreen() {
 
       return normalizeNumber(b?.rating, 0) - normalizeNumber(a?.rating, 0);
     });
-  }, [restaurants, search, t]);
+  }, [restaurants, search, commerceStatus, t]);
 
   const handleCuisinePress = useCallback((value) => {
     setSearch(value);
@@ -863,7 +863,7 @@ export default function HomeScreen() {
       return (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`Ouvrir ${item?.name}`}
+          accessibilityLabel={`Ouvrir ${item?.name}, ${t(getListingCommerce(commerceStatus, item, isPublicListing).actionKey)}`}
           style={({ pressed }) => [
             styles.restaurantCard,
             pressed && styles.restaurantCardPressed,
@@ -894,7 +894,7 @@ export default function HomeScreen() {
                       : styles.statusBadgeTextClosed,
                   ]}
                 >
-                  {isOpen ? t('home.open') : t('home.closed')}
+                  {t(isOpen ? 'restaurant.onPremisesOpen' : 'restaurant.onPremisesClosed')}
                 </Text>
               </View>
             ) : null}
@@ -907,6 +907,7 @@ export default function HomeScreen() {
             )}
           </View>
 
+          <ListingCommerceBand status={commerceStatus} place={item} directory={isPublicListing} />
           <View style={styles.restaurantContent}>
             <View style={styles.restaurantHeaderRow}>
               <Text style={styles.restaurantName} numberOfLines={1}>

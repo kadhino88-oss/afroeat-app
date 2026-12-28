@@ -22,6 +22,9 @@ import { uniqueDirectoryPlaces } from '../services/catalogIdentity';
 import { NEARBY_RADIUS_OPTIONS, normalizeNearbyRadius, loadNearbyRadius, saveNearbyRadius } from '../services/nearbySearchSettings';
 import nearbyDiscovery from '../services/nearbyDiscoveryController.cjs';
 import PlaceCover from '../components/PlaceCover';
+import ListingCommerceBand from '../components/ListingCommerceBand';
+import useMarketplaceCommerce from '../hooks/use-marketplace-commerce';
+import { canOrderAtRestaurant, getListingCommerce } from '../services/marketplaceCommerce';
 import { getAllRestaurants } from '../services/restaurantService';
 import { restaurantLogo } from '../services/merchantBrand';
 import ownMedia from '../services/ownMedia.cjs';
@@ -154,6 +157,7 @@ export default function WebDiscoveryHome() {
   const radiusTouched = useRef(false);
   const radiusWrite = useRef(Promise.resolve());
   const nearbyController = useRef(null);
+  const commerceStatus = useMarketplaceCommerce(!isAdminHost());
   const [featuredRestaurants, setFeaturedRestaurants] = useState([]);
   const [featuredStatus, setFeaturedStatus] = useState('loading');
   useEffect(() => {
@@ -163,7 +167,7 @@ export default function WebDiscoveryHome() {
       if (!active) return;
       const valid = (Array.isArray(items) ? items : []).filter(isFeaturedAfricanRestaurant);
       valid.sort((a, b) => Number(Boolean(ownMedia.merchantCoverSource(b))) - Number(Boolean(ownMedia.merchantCoverSource(a))));
-      setFeaturedRestaurants(valid.slice(0, 6));
+      setFeaturedRestaurants(valid);
       setFeaturedStatus('ready');
     }).catch(() => { if (active) setFeaturedStatus('error'); });
     return () => { active = false; };
@@ -174,6 +178,9 @@ export default function WebDiscoveryHome() {
     ? Number(cart.getTotalItems()) || 0
     : 0;
 
+  const displayedFeatured = useMemo(() => [...featuredRestaurants].sort((a,b) =>
+    Number(canOrderAtRestaurant(commerceStatus,b)) - Number(canOrderAtRestaurant(commerceStatus,a))
+  ).slice(0,6), [featuredRestaurants,commerceStatus]);
   const openExplorer = useCallback((category = '', query = '', partnersOnly = false) => {
     const params = {};
     if (category) params.category = category;
@@ -442,13 +449,14 @@ export default function WebDiscoveryHome() {
             <Text role="heading" aria-level={2} style={styles.sectionTitle}>À découvrir sur AfroEat</Text>
             <Text style={styles.sectionSubtitle}>Découvrez les cartes et les adresses des restaurants africains répertoriés.</Text>
           </View>
-          {featuredRestaurants.length > 0 ? (
+          {displayedFeatured.length > 0 ? (
             <View style={[styles.nearbyGrid, compact && styles.nearbyGridCompact, { marginTop: 0 }]}>
-              {featuredRestaurants.map((place) => (
-                <Pressable key={place._id || place.id} accessibilityRole="link" accessibilityLabel={`Découvrir ${place.name}`} onPress={() => router.push(`/restaurant/${place._id || place.id}`)} style={({ pressed }) => [styles.placeCard, { width: compact ? '100%' : tablet ? '48.5%' : '31.8%', minWidth: compact ? 0 : 235 }, pressed && styles.offerCardPressed]}>
+              {displayedFeatured.map((place) => (
+                <Pressable key={place._id || place.id} accessibilityRole="link" accessibilityLabel={`Découvrir ${place.name}, ${t(getListingCommerce(commerceStatus,place).actionKey)}`} onPress={() => router.push(`/restaurant/${place._id || place.id}`)} style={({ pressed }) => [styles.placeCard, { width: compact ? '100%' : tablet ? '48.5%' : '31.8%', minWidth: compact ? 0 : 235 }, pressed && styles.offerCardPressed]}>
                   <View style={styles.placeVisual}>
                     <PlaceCover place={{ ...place, logoUrl: restaurantLogo(place) }} source={ownMedia.merchantCoverSource(place)} style={styles.placeCover} markSize={92} badge />
                   </View>
+                  <ListingCommerceBand status={commerceStatus} place={place} />
                   <View style={styles.placeBody}>
                     <Text style={styles.placeName} numberOfLines={1}>{place.name}</Text>
                     <Text style={styles.placeAddress} numberOfLines={1}>{place.address || place.city || 'Adresse répertoriée'}</Text>
@@ -534,10 +542,11 @@ export default function WebDiscoveryHome() {
             ) : nearby.length > 0 ? (
               <View style={[styles.nearbyGrid, compact && styles.nearbyGridCompact]}>
                 {nearby.slice(0, 6).map((place) => (
-                  <Pressable key={`${place.source}-${place.id || place.osmId}`} style={({ pressed }) => [styles.placeCard, { width: compact ? '100%' : tablet ? '48.5%' : '31.8%', minWidth: compact ? 0 : 235 }, pressed && styles.offerCardPressed]} onPress={() => openPlace(place)} accessibilityRole="button">
+                  <Pressable key={`${place.source}-${place.id || place.osmId}`} style={({ pressed }) => [styles.placeCard, { width: compact ? '100%' : tablet ? '48.5%' : '31.8%', minWidth: compact ? 0 : 235 }, pressed && styles.offerCardPressed]} onPress={() => openPlace(place)} accessibilityRole="button" accessibilityLabel={`${place.name}, ${t('listingCommerce.referenceAction')}`}>
                     <View style={styles.placeVisual}>
                       <PlaceCover place={place} style={styles.placeCover} markSize={92} badge />
                     </View>
+                    <ListingCommerceBand status={commerceStatus} place={place} directory />
                     <View style={styles.placeBody}>
                       <Text style={styles.placeTypeInline}>{getCategoryLabel(place)}</Text>
                       <Text style={styles.placeName} numberOfLines={1}>{place.name}</Text>
