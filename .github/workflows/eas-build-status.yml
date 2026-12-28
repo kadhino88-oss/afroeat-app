@@ -13,7 +13,7 @@ jobs:
   aab-qa:
     if: ${{ github.ref == 'refs/heads/qa/android-release-c658-validation' && inputs.build_id == 'f696eff5-9bee-4154-ab6a-d46416b895af' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 55
     env:
       PYTHONDONTWRITEBYTECODE: '1'
       AAB_SHA256: '60095cf1b6d1e04c30d1175ee065c4261a9a4e1ce39bffacfe3d4a70f61bfcf0'
@@ -25,6 +25,27 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
+      - name: Install exact project dependencies without Expo credential
+        timeout-minutes: 12
+        run: |
+          set -euo pipefail
+          test -z "${EXPO_TOKEN:-}"
+          npm ci --legacy-peer-deps --ignore-scripts
+          mkdir -p "$RUNNER_TEMP/afroeat-aab-qa"
+          umask 077
+          conf="$RUNNER_TEMP/afroeat-aab-qa/config-preflight.json"
+          err="$RUNNER_TEMP/afroeat-aab-qa/config-preflight.stderr"
+          trap 'rm -f "$conf" "$err"' EXIT
+          if ! npx --no-install expo config --json > "$conf" 2> "$err"; then
+            python3 scripts/android/classify-eas-error.py "$conf" "$err"
+            exit 1
+          fi
+          if ! jq -e '.extra.eas.projectId=="e2648096-d74c-4732-96e0-ce31af47e9f8" and .owner=="bk-entreprises-organization" and .slug=="afroeat"' "$conf" >/dev/null; then
+            echo 'EAS_QA_REASON=PROJECT_CONFIG_MISMATCH'
+            exit 1
+          fi
+          python3 scripts/android/test-classify-eas-error.py
+          echo 'PASS: Expo project configuration resolved without credentials'
       - name: Install pinned CLI without Expo credential
         run: npm install --global eas-cli@28.5.0 --no-audit --no-fund
       - name: Read exact existing EAS build metadata, no build
@@ -39,6 +60,7 @@ jobs:
           meta="$RUNNER_TEMP/afroeat-aab-qa/eas-build.json"
           logs="$RUNNER_TEMP/afroeat-aab-qa/eas-view.stderr"
           if ! eas build:view f696eff5-9bee-4154-ab6a-d46416b895af --json > "$meta" 2> "$logs"; then
+            python3 scripts/android/classify-eas-error.py "$meta" "$logs"
             rm -f "$meta" "$logs"
             echo 'FAIL: EAS read-only build metadata unavailable'
             exit 1
