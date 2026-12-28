@@ -314,7 +314,7 @@ export default function AdminAuditLogDetailsScreen() {
         setLog(safeLog);
         setLastLiveRefresh(new Date().toISOString());
       } catch (error) {
-        console.log('Erreur admin audit log details :', error);
+        console.log('Erreur admin audit log details :');
 
         const message =
           error?.message || t('admin.auditLogDetails.fetchErrorFallback');

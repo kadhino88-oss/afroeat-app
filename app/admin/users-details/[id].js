@@ -316,7 +316,7 @@ export default function AdminUserDetailsScreen() {
 
         setUser(normalized);
       } catch (error) {
-        console.log('Erreur chargement détail utilisateur :', error);
+        console.log('Erreur chargement détail utilisateur :');
         setUser(null);
         setErrorMessage(
           error?.message || t('admin.userDetails.fetchErrorFallback')
@@ -395,7 +395,7 @@ export default function AdminUserDetailsScreen() {
                 res?.message || t('admin.users.statusUpdatedFallback')
               );
             } catch (error) {
-              console.log('Erreur mise à jour utilisateur :', error);
+              console.log('Erreur mise à jour utilisateur :');
               Alert.alert(
                 t('common.error'),
                 error?.message || t('admin.userDetails.actionImpossibleAlert')

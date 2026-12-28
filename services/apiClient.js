@@ -240,11 +240,12 @@ const handleResponse = async (response, method) => {
   const data = await parseResponseBody(response, method);
 
   if (!response.ok) {
-    const message = extractErrorMessage(response, data);
+    const serverFailure = response.status >= 500;
+    const message = extractErrorMessage(response, serverFailure ? null : data);
     const error = new Error(message);
 
     error.status = response.status;
-    error.data = data;
+    error.data = serverFailure ? null : data;
     error.response = response;
 
     throw error;
@@ -345,7 +346,7 @@ const request = async (
 
       if (unauthorizedHandler && isSessionRejectedError(error, token, url)) {
         try {
-          unauthorizedHandler();
+          unauthorizedHandler(normalizeToken(token));
         } catch {
           console.warn('Échec du traitement de la session expirée.');
         }

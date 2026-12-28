@@ -15,7 +15,8 @@ test('web : barre de navigation avec retour, liens et panier ; rien sur mobile n
 });
 
 test('racine : barre web dans le layout, barre d\'onglets mobile masquée sur le web', () => {
-  assert.match(read('app', '_layout.js'), /<WebNavBar \/>/);
+  assert.match(read('app', '_layout.js'), /<WebNavBar placement="top" \/>/);
+  assert.match(read('app', '_layout.js'), /<WebNavBar placement="bottom" \/>/);
   assert.match(read('app', '(tabs)', '_layout.js'), /Platform\.OS === 'web' \? \{ display: 'none' \}/);
   assert.match(read('components', 'HomeHeader.js'), /Platform\.OS !== 'web' \?/);
 });

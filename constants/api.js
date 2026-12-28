@@ -148,6 +148,7 @@ export const API_ENDPOINTS = {
   // ─── Auth ───────────────────────────────────────────────
   auth: {
     login:          '/users/login',
+    logout:         '/users/logout',
     loginTwoFactor: '/users/login/2fa',
     addresses:      '/users/me/addresses',
     register:       '/users/register',

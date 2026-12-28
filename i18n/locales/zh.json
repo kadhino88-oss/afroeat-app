@@ -502,7 +502,7 @@
       "heroTextFallback": "管理你的菜单目录，优化店铺展示，掌控经营。",
       "statDishesLabel": "菜品",
       "statInProgressLabel": "进行中",
-      "statRevenueLabel": "总收入",
+      "statRevenueLabel": "已付款订单总额",
       "viewOrdersButton": "查看订单",
       "myMenuSectionTitle": "我的菜单",
       "dashboardLoadingText": "正在加载仪表盘...",
@@ -512,7 +512,8 @@
       "emptyMenuText": "从添加你的第一道菜品开始，填充你的菜单。",
       "addFirstDishButton": "添加第一道菜品",
       "dishesCount_one": "{{count}} 道菜品",
-      "dishesCount_other": "{{count}} 道菜品"
+      "dishesCount_other": "{{count}} 道菜品",
+      "statRevenueIncomplete": "部分总额：数据待核实"
     },
     "deliverySettings": {
       "title": "配送",
@@ -699,10 +700,10 @@
     },
     "info": {
       "notProvided": "未填写",
-      "roleClient": "👤 顾客",
-      "roleRestaurant": "🍽️ 餐厅经营者",
-      "roleLivreur": "🚴 骑手",
-      "roleAdmin": "🛡️ 管理员",
+      "roleClient": "顾客",
+      "roleRestaurant": "餐厅",
+      "roleLivreur": "配送员",
+      "roleAdmin": "管理员",
       "permissionRequiredTitle": "需要权限",
       "permissionRequiredBody": "Afroeat 需要访问您的相册以更改您的头像。",
       "cancel": "取消",
@@ -730,7 +731,18 @@
       "fullNameLabel": "姓名",
       "accountTypeLabel": "账号类型",
       "memberSinceLabel": "注册时间",
-      "contactHint": "如需修改姓名、邮箱或电话，请通过\"帮助与支持\"联系客服。"
+      "contactHint": "更改邮箱需要验证新邮箱地址。",
+      "editPhoto": "更换照片",
+      "removePhoto": "移除",
+      "editDetails": "个人资料",
+      "nameInvalid": "请输入 2 至 120 个字符的姓名。",
+      "phoneInvalid": "请输入有效电话号码（7 至 15 位数字，可带 +）。",
+      "profileSaved": "资料已保存。",
+      "profileSaveError": "无法保存资料，请重试。",
+      "savedRefreshNeeded": "已保存至服务器，请刷新个人资料查看更改。",
+      "emailVerificationHint": "更改邮箱需要验证新邮箱地址。",
+      "manageAddresses": "管理我的地址",
+      "saveChangesHint": "照片、姓名和电话号码会一起保存。"
     },
     "payment": {
       "loaderText": "正在加载支付方式...",
@@ -766,6 +778,11 @@
       "stripeReadyTitle": "银行卡信息受到保护",
       "stripeReadyText1": "完整卡片信息在 Stripe 安全界面中输入。AFROEAT 不会保存这些信息。",
       "stripeReadyText2": "Afroeat 不会索取或保存完整卡号和安全码。",
+      "cardsUnavailableTitle": "银行卡暂时不可用",
+      "cardsUnavailableText": "目前无法验证你的银行卡。请刷新列表或联系 AfroEat 客服。",
+      "cardRelinkTitle": "需要重新保存银行卡",
+      "cardRelinkText": "先前的参考标识在当前支付服务中不可用。经你同意，可以重新保存银行卡，无需付款。",
+      "setupReturnStatus": "已从 Stripe 返回。请检查已保存的银行卡列表。",
       "savedCardsTitle": "我保存的银行卡",
       "loadingCards": "正在加载银行卡…",
       "loadError": "无法加载银行卡。请检查网络连接后重试。",
@@ -1072,6 +1089,12 @@
     "itemsCount_one": "{{count}} 件商品",
     "itemsCount_other": "{{count}} 件商品",
     "unpaid": "未支付",
+    "pickupLabel": "自取",
+    "deliveryAddressLabel": "配送地址",
+    "paymentStateUnknown": "付款状态未知",
+    "historicalCurrency": "订单币种：{{currency}}",
+    "currencyUnknown": "未提供币种",
+    "pendingPaymentNote": "付款尚未确认。订单仍在等待，尚未确认开始准备。",
     "realtime": "实时",
     "trackingStatus": "跟踪状态",
     "active": "已启用",
@@ -1092,7 +1115,8 @@
       "on_the_way": "配送中",
       "delivered": "已送达",
       "cancelled": "已取消",
-      "pending": "待处理"
+      "pending": "待处理",
+      "unknown": "状态待确认"
     },
     "steps": {
       "received": "订单已接收",
@@ -1436,7 +1460,8 @@
       "cancel": "取消",
       "invalid": "验证码错误。",
       "expired": "登录已过期，请重新开始。"
-    }
+    },
+    "invalidServerRole": "无法验证账户角色，请重新登录。"
   },
   "livraison": {
     "restaurantFallback": "餐厅",

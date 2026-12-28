@@ -503,7 +503,7 @@ export default function AdminDashboardScreen() {
         setDashboard(normalizeDashboardPayload(dashboardData));
         setOps(normalizeOpsPayload(opsData));
       } catch (error) {
-        console.log('Erreur dashboard admin :', error);
+        console.log('Erreur dashboard admin :');
 
         const message =
           error?.message || t('admin.dashboard.fetchErrorFallback');

@@ -303,7 +303,7 @@ export default function AdminOpsScreen() {
         setOps(normalizeOpsOverview(data));
         setLastLiveRefresh(new Date().toISOString());
       } catch (error) {
-        console.log('Erreur admin ops :', error);
+        console.log('Erreur admin ops :');
 
         const message =
           error?.message || t('admin.ops.fetchErrorFallback');

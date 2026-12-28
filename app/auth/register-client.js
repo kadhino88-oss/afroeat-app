@@ -215,7 +215,7 @@ export default function RegisterClientScreen() {
         ]
       );
     } catch (error) {
-      console.log('Erreur register client :', error);
+      console.log('Erreur register client :');
       Alert.alert(
         t('auth.registerClient.failedTitle'),
         error?.message || t('auth.registerClient.failedFallback')

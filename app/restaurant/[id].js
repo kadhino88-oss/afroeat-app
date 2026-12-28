@@ -27,6 +27,7 @@ import { apiGet } from '../../services/apiClient';
 import { API_ENDPOINTS } from '../../constants/api';
 import { useCart } from '../../context/CartContext';
 import { useAuth } from '../../context/AuthContext';
+import roleWorkspace from '../../services/roleWorkspace.cjs';
 import { useTranslation } from 'react-i18next';
 import {
   addFavoriteRestaurant,
@@ -377,7 +378,7 @@ export default function RestaurantScreen() {
 
   const [restaurant, setRestaurant] = useState(null);
   const [commerceStatus, setCommerceStatus] = useState('checking');
-  const canOrderHere = canOrderAtRestaurant(commerceStatus, restaurant);
+  const canOrderHere = roleWorkspace.isConsumer(roleWorkspace.workspaceRole(auth)) && canOrderAtRestaurant(commerceStatus, restaurant);
   const [menu, setMenu] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);

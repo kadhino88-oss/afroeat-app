@@ -18,6 +18,7 @@ import { useTranslation } from 'react-i18next';
 import FadeInView from '../../components/FadeInView';
 import { useAuth } from '../../context/AuthContext';
 import { BrandFonts } from '../../constants/brand';
+import { sanitizeEmail, safeExternalWebUrl, safeTelUrl } from '../../services/inputGuards';
 import {
   createPartnerInvite,
   getAdminPartnerApplications,
@@ -34,7 +35,11 @@ const STATUS_TONE = {
 };
 
 const openLink = (url) => {
-  Linking.openURL(url).catch(() => {});
+  const value = String(url || '');
+  const safe = value.startsWith('tel:') ? safeTelUrl(value.slice(4))
+    : value.startsWith('mailto:') ? (sanitizeEmail(value.slice(7)) ? 'mailto:' + sanitizeEmail(value.slice(7)) : '')
+    : safeExternalWebUrl(value);
+  if (safe) Linking.openURL(safe).catch(() => {});
 };
 
 export default function AdminPartnerApplicationsScreen() {

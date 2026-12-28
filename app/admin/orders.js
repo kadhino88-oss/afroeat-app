@@ -403,7 +403,7 @@ export default function AdminOrdersScreen() {
         });
         setLastLiveRefresh(new Date().toISOString());
       } catch (error) {
-        console.log('Erreur admin orders :', error);
+        console.log('Erreur admin orders :');
 
         const message =
           error?.message || t('admin.orders.fetchErrorFallback');

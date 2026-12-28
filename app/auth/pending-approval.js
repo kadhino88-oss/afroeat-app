@@ -243,7 +243,7 @@ export default function PendingApprovalScreen() {
         await setSelectedRole(config.loginRole);
       }
     } catch (error) {
-      console.log('Erreur handleBackToLogin:', error);
+      console.log('Erreur handleBackToLogin:');
     } finally {
       router.replace({
         pathname: '/auth/login',
@@ -262,7 +262,7 @@ export default function PendingApprovalScreen() {
         await setSelectedRole('client');
       }
     } catch (error) {
-      console.log('Erreur handleChangeSpace:', error);
+      console.log('Erreur handleChangeSpace:');
     } finally {
       router.replace('/auth/role');
     }
@@ -276,7 +276,7 @@ export default function PendingApprovalScreen() {
         await logout();
       }
     } catch (error) {
-      console.log('Erreur handleResetEverything:', error);
+      console.log('Erreur handleResetEverything:');
     } finally {
       router.replace('/auth/role');
     }

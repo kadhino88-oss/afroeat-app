@@ -34,7 +34,7 @@ export default function Root({ children }) {
       <head>
         <meta charSet="utf-8" />
         <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
-        <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
+        <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no, viewport-fit=cover" />
         <title>AfroEat – Restaurants et commerces africains près de chez vous</title>
         <meta
           name="description"
@@ -70,7 +70,7 @@ export default function Root({ children }) {
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: STRUCTURED_DATA }} />
 
         {/* Laisser le pré-rendu lisible si le bundle est lent ou indisponible. La courte attente CSS ne dépend pas de React. */}
-        <style dangerouslySetInnerHTML={{ __html: '#root{transition:opacity .2s ease}html:not(.hydrated) #root{opacity:0;animation:afroeat-reveal 1ms steps(1,end) 700ms forwards}@keyframes afroeat-reveal{to{opacity:1}}@media (prefers-reduced-motion:reduce){#root{transition:none}html:not(.hydrated) #root{opacity:1;animation:none}}' }} />
+        <style dangerouslySetInnerHTML={{ __html: '#root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px);transition:opacity .2s ease}html:not(.hydrated) #root{opacity:0;animation:afroeat-reveal 1ms steps(1,end) 700ms forwards}@keyframes afroeat-reveal{to{opacity:1}}@media (prefers-reduced-motion:reduce){#root{transition:none}html:not(.hydrated) #root{opacity:1;animation:none}}' }} />
         <noscript dangerouslySetInnerHTML={{ __html: '<style>html:not(.hydrated) #root{opacity:1!important;animation:none!important}</style>' }} />
 
         {/* Réinitialisation de style recommandée pour react-native-web : corps de page sans défilement, racine pleine hauteur. */}

@@ -312,7 +312,7 @@ export default function AdminAuditLogsScreen() {
           limit: normalized.limit,
         });
       } catch (error) {
-        console.log('Erreur audit logs admin :', error);
+        console.log('Erreur audit logs admin :');
 
         const message =
           error?.message || t('admin.auditLogs.fetchErrorFallback');

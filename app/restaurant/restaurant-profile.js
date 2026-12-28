@@ -311,6 +311,12 @@ export default function RestaurantProfile() {
           </Text>
         </View>
 
+        <Pressable accessibilityRole="button" onPress={()=>router.push('/account/info')} style={styles.personalAccountLink}>
+          <Ionicons name="person-circle-outline" size={22} color="#084424" />
+          <Text style={styles.personalAccountText}>{t('profile.info.pageTitle')}</Text>
+          <Ionicons name="chevron-forward" size={18} color="#084424" />
+        </Pressable>
+
         <View style={styles.heroCard}>
           <View style={styles.heroIcon}>
             <MaterialCommunityIcons
@@ -470,6 +476,8 @@ export default function RestaurantProfile() {
 }
 
 const styles = StyleSheet.create({
+  personalAccountLink:{minHeight:48,flexDirection:'row',alignItems:'center',gap:10,padding:14,borderRadius:14,backgroundColor:'#FFFFFF',marginBottom:12,borderWidth:1,borderColor:'#E3DECF'},
+  personalAccountText:{flex:1,fontWeight:'800',color:'#084424',fontSize:15},
   screen: { flex: 1, backgroundColor: '#FBF6EC' },
   content: { paddingHorizontal: 16, paddingTop: 18, paddingBottom: 60 },
 

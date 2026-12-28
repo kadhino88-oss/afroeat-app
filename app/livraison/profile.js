@@ -1,6 +1,7 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import {
   View,
+  ScrollView,
   Text,
   StyleSheet,
   Pressable,
@@ -182,7 +183,7 @@ export default function LivraisonProfileScreen() {
     <FadeInView style={styles.container}>
       <StatusBar barStyle="dark-content" />
 
-      <View style={styles.content}>
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         {/* HEADER */}
         <View style={styles.header}>
           <Text style={styles.name}>
@@ -193,6 +194,11 @@ export default function LivraisonProfileScreen() {
           </Text>
         </View>
 
+        <Pressable accessibilityRole="button" onPress={()=>router.push('/account/info')} style={[styles.card,styles.personLink]}>
+          <Ionicons name="person-circle-outline" size={22} color="#084424" />
+          <Text style={styles.personLinkText}>{t('profile.info.pageTitle')}</Text>
+          <Ionicons name="chevron-forward" size={18} color="#084424" />
+        </Pressable>
         {/* ONLINE SWITCH */}
         <View style={styles.card}>
           <Text style={styles.label}>{t('livraison.profile.availabilityLabel')}</Text>
@@ -256,7 +262,7 @@ export default function LivraisonProfileScreen() {
           </Pressable>
         </View>
         <AccountPrivacyLink />
-      </View>
+      </ScrollView>
     </FadeInView>
   );
 }
@@ -266,6 +272,8 @@ export default function LivraisonProfileScreen() {
  */
 
 const styles = StyleSheet.create({
+  personLink:{minHeight:48,flexDirection:'row',alignItems:'center',gap:10},
+  personLinkText:{flex:1,color:'#084424',fontWeight:'800',fontSize:15},
   container: { flex: 1, backgroundColor: '#FBF6EC' },
 
   content: {

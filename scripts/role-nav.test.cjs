@@ -13,7 +13,7 @@ test('partners get their own navigation and no client cart', () => {
 });
 
 test('clients and visitors get the public site links, partners their own', () => {
-  assert.match(src, /const links = partner\s+\? partner\.links\s+: SITE_LINKS\.filter/);
+  assert.match(src, /roleWorkspace\.isConsumer\(currentRole\) \? SITE_LINKS\.filter/);
   assert.match(src, /labelKey: 'nav\.explore', href: EXPLORE/);
 });
 
@@ -21,7 +21,7 @@ test('the public bar matches the homepage brand, the admin bar is clearly differ
   assert.doesNotMatch(src, /AfroEats|Afro<Text/);
   assert.match(src, />AFROEAT</);
   assert.match(src, /dark \? 'ADMINISTRATION' : 'LES SAVEURS DE CHEZ NOUS'/);
-  assert.match(src, /const dark = Boolean\(partner\) && onAdminArea/);
+  assert.match(src, /const dark = Boolean\(partner\) && isAdmin/);
 });
 
 test('the web scroll helper is mounted and the homepage is full width', () => {

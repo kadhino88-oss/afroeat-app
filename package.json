@@ -33,6 +33,7 @@
     "expo": "~58.1.4",
     "expo-build-properties": "~58.0.12",
     "expo-constants": "~58.0.16",
+    "expo-crypto": "~58.0.9",
     "expo-dev-client": "~58.0.23",
     "expo-device": "~58.0.5",
     "expo-font": "~58.0.12",
@@ -45,6 +46,7 @@
     "expo-location": "~58.0.24",
     "expo-notifications": "~58.1.12",
     "expo-router": "~58.1.1",
+    "expo-secure-store": "~58.0.4",
     "expo-splash-screen": "~58.0.15",
     "expo-status-bar": "~58.0.6",
     "expo-symbols": "~58.0.5",
@@ -75,7 +77,8 @@
     },
     "semver@6": "6.3.2",
     "semver@7": "7.8.6",
-    "plist": "5.0.1"
+    "plist": "5.0.1",
+    "node-forge": "1.5.0"
   },
   "private": true
 }

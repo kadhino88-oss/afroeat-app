@@ -3,11 +3,11 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const read = (p) => fs.readFileSync(p, 'utf8');
 
-test('la page d’accueil reste accessible : lien « Accueil » et aucun renvoi automatique des partenaires', () => {
+test('la page d’accueil reste accessible aux visiteurs et clients ; partenaires vers leur espace', () => {
   const nav = read('components/WebNavBar.web.js');
   assert.match(nav, /key: 'home', labelKey: 'nav\.home', href: '\/'/);
-  assert.equal((nav.match(/key: 'site', labelKey: 'nav\.viewSite', href: '\/'/g) || []).length, 2);
-  assert.doesNotMatch(read('app/index.web.js'), /staffRedirect/);
+  assert.equal((nav.match(/key: 'site', labelKey: 'nav\.viewSite', href: '\/'/g) || []).length, 0);
+  assert.match(read('app/index.web.js'), /workspaceRole/);
 });
 
 test('les cartes des commerces affichent un visuel de présentation ou un panneau logo, jamais un bloc noir', () => {

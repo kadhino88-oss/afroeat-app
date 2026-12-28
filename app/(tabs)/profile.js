@@ -16,6 +16,7 @@ import { useTranslation } from 'react-i18next';
 import i18n from '../../i18n';
 import FadeInView from '../../components/FadeInView';
 import { useAuth } from '../../context/AuthContext';
+import profilePolicy from '../../services/profileEditPolicy.cjs';
 import { useLanguage } from '../../context/LanguageContext';
 
 const LANGUAGE_FLAGS = {
@@ -132,11 +133,7 @@ const getRoleRedirect = (role) => {
   return null;
 };
 
-const getAvatarUri = (user) => {
-  return normalizeText(
-    user?.avatar || user?.photo || user?.profileImage || user?.image
-  );
-};
+const getAvatarUri = profilePolicy.avatarUri;
 
 const getInitials = (user) => {
   const name = getDisplayName(user);
@@ -287,6 +284,7 @@ export default function ProfileScreen() {
   const displayPhone = useMemo(() => getDisplayPhone(user), [user]);
   const displayAddress = useMemo(() => getDisplayAddress(user), [user]);
   const avatarUri = useMemo(() => getAvatarUri(user), [user]);
+  const [failedAvatar,setFailedAvatar] = useState(null);
   const initials = useMemo(() => getInitials(user), [user]);
   const accountStatus = useMemo(() => getAccountStatus(user, auth), [user, auth]);
   const statusStyle = useMemo(
@@ -405,15 +403,16 @@ export default function ProfileScreen() {
         </View>
 
         <View style={styles.profileCard}>
-          <View style={styles.avatarContainer}>
-            {avatarUri ? (
-              <Image source={{ uri: avatarUri }} style={styles.avatar} />
+          <Pressable style={styles.avatarContainer} accessibilityRole="button" accessibilityLabel={t('profile.info.editPhoto')} onPress={()=>router.push('/profile/info')}>
+            {avatarUri && avatarUri!==failedAvatar ? (
+              <Image source={{ uri: avatarUri }} style={styles.avatar} onError={()=>setFailedAvatar(avatarUri)} />
             ) : (
               <View style={styles.avatarFallback}>
                 <Text style={styles.avatarInitials}>{initials}</Text>
               </View>
             )}
-          </View>
+            <View style={styles.avatarEditBadge}><Ionicons name="pencil" size={15} color="#FFFFFF" /></View>
+          </Pressable>
 
           <Text style={styles.profileName}>{displayName}</Text>
 
@@ -683,7 +682,9 @@ const styles = StyleSheet.create({
     elevation: 3,
   },
 
+  avatarEditBadge:{position:'absolute',right:0,bottom:0,width:30,height:30,borderRadius:15,backgroundColor:'#084424',alignItems:'center',justifyContent:'center',borderWidth:2,borderColor:'#FFFFFF'},
   avatarContainer: {
+    position:'relative',
     marginBottom: 12,
   },
 

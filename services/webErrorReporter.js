@@ -1,6 +1,7 @@
 import { Platform } from 'react-native';
 import { API_BASE_URL } from '../constants/api';
 import { isStaleBundleError } from './webChunkRecovery';
+import { redactClientError } from './clientErrorPrivacy.cjs';
 
 /**
  * Remonte les erreurs JavaScript du site vers l'API (page admin « Erreurs »).
@@ -11,26 +12,25 @@ const NOISE = /ResizeObserver loop|^Script error\.?$|chrome-extension:|moz-exten
 const MAX_PER_PAGE = 10;
 const sent = new Set();
 
-export const shouldReport = (message) => {
+export const shouldReport = (message, safeKey = 'Error') => {
   const text = String(message || '').trim();
   if (!text || NOISE.test(text) || isStaleBundleError(text)) return false;
-  if (sent.has(text) || sent.size >= MAX_PER_PAGE) return false;
-  sent.add(text);
+  if (sent.has(safeKey) || sent.size >= MAX_PER_PAGE) return false;
+  sent.add(safeKey);
   return true;
 };
 
-export const reportClientError = (message, stack = '') => {
-  if (!shouldReport(message)) return;
+export const reportClientError = (message, stack = '', name = 'Error') => {
+  const safePayload = redactClientError({
+    name, stack, path: typeof window !== 'undefined' ? window.location.pathname : '',
+  });
+  if (!shouldReport(message, JSON.stringify(safePayload))) return;
   try {
     fetch(`${API_BASE_URL}/monitoring/client-error`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       keepalive: true,
-      body: JSON.stringify({
-        message: String(message).slice(0, 500),
-        stack: String(stack || '').slice(0, 4000),
-        path: typeof window !== 'undefined' ? window.location.pathname : '',
-      }),
+      body: JSON.stringify(safePayload),
     }).catch(() => {});
   } catch {
     // La remontée d'erreur ne doit jamais casser la page.
@@ -39,10 +39,10 @@ export const reportClientError = (message, stack = '') => {
 
 if (Platform.OS === 'web' && typeof window !== 'undefined') {
   window.addEventListener('error', (event) => {
-    reportClientError(event?.error?.message || event?.message, event?.error?.stack);
+    reportClientError(event?.error?.message || event?.message, event?.error?.stack, event?.error?.name);
   });
   window.addEventListener('unhandledrejection', (event) => {
     const reason = event?.reason;
-    reportClientError(reason?.message || (typeof reason === 'string' ? reason : ''), reason?.stack);
+    reportClientError(reason?.message || (typeof reason === 'string' ? reason : ''), reason?.stack, reason?.name);
   });
 }

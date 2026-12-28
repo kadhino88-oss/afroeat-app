@@ -57,8 +57,9 @@ test('M3: clearAppStorage removes every matching key, with fallback if getAllKey
 test('M3: logout preserves recovery while explicit full deletion purges it', () => {
   const src = read('context', 'AuthContext.js');
   assert.doesNotMatch(src, /ALL_APP_STORAGE_KEYS/);
-  assert.equal((src.match(/clearAppStorage\(AsyncStorage\)/g) || []).length >= 2, true);
-  assert.match(src,/clearAppStorage\(AsyncStorage, \{preserveRecovery:false\}\)/);
+  assert.match(src,/clearSessionStorage\(AsyncStorage, sessionTokenStore\)/);
+  assert.match(src,/finishSessionLogout\(/);
+  assert.match(src,/logout\(\{preserveRecovery:false\}\)/);
 });
 
 test('M2: revalidation keeps local state on network errors, logs out on 401', () => {

@@ -40,10 +40,10 @@ test('F1: screens gate their URL opening through the helper', () => {
   assert.match(read('app', 'admin', 'security.js'), /isAllowedPaymentUrl\(setup\.otpauthUrl, \{ allowOtpauth: true \}\)/);
 });
 
-test('F3: sanitizeEmail strips mailto header injection characters', () => {
+test('F3: sanitizeEmail rejects mailto header injection characters', () => {
   assert.equal(sanitizeEmail('contact@resto.ch'), 'contact@resto.ch');
   assert.equal(sanitizeEmail('a@b.ch?subject=x&bcc=evil@e.com'), '');
-  assert.equal(sanitizeEmail('a@b.ch?subject=hi'), 'a@b.chsubjecthi');
+  assert.equal(sanitizeEmail('a@b.ch?subject=hi'), '');
   assert.equal(sanitizeEmail('a@b.ch\r\nBcc: e@e.com'), '');
   assert.ok(!/[?&\r\n\s]/.test(sanitizeEmail('a@b.ch?x=1&y=2\n')));
   assert.equal(sanitizeEmail('not an email'), '');

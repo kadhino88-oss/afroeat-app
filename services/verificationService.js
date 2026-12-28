@@ -38,12 +38,12 @@ const compress = async (uri) => {
 export const getMyVerification = async (token) => apiGet(API_ENDPOINTS.verification.me, token);
 
 /**
- * Choisit une photo (galerie ou appareil), la réduit et l'envoie chiffrée au serveur.
+ * Choisit une photo dans la galerie, la réduit et l'envoie chiffrée au serveur.
  * `consent` doit être vrai : le partenaire a accepté le traitement de sa pièce.
  * Renvoie null si la personne annule.
  */
 export const pickAndUploadDocument = async (token, kind, consent) => {
-  if (Platform.OS !== 'web') {
+  if (Platform.OS === 'ios') {
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!permission?.granted) throw new VerificationUploadError('PERMISSION');
   }

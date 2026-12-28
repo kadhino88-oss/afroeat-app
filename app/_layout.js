@@ -4,6 +4,7 @@ import '../services/webErrorReporter';
 import React, { useEffect } from 'react';
 import { Stack, usePathname } from 'expo-router';
 import { useFonts } from 'expo-font';
+import { useTranslation } from 'react-i18next';
 import { Fraunces_600SemiBold, Fraunces_700Bold } from '@expo-google-fonts/fraunces';
 import { Platform, StyleSheet, StatusBar, View, Text } from 'react-native';
 import { isTestCommerceBuild } from '../services/marketplaceCommerce';
@@ -28,7 +29,8 @@ import '../i18n';
  */
 
 function AppStack() {
-  const { isAuthenticated, token } = useAuth();
+  const { isAuthenticated, token, sessionError } = useAuth();
+  const {t}=useTranslation();
   const pathname = usePathname() || '/';
 
   // Polices de marque : chargées sans bloquer le rendu (repli sur la police système).
@@ -82,8 +84,9 @@ function AppStack() {
         </View>
       )}
 
+      {sessionError==='AUTH_INVALID_SERVER_ROLE' && <View style={styles.sessionWarning} accessibilityRole="alert"><Text style={styles.sessionWarningText}>{t('auth.invalidServerRole')}</Text></View>}
       {/* Site web : barre de navigation (accueil, explorer, commandes, profil, panier, retour). */}
-      <WebNavBar />
+      <WebNavBar placement="top" />
       <WebScrollAssist />
 
       {/* La page d'accueil occupe toute la largeur ; les autres pages sont centrées. */}
@@ -152,6 +155,7 @@ function AppStack() {
         <Stack.Screen name="admin" />
       </Stack>
       </View>
+      <WebNavBar placement="bottom" />
     </View>
   );
 }
@@ -171,6 +175,8 @@ export default function RootLayout() {
 }
 
 const styles = StyleSheet.create({
+  sessionWarning:{width:'100%',padding:12,backgroundColor:'#FDEBD7',alignItems:'center'},
+  sessionWarningText:{fontSize:14,color:'#70240C',textAlign:'center',fontWeight:'700'},
   testBanner: { width: '100%', backgroundColor: '#F5D78A', paddingHorizontal: 12, paddingVertical: 8, alignItems: 'center' },
   testBannerText: { color: '#412B0A', fontSize: 12, fontWeight: '700', textAlign: 'center' },
   // Racine : sur le web, fond crème pleine largeur ; contenu centré (1200 px max).
@@ -182,6 +188,7 @@ const styles = StyleSheet.create({
     flex: 1,
     width: '100%',
     maxWidth: Platform.OS === 'web' ? MAX_CONTENT_WIDTH : undefined,
+    minHeight: 0,
     alignSelf: 'center',
   },
   // « undefined » est ignoré par le moteur de style web (la limite de 1200 px restait active) : valeur explicite.

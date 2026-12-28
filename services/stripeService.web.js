@@ -22,6 +22,7 @@
 import React from 'react';
 import { apiPost } from './apiClient';
 import { API_ENDPOINTS } from '../constants/api';
+import { isAllowedPaymentUrl } from './inputGuards';
 
 export const STRIPE_PUBLISHABLE_KEY = String(
   process.env.EXPO_PUBLIC_STRIPE_KEY || ''
@@ -85,7 +86,7 @@ export const useAfroeatPayment = () => {
         token
       );
       const checkoutUrl = String(response?.url || '').trim();
-      if (!checkoutUrl || !/^https:\/\//i.test(checkoutUrl)) {
+      if (!isAllowedPaymentUrl(checkoutUrl)) {
         throw new Error(
           response?.message || 'Stripe n’a pas retourné une adresse de paiement sécurisée.'
         );

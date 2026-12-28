@@ -1,3 +1,4 @@
+import historyPresentation from '../../services/orderPresentation.cjs';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
   View,
@@ -128,7 +129,7 @@ const normalizeStatus = (value) => {
     return 'confirmed';
   }
 
-  return 'pending';
+  return 'unknown';
 };
 
 const normalizeOrder = (item = {}) => {
@@ -139,16 +140,14 @@ const normalizeOrder = (item = {}) => {
     _id: item?._id || item?.id || '',
     id: item?.id || item?._id || '',
     status: normalizeStatus(item?.status),
-    totalPrice: normalizeNumber(item?.totalPrice, 0),
-    currency: normalizeText(item?.currency, 'EUR'),
-    createdAt: item?.createdAt || item?.date || item?.updatedAt || null,
+    totalPrice: historyPresentation.totalOf(item),
+    currency: historyPresentation.currencyOf(item),
+    createdAt: item?.createdAt || item?.date || null,
     restaurantName: normalizeText(
       item?.restaurant?.name || item?.restaurantName,
       'Restaurant'
     ),
-    deliveryAddress: normalizeText(
-      item?.deliveryAddress || item?.address || item?.shippingAddress
-    ),
+    deliveryAddress: historyPresentation.historicalAddress(item),
     itemsCount:
       safeItems.reduce((sum, line) => {
         return sum + Math.max(0, normalizeNumber(line?.quantity, 0));
@@ -157,23 +156,7 @@ const normalizeOrder = (item = {}) => {
   };
 };
 
-const formatPrice = (value, currency = 'EUR', locale = 'fr') => {
-  const amount = normalizeNumber(value, 0);
-  const normalizedCurrency = normalizeText(currency, 'EUR').toUpperCase();
-
-  try {
-    return new Intl.NumberFormat(locale, {
-      style: 'currency',
-      currency: normalizedCurrency,
-    }).format(amount);
-  } catch {
-    const formattedAmount = new Intl.NumberFormat(locale, {
-      maximumFractionDigits: 2,
-    }).format(amount);
-
-    return `${formattedAmount} ${normalizedCurrency}`;
-  }
-};
+const formatPrice = historyPresentation.priceText;
 
 const formatDate = (value, locale = 'fr') => {
   if (!value) return '';
@@ -465,7 +448,7 @@ export default function OrdersScreen() {
 
         {!!normalizeText(item?.deliveryAddress) && (
           <Text style={styles.address} numberOfLines={2}>
-            {normalizeText(item?.deliveryAddress)}
+            {t('order.deliveryAddressLabel')}: {normalizeText(item?.deliveryAddress)}
           </Text>
         )}
 

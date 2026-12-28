@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { Stack, Redirect } from 'expo-router';
 import { useAuth } from '../../context/AuthContext';
+import roleWorkspace from '../../services/roleWorkspace.cjs';
 import { View, ActivityIndicator, StyleSheet } from 'react-native';
 
 /**
@@ -9,7 +10,6 @@ import { View, ActivityIndicator, StyleSheet } from 'react-native';
  * =========================================================
  */
 
-const normalizeRole = (role) => String(role || '').trim().toLowerCase();
 
 const normalizeStatus = (status) => String(status || '').trim().toLowerCase();
 
@@ -55,8 +55,8 @@ export default function DriverLayout() {
   const isAuthenticated = Boolean(auth.isAuthenticated);
 
   const currentRole = useMemo(() => {
-    return normalizeRole(role || user?.role);
-  }, [role, user]);
+    return roleWorkspace.workspaceRole({isAuthenticated,user,role});
+  }, [role, user,isAuthenticated]);
 
   const currentStatus = useMemo(() => {
     return getDriverStatus(user, auth);
@@ -96,7 +96,7 @@ export default function DriverLayout() {
       return <Redirect href="/restaurant/RestaurantDashboard" />;
     }
 
-    return <Redirect href="/(tabs)" />;
+    return <Redirect href={roleWorkspace.dashboardPath(currentRole,auth.accountStatus||user?.accountStatus)} />;
   }
 
   /**

@@ -20,6 +20,7 @@ import { apiDelete, apiGet, apiPatch, apiPost } from '../../services/apiClient';
 import { isAllowedPaymentUrl } from '../../services/inputGuards';
 import { useSavedCardStripe } from '../../services/savedCardStripe';
 import { buildStripeWalletOptions } from '../../services/stripeWalletOptions';
+import { getCardSetupStatus, canAddSavedCard, getCardSetupErrorKind } from '../../services/cardSetupState';
 
 const getRoleRedirect = (role) => {
   if (role === 'admin') return '/admin';
@@ -50,13 +51,13 @@ export default function ProfilePaymentScreen() {
   const [savingCard, setSavingCard] = useState(false);
   const [busyCardId, setBusyCardId] = useState(null);
   const [consentAccepted, setConsentAccepted] = useState(false);
+  const [cardSetupStatus, setCardSetupStatus] = useState('loading');
   // Retour de Stripe Checkout (web) : message affiché dès le premier rendu.
   const [errorMessage, setErrorMessage] = useState(() =>
     params?.cardSetup === 'cancel' ? t('profile.payment.setupCancelled') : ''
   );
-  const [successMessage, setSuccessMessage] = useState(() =>
-    params?.cardSetup === 'success' ? t('profile.payment.cardSaved') : ''
-  );
+  const [successMessage, setSuccessMessage] = useState('');
+  // Le paramètre de retour est une indication d'interface, pas une preuve de carte enregistrée.
 
   const finishSignup = useCallback(() => {
     if (role === 'restaurant' || role === 'livreur') {
@@ -74,24 +75,28 @@ export default function ProfilePaymentScreen() {
       setCards([]);
       setDefaultPaymentMethod(null);
       setLoadingCards(false);
+      setCardSetupStatus('unavailable');
       return;
     }
 
     if (showLoader) setLoadingCards(true);
+    setCardSetupStatus('loading');
     setErrorMessage('');
 
     try {
       const result = await apiGet(API_ENDPOINTS.payments.cards, token);
-      if (result?.success === false) {
+      if (result?.success === false || !Array.isArray(result?.cards)) {
         throw new Error(result.message || t('profile.payment.loadError'));
       }
 
-      setCards(Array.isArray(result?.cards) ? result.cards : []);
+      setCards(result.cards);
       setDefaultPaymentMethod(result?.defaultPaymentMethod || null);
+      setCardSetupStatus(getCardSetupStatus(result));
     } catch (error) {
-      setErrorMessage(
-        error?.message || t('profile.payment.loadError')
-      );
+      setCards([]);
+      setDefaultPaymentMethod(null);
+      setCardSetupStatus('unavailable');
+      setErrorMessage(t('profile.payment.cardsUnavailableText'));
     } finally {
       setLoadingCards(false);
       setRefreshing(false);
@@ -125,7 +130,7 @@ export default function ProfilePaymentScreen() {
   }, [token, t, loadCards]);
 
   const handleAddCard = useCallback(async () => {
-    if (!token || savingCard || !consentAccepted) return;
+    if (!token || savingCard || !consentAccepted || !canAddSavedCard(cardSetupStatus)) return;
 
     if (Platform.OS === 'web') {
       // Web : page hébergée par Stripe (Checkout, mode setup). Aucun numéro de carte ici.
@@ -147,7 +152,11 @@ export default function ProfilePaymentScreen() {
         }
         window.location.assign(session.url);
       } catch (error) {
-        setErrorMessage(error?.message || t('profile.payment.saveErrorFallback'));
+        const kind = getCardSetupErrorKind(error);
+        setErrorMessage(kind === 'unavailable' ? t('profile.payment.cardsUnavailableText')
+          : kind === 'relink_required' ? t('profile.payment.cardRelinkText')
+          : error?.message || t('profile.payment.saveErrorFallback'));
+        if (kind !== 'other') setCardSetupStatus(kind);
         setSavingCard(false);
       }
       return;
@@ -221,6 +230,12 @@ export default function ProfilePaymentScreen() {
       setSuccessMessage(t('profile.payment.cardSaved'));
       await loadCards({ showLoader: false });
     } catch (error) {
+      const kind = getCardSetupErrorKind(error);
+      if (kind !== 'other') {
+        setCardSetupStatus(kind);
+        setErrorMessage(t(kind === 'relink_required' ? 'profile.payment.cardRelinkText' : 'profile.payment.cardsUnavailableText'));
+        return; // Refus métier : ne jamais retenter via une session Stripe différente.
+      }
       // Le formulaire natif a échoué : repli sur la page sécurisée Stripe du navigateur.
       try {
         await addCardWithHostedPage();
@@ -237,6 +252,7 @@ export default function ProfilePaymentScreen() {
     token,
     savingCard,
     consentAccepted,
+    cardSetupStatus,
     initPaymentSheet,
     presentPaymentSheet,
     getStripeReturnURL,
@@ -434,8 +450,12 @@ export default function ProfilePaymentScreen() {
             <View style={styles.emptyIcon}>
               <Ionicons name="card-outline" size={24} color="#606D5D" />
             </View>
-            <Text style={styles.emptyTitle}>{t('profile.payment.noPaymentMethod')}</Text>
-            <Text style={styles.emptyText}>{t('profile.payment.emptyCardsText')}</Text>
+            <Text style={styles.emptyTitle}>{t(cardSetupStatus === 'unavailable'
+              ? 'profile.payment.cardsUnavailableTitle' : cardSetupStatus === 'relink_required'
+              ? 'profile.payment.cardRelinkTitle' : 'profile.payment.noPaymentMethod')}</Text>
+            <Text style={styles.emptyText}>{t(cardSetupStatus === 'unavailable'
+              ? 'profile.payment.cardsUnavailableText' : cardSetupStatus === 'relink_required'
+              ? 'profile.payment.cardRelinkText' : 'profile.payment.emptyCardsText')}</Text>
           </View>
         ) : (
           <View style={styles.cardsList}>
@@ -533,10 +553,10 @@ export default function ProfilePaymentScreen() {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t('profile.payment.addCardButton')}
-          disabled={!consentAccepted || savingCard || Boolean(busyCardId)}
+          disabled={!consentAccepted || savingCard || Boolean(busyCardId) || !canAddSavedCard(cardSetupStatus)}
           style={[
             styles.addButton,
-            (!consentAccepted || savingCard || Boolean(busyCardId)) && styles.addButtonDisabled,
+            (!consentAccepted || savingCard || Boolean(busyCardId) || !canAddSavedCard(cardSetupStatus)) && styles.addButtonDisabled,
           ]}
           onPress={handleAddCard}
         >
@@ -554,6 +574,11 @@ export default function ProfilePaymentScreen() {
           <View accessibilityRole="alert" style={styles.messageBoxError}>
             <Ionicons name="alert-circle-outline" size={19} color="#C8331A" />
             <Text style={styles.errorText}>{errorMessage}</Text>
+          </View>
+        ) : null}
+        {params?.cardSetup === 'success' && !successMessage && !loadingCards ? (
+          <View accessibilityRole="status" style={styles.messageBoxSuccess}>
+            <Text style={styles.successText}>{t('profile.payment.setupReturnStatus')}</Text>
           </View>
         ) : null}
         {successMessage ? (

@@ -15,6 +15,7 @@ import { Link, Redirect, router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { isAdminHost } from '../services/adminHost';
 import { useAuth } from '../context/AuthContext';
+import roleWorkspace from '../services/roleWorkspace.cjs';
 import { useCart } from '../context/CartContext';
 import { getNearbyPlaces } from '../services/placeService';
 import { uniqueDirectoryPlaces } from '../services/catalogIdentity';
@@ -152,8 +153,6 @@ export default function WebDiscoveryHome() {
   const nearbySearched = nearbyState.status === 'ready';
   const radiusTouched = useRef(false);
   const radiusWrite = useRef(Promise.resolve());
-  const tokenRef = useRef(auth.token || null);
-  tokenRef.current = auth.token || null;
   const nearbyController = useRef(null);
   const [featuredRestaurants, setFeaturedRestaurants] = useState([]);
   const [featuredStatus, setFeaturedStatus] = useState('loading');
@@ -206,8 +205,9 @@ export default function WebDiscoveryHome() {
     [faqItems]
   );
 
-  if (!nearbyController.current) {
-    nearbyController.current = nearbyDiscovery.createNearbyDiscoveryController({
+  // A controller belongs to this mounted view; never mutate a ref during render.
+  useEffect(() => {
+    const controller = nearbyDiscovery.createNearbyDiscoveryController({
       getPosition: () => new Promise((resolve, reject) => {
         const geolocation = globalThis?.navigator?.geolocation;
         if (!geolocation) { reject(new Error('POSITION_UNAVAILABLE')); return; }
@@ -215,7 +215,8 @@ export default function WebDiscoveryHome() {
           { enableHighAccuracy: false, timeout: 15000, maximumAge: 300000 });
       }),
       loadPlaces: async (params) => {
-        const result = await getNearbyPlaces({ ...params, token: tokenRef.current });
+        // Both directory routes are public: do not attach an account token.
+        const result = await getNearbyPlaces(params);
         const places = [
           ...(Array.isArray(result?.restaurants) ? result.restaurants : []),
           ...(Array.isArray(result?.fastFoods) ? result.fastFoods : []),
@@ -226,16 +227,20 @@ export default function WebDiscoveryHome() {
       },
       onState: setNearbyState,
     });
-  }
-  useEffect(() => {
+    nearbyController.current = controller;
     let active = true;
     loadNearbyRadius().then(value => {
       if (active && !radiusTouched.current) setDistance(normalizeNearbyRadius(value));
     });
-    return () => { active = false; nearbyController.current?.invalidate(); };
+    return () => {
+      active = false;
+      controller.invalidate();
+      if (nearbyController.current === controller) nearbyController.current = null;
+    };
   }, []);
   const findNearby = useCallback(() => {
     radiusTouched.current = true;
+    if (!nearbyController.current) return;
     return nearbyController.current.search(normalizeNearbyRadius(distance), { forcePosition: true });
   }, [distance]);
   const selectDistance = useCallback((value) => {
@@ -243,6 +248,7 @@ export default function WebDiscoveryHome() {
     radiusTouched.current = true;
     setDistance(radius);
     radiusWrite.current = radiusWrite.current.then(() => saveNearbyRadius(radius)).catch(() => {});
+    if (!nearbyController.current) return;
     return nearbyController.current.selectRadius(radius);
   }, []);
 
@@ -279,6 +285,9 @@ export default function WebDiscoveryHome() {
 
   // Adresse dédiée à l'administration : elle ouvre toujours l'espace admin.
   if (isAdminHost()) return <Redirect href="/admin" />;
+  const workspace = roleWorkspace.workspaceRole(auth);
+  if (!auth.loading && !roleWorkspace.isConsumer(workspace)) return <Redirect href={roleWorkspace.dashboardPath(workspace,auth.accountStatus||auth.user?.accountStatus)} />;
+  const showPartnerAcquisition = roleWorkspace.canShowPartnerAcquisition(auth);
 
   const userName = normalizeText(auth.user?.firstName || auth.user?.name);
   const isAdminUser = ['admin', 'administrator', 'superadmin', 'super-admin', 'ops'].includes(
@@ -323,7 +332,7 @@ export default function WebDiscoveryHome() {
                 {!compactActions ? <Text style={styles.accountButtonText}>{t('nav.administration')}</Text> : null}
                 </Pressable>
               ) : (
-              <Pressable style={styles.accountButton} onPress={() => router.push('/profile')}>
+              <Pressable style={styles.accountButton} onPress={() => router.push('/(tabs)/profile')}>
                 <WebIcon name="person-circle-outline" size={18} color={COLORS.ink} />
                 {!compactActions ? <Text style={styles.accountButtonText}>{userName || 'Mon compte'}</Text> : null}
               </Pressable>
@@ -402,6 +411,7 @@ export default function WebDiscoveryHome() {
                 <Text style={styles.heroOrderButtonText}>Voir les restaurants</Text>
                 <WebIcon name="arrow-forward" size={16} color={COLORS.ink} />
               </Pressable>
+              {showPartnerAcquisition ? (
               <Pressable
                 style={styles.heroPartnerLink}
                 onPress={() => router.push('/partner-apply')}
@@ -409,6 +419,7 @@ export default function WebDiscoveryHome() {
               >
                 <Text style={styles.heroPartnerLinkText}>Devenir partenaire</Text>
               </Pressable>
+              ) : null}
             </View>
             <Pressable style={styles.locationAction} onPress={() => findNearby()} accessibilityRole="button">
               <WebIcon name="navigate-outline" size={16} color="#EAB02F" />
@@ -612,6 +623,7 @@ export default function WebDiscoveryHome() {
             </View>
           </Reveal>
 
+          {showPartnerAcquisition ? (
           <Reveal><View style={[styles.partnerBanner, compact && styles.partnerBannerCompact]}>
             <View style={styles.partnerBannerIcon}><WebIcon name="storefront-outline" size={26} color={COLORS.gold} /></View>
             <View style={styles.partnerBannerCopy}>
@@ -623,6 +635,7 @@ export default function WebDiscoveryHome() {
               <WebIcon name="arrow-forward" size={17} color={COLORS.ink} />
             </Pressable>
           </View></Reveal>
+          ) : null}
         </View>
 
         <View style={[styles.footer, compact && styles.footerCompact]}>
@@ -631,7 +644,7 @@ export default function WebDiscoveryHome() {
             <Link href="/(tabs)/explore" style={styles.footerLink}>Restaurants</Link>
             <Link href={{ pathname: '/(tabs)/explore', params: { category: 'Épicerie' } }} style={styles.footerLink}>Épiceries</Link>
             <Link href={{ pathname: '/(tabs)/explore', params: { category: 'Boutique' } }} style={styles.footerLink}>Commerces africains</Link>
-            <Link href="/partner-apply" style={styles.footerLink}>Devenir partenaire</Link>
+            {showPartnerAcquisition ? <Link href="/partner-apply" style={styles.footerLink}>Devenir partenaire</Link> : null}
             <Link href="/legal/privacy" style={styles.footerLink}>Confidentialité</Link>
             <Link href="/legal/terms" style={styles.footerLink}>Conditions</Link>
           </View>

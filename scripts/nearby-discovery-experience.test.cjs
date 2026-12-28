@@ -18,3 +18,23 @@ test('web radius chips call coordinated selection, not setDistance alone',()=>{c
 test('directory reports partial outage and adaptive search does not widen due to outage',()=>{const s=fs.readFileSync(path.join(root,'services/placeService.js'),'utf8');assert.match(s,/directoryPartial: placesResult.status === 'rejected' \|\| groceriesResult.status === 'rejected'/);assert.match(s,/if \(payload.directoryPartial \|\| countPlaces\(payload\) >= minResults\) break/)});
 test('native guest CTA navigates only to public explorer, keeps role authentication',()=>{const s=fs.readFileSync(path.join(root,'app/auth/role.js'),'utf8');assert.match(s,/router\.push\('\/\(tabs\)\/explore'\)/);assert.match(s,/auth\.role\.exploreAsGuest/);assert.match(s,/if \(!loading && isAuthenticated && user\?\._id\)/);assert.match(s,/handleLogin\(item.id\)/);assert.match(s,/minHeight: 48/)});
 test('explorer invalidates both request generations before async persistence',()=>{const s=fs.readFileSync(path.join(root,'app/(tabs)/explore.js'),'utf8');const h=s.slice(s.indexOf('const handleDistanceChange'),s.indexOf('const handleEnableNearbySearch'));assert.ok(h.indexOf('restaurantsRequestId.current++')<h.indexOf('saveNearbyRadius'));assert.ok(h.indexOf('publicPlacesRequestId.current++')<h.indexOf('saveNearbyRadius'));assert.match(s,/setPublicPlacesProblem\(payload\?\.directoryPartial/);assert.match(s,/directoryUnavailableTitle/)});
+
+test('real web mount effect creates no location prompt, uses public lookup, and invalidates abandoned view',async()=>{
+ const s=fs.readFileSync(path.join(root,'app/index.web.js'),'utf8');
+ const start=s.indexOf('  // A controller belongs to this mounted view;');
+ const end=s.indexOf('  const openPlace =',start);
+ assert.ok(start>0 && end>start);
+ const effectBody=s.slice(start,end);
+ let mount;const calls=[];const states=[];const distanceWrites=[];let geoCalls=0;
+ const ref={current:null};const radiusTouched={current:false};const radiusWrite={current:Promise.resolve()};
+ const geo={navigator:{geolocation:{getCurrentPosition:ok=>{geoCalls++;ok({coords:POS});}}}};
+ const fakeLoad=async params=>{calls.push(params);return {restaurants:[{id:'directory-fixture'}],directoryPartial:false};};
+ const bind=new Function('useEffect','nearbyDiscovery','globalThis','getNearbyPlaces','isRealDirectoryPlace','uniqueDirectoryPlaces','setNearbyState','nearbyController','loadNearbyRadius','radiusTouched','setDistance','normalizeNearbyRadius','useCallback','distance','radiusWrite','saveNearbyRadius',effectBody+'\nreturn {findNearby,selectDistance}');
+ const ui=bind(fn=>{mount=fn},{createNearbyDiscoveryController},geo,fakeLoad,()=>true,a=>a,x=>states.push(x),ref,async()=>30,radiusTouched,x=>distanceWrites.push(x),x=>x,fn=>fn,10,radiusWrite,async()=>{});
+ assert.equal(ref.current,null);const unmount=mount();await tick();assert.ok(ref.current);assert.equal(geoCalls,0);assert.deepEqual(distanceWrites,[30]);
+ await ui.selectDistance(20);assert.equal(geoCalls,0);
+ await ui.findNearby();assert.equal(geoCalls,1);assert.deepEqual(calls,[{latitude:POS.latitude,longitude:POS.longitude,radius:10}]);
+ assert.equal(states.at(-1).status,'ready');
+ const old=ref.current;unmount();assert.equal(ref.current,null);assert.equal(ui.findNearby(),undefined);
+ const cleanup2=mount();assert.notEqual(ref.current,old);cleanup2();
+});

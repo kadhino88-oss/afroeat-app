@@ -12,6 +12,7 @@ import {
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { Redirect, router, useFocusEffect } from 'expo-router';
+import roleWorkspace from '../services/roleWorkspace.cjs';
 import FadeInView from '../components/FadeInView';
 import { useAuth } from '../context/AuthContext';
 import { useTranslation } from 'react-i18next';
@@ -20,32 +21,13 @@ import {
   removeFavoriteRestaurant,
 } from '../services/favoriteService';
 
-const normalizeRole = (role) => {
-  const normalized = String(role || 'client').trim().toLowerCase();
-  if (['restaurant', 'resto'].includes(normalized)) return 'restaurant';
-  if (['livreur', 'driver', 'delivery', 'courier'].includes(normalized)) return 'livreur';
-  if (['admin', 'administrator', 'superadmin'].includes(normalized)) return 'admin';
-  return 'client';
-};
-
-const getRoleRedirect = (role) => {
-  const normalized = normalizeRole(role);
-  if (normalized === 'restaurant') return '/restaurant/RestaurantDashboard';
-  if (normalized === 'livreur') return '/livraison';
-  if (normalized === 'admin') return '/admin';
-  return null;
-};
-
-const normalizeText = (value, fallback = '') => {
-  const normalized = String(value ?? '').trim();
-  return normalized || fallback;
-};
+const normalizeText=(value,fallback='')=>String(value??'').trim()||fallback;
 
 export default function FavoritesScreen() {
   const { t } = useTranslation();
   const auth = useAuth() || {};
   const token = auth.token;
-  const isAuthenticated = Boolean(auth.isAuthenticated);
+  const isAuthenticated = roleWorkspace.workspaceRole(auth) === 'client';
   const authLoading = Boolean(auth.loading);
   const [favorites, setFavorites] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -60,7 +42,7 @@ export default function FavoritesScreen() {
     const requestId = ++requestIdRef.current;
     const mutationVersion = mutationVersionRef.current;
 
-    if (authLoading) return;
+    if (authLoading || !isAuthenticated) return;
 
     if (!token) {
       setFavorites([]);
@@ -93,7 +75,7 @@ export default function FavoritesScreen() {
         hasLoadedOnceRef.current = true;
       }
     }
-  }, [authLoading, token, t]);
+  }, [authLoading, isAuthenticated, token, t]);
 
   useFocusEffect(
     useCallback(() => {
@@ -129,9 +111,7 @@ export default function FavoritesScreen() {
     );
   }
 
-  if (!isAuthenticated) return <Redirect href="/auth/role" />;
-
-  const roleRedirect = getRoleRedirect(auth.role || auth.user?.role);
+  const roleRedirect = roleWorkspace.accountRedirect(auth,{guestAllowed:false});
   if (roleRedirect) return <Redirect href={roleRedirect} />;
 
   const renderItem = ({ item }) => {

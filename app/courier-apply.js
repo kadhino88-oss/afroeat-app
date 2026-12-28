@@ -11,9 +11,11 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { router } from 'expo-router';
+import { router, Redirect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
+import { useAuth } from '../context/AuthContext';
+import roleWorkspace from '../services/roleWorkspace.cjs';
 import PageHead from '../components/PageHead';
 
 import { Brand, BrandFonts } from '../constants/brand';
@@ -27,9 +29,12 @@ const VEHICLES = ['Vélo', 'Vélo électrique', 'Scooter', 'Voiture', 'À pied']
  */
 export default function CourierApplyScreen() {
   const { t } = useTranslation();
+  const auth = useAuth() || {};
+  const redirect = roleWorkspace.acquisitionRedirect(auth);
   const [payoutsAutomatic, setPayoutsAutomatic] = useState(false);
   // La promesse de paiement automatique ne s'affiche que si l'API a réellement activé les versements.
   useEffect(() => {
+    if (auth.loading || redirect) return undefined;
     let active = true;
     getPartnerTerms()
       .then((terms) => active && setPayoutsAutomatic(terms?.offer?.payoutsAutomatic === true))
@@ -37,7 +42,7 @@ export default function CourierApplyScreen() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [auth.loading, redirect]);
   const [form, setForm] = useState({
     name: '',
     email: '',
@@ -54,7 +59,7 @@ export default function CourierApplyScreen() {
   const setField = (key) => (value) => setForm((previous) => ({ ...previous, [key]: value }));
 
   const submit = async () => {
-    if (sending) return;
+    if (sending || !roleWorkspace.canShowPartnerAcquisition(auth)) return;
     if (!consent) {
       Alert.alert('Accord requis', 'Coche la case pour accepter que l’équipe AFROEAT te contacte.');
       return;
@@ -80,6 +85,9 @@ export default function CourierApplyScreen() {
       setSending(false);
     }
   };
+
+  if (auth.loading) return <View style={styles.page || styles.screen}><ActivityIndicator size="large" color="#084424" /></View>;
+  if (redirect) return <Redirect href={redirect} />;
 
   return (
     <KeyboardAvoidingView style={styles.page} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>

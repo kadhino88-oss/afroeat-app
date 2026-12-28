@@ -15,7 +15,8 @@ import MerchantLogo from '../components/MerchantLogo';
 import { normalizeMerchantLogo } from '../services/merchantBrand';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
-import { router, useFocusEffect } from 'expo-router';
+import roleWorkspace from '../services/roleWorkspace.cjs';
+import { router, Redirect, useFocusEffect } from 'expo-router';
 import CartIcon from '../components/CartIcon';
 import FadeInView from '../components/FadeInView';
 import { API_ENDPOINTS } from '../constants/api';
@@ -109,6 +110,7 @@ export default function CartScreen() {
   const { t } = useTranslation();
   const cart = useCart() || {};
   const auth = useAuth() || {};
+  const workspaceRedirect = roleWorkspace.accountRedirect(auth);
 
   const cartItems = cart.cartItems;
   const totals = cart.totals || {};
@@ -466,6 +468,9 @@ export default function CartScreen() {
    * RENDER
    * =========================================================
    */
+
+  if (auth.loading) return <View style={{flex:1,backgroundColor:'#FBF6EC'}} />;
+  if (workspaceRedirect) return <Redirect href={workspaceRedirect} />;
 
   return (
     <FadeInView style={[styles.container, WEB_COLUMN]}>

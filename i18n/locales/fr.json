@@ -502,7 +502,7 @@
       "heroTextFallback": "Pilotez votre catalogue, améliorez votre vitrine et gardez le contrôle sur votre activité.",
       "statDishesLabel": "Plats",
       "statInProgressLabel": "En cours",
-      "statRevenueLabel": "CA brut",
+      "statRevenueLabel": "Total des commandes payées",
       "viewOrdersButton": "Voir les commandes",
       "myMenuSectionTitle": "Mon menu",
       "dashboardLoadingText": "Chargement du dashboard...",
@@ -512,7 +512,8 @@
       "emptyMenuText": "Commencez par ajouter vos premiers plats pour remplir votre menu.",
       "addFirstDishButton": "Ajouter un premier plat",
       "dishesCount_one": "{{count}} plat",
-      "dishesCount_other": "{{count}} plats"
+      "dishesCount_other": "{{count}} plats",
+      "statRevenueIncomplete": "Total partiel : données à vérifier"
     },
     "deliverySettings": {
       "title": "Livraison",
@@ -699,10 +700,10 @@
     },
     "info": {
       "notProvided": "Non renseigné",
-      "roleClient": "👤 Client",
-      "roleRestaurant": "🍽️ Restaurateur",
-      "roleLivreur": "🚴 Livreur",
-      "roleAdmin": "🛡️ Administrateur",
+      "roleClient": "Client",
+      "roleRestaurant": "Restaurateur",
+      "roleLivreur": "Livreur",
+      "roleAdmin": "Administrateur",
       "permissionRequiredTitle": "Permission requise",
       "permissionRequiredBody": "Afroeat a besoin d'accéder à ta galerie pour modifier ta photo de profil.",
       "cancel": "Annuler",
@@ -730,7 +731,18 @@
       "fullNameLabel": "Nom complet",
       "accountTypeLabel": "Type de compte",
       "memberSinceLabel": "Membre depuis",
-      "contactHint": "Pour modifier ton nom, email ou téléphone, contacte le support depuis Aide & Support."
+      "contactHint": "Pour changer ton e-mail, une vérification de la nouvelle adresse est nécessaire.",
+      "editPhoto": "Modifier la photo",
+      "removePhoto": "Retirer",
+      "editDetails": "Informations personnelles",
+      "nameInvalid": "Saisis un nom de 2 à 120 caractères.",
+      "phoneInvalid": "Saisis un téléphone valide (7 à 15 chiffres, avec + si nécessaire).",
+      "profileSaved": "Tes informations ont été enregistrées.",
+      "profileSaveError": "Impossible d’enregistrer les informations. Réessaie.",
+      "savedRefreshNeeded": "Enregistré sur le serveur. Actualise ton profil pour voir les changements.",
+      "emailVerificationHint": "Pour changer ton e-mail, une vérification de la nouvelle adresse est nécessaire.",
+      "manageAddresses": "Gérer mes adresses",
+      "saveChangesHint": "Les modifications de photo, nom et téléphone sont enregistrées ensemble."
     },
     "payment": {
       "loaderText": "Chargement du moyen de paiement...",
@@ -766,6 +778,11 @@
       "stripeReadyTitle": "Tes données de carte restent protégées",
       "stripeReadyText1": "Les informations complètes de ta carte sont saisies dans l’interface sécurisée Stripe. AFROEAT ne les conserve pas.",
       "stripeReadyText2": "Afroeat ne demande ni ne conserve le numéro complet ou le cryptogramme de ta carte.",
+      "cardsUnavailableTitle": "Cartes temporairement indisponibles",
+      "cardsUnavailableText": "Impossible de vérifier tes cartes pour le moment. Actualise la liste ou contacte le support AfroEat.",
+      "cardRelinkTitle": "Carte à enregistrer à nouveau",
+      "cardRelinkText": "La référence précédente n’est plus utilisable avec notre service de paiement actuel. Tu peux enregistrer une nouvelle carte avec ton accord, sans paiement.",
+      "setupReturnStatus": "Retour de Stripe. Vérifie la liste de tes cartes enregistrées.",
       "savedCardsTitle": "Mes cartes enregistrées",
       "loadingCards": "Chargement de tes cartes…",
       "loadError": "Impossible de charger tes cartes. Vérifie ta connexion puis réessaie.",
@@ -1072,6 +1089,12 @@
     "itemsCount_one": "{{count}} article",
     "itemsCount_other": "{{count}} articles",
     "unpaid": "Non payé",
+    "pickupLabel": "À emporter",
+    "deliveryAddressLabel": "Adresse de livraison",
+    "paymentStateUnknown": "Paiement : statut inconnu",
+    "historicalCurrency": "Devise de la commande : {{currency}}",
+    "currencyUnknown": "Devise non renseignée",
+    "pendingPaymentNote": "Paiement non confirmé. La commande reste en attente; aucun départ en préparation n’est confirmé.",
     "realtime": "Temps réel",
     "trackingStatus": "Statut tracking",
     "active": "Actif",
@@ -1092,7 +1115,8 @@
       "on_the_way": "En livraison",
       "delivered": "Livrée",
       "cancelled": "Annulée",
-      "pending": "En attente"
+      "pending": "En attente",
+      "unknown": "Statut à confirmer"
     },
     "steps": {
       "received": "Commande reçue",
@@ -1436,7 +1460,8 @@
       "cancel": "Annuler",
       "invalid": "Code incorrect.",
       "expired": "Connexion expirée, recommencez."
-    }
+    },
+    "invalidServerRole": "Le rôle du compte n’a pas pu être vérifié. Reconnectez-vous."
   },
   "livraison": {
     "restaurantFallback": "Restaurant",

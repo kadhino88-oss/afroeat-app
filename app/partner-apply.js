@@ -11,10 +11,12 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, Redirect, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import PageHead from '../components/PageHead';
 import { useTranslation } from 'react-i18next';
+import { useAuth } from '../context/AuthContext';
+import roleWorkspace from '../services/roleWorkspace.cjs';
 import { getPartnerTerms, submitPartnerApplication } from '../services/partnerApplicationService';
 
 const firstParam = (value) => (Array.isArray(value) ? value[0] : value);
@@ -33,10 +35,13 @@ const typeFromCategory = (category) => {
 export default function PartnerApplyScreen() {
   const params = useLocalSearchParams();
   const { t } = useTranslation();
+  const auth = useAuth() || {};
+  const redirect = roleWorkspace.acquisitionRedirect(auth);
   const [terms, setTerms] = useState(null);
 
   // La commission affichée vient de la configuration de l'API : jamais de taux codé en dur.
   useEffect(() => {
+    if (auth.loading || redirect) return undefined;
     let active = true;
     getPartnerTerms()
       .then((value) => active && setTerms(value))
@@ -44,7 +49,7 @@ export default function PartnerApplyScreen() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [auth.loading, redirect]);
 
   const commissionLine = (() => {
     if (!terms) return '';
@@ -80,7 +85,7 @@ export default function PartnerApplyScreen() {
   const setField = (key) => (value) => setForm((current) => ({ ...current, [key]: value }));
 
   const submit = async () => {
-    if (sending) return;
+    if (sending || !roleWorkspace.canShowPartnerAcquisition(auth)) return;
     setError('');
     if (!form.country) {
       setError(t('partnerApply.countryRequired'));
@@ -103,6 +108,9 @@ export default function PartnerApplyScreen() {
 
   const goBack = () =>
     router.canGoBack() ? router.back() : router.replace('/(tabs)/explore');
+
+  if (auth.loading) return <View style={styles.page || styles.screen}><ActivityIndicator size="large" color="#084424" /></View>;
+  if (redirect) return <Redirect href={redirect} />;
 
   if (sent) {
     return (

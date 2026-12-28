@@ -326,7 +326,7 @@ export default function AdminRestaurantsScreen() {
         });
         setLastLiveRefresh(new Date().toISOString());
       } catch (error) {
-        console.log('Erreur admin restaurants :', error);
+        console.log('Erreur admin restaurants :');
 
         const message =
           error?.message || t('admin.restaurants.fetchErrorFallback');

@@ -497,7 +497,7 @@ export default function AdminRestaurantDetailsScreen() {
         setRestaurant(safeRestaurant);
         setLastLiveRefresh(new Date().toISOString());
       } catch (error) {
-        console.log('Erreur détail restaurant admin :', error);
+        console.log('Erreur détail restaurant admin :');
 
         const message =
           error?.message || t('admin.restaurantDetails.fetchErrorFallback');
@@ -724,7 +724,7 @@ export default function AdminRestaurantDetailsScreen() {
                 response?.message || t('admin.restaurantDetails.ownerStatusUpdatedFallback')
               );
             } catch (error) {
-              console.log('Erreur update owner restaurant :', error);
+              console.log('Erreur update owner restaurant :');
               Alert.alert(
                 t('common.error'),
                 error?.message || t('admin.restaurantDetails.ownerUpdateErrorFallback')

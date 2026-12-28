@@ -326,7 +326,7 @@ export default function LoginScreen() {
 
       router.replace(getRedirectRouteByUser(safeUser, resumeCheckout));
     } catch (error) {
-      console.log('Erreur login :', error);
+      console.log('Erreur login :');
 
       Alert.alert(
         t('auth.login.failedTitle'),
@@ -343,7 +343,7 @@ export default function LoginScreen() {
         await setSelectedRole(currentRole);
       }
     } catch (error) {
-      console.log('Erreur handleGoToRegister:', error);
+      console.log('Erreur handleGoToRegister:');
     } finally {
       const route = getRegisterRouteByRole(currentRole);
       router.push(resumeCheckout ? { pathname: route, params: { intent: 'checkout' } } : route);

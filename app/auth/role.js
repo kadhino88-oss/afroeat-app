@@ -234,7 +234,7 @@ export default function RoleSelectionScreen() {
           await setSelectedRole(role);
         }
       } catch (error) {
-        console.log('Erreur handleLogin role:', error);
+        console.log('Erreur handleLogin role:');
       } finally {
         router.push({
           pathname: '/auth/login',
@@ -252,7 +252,7 @@ export default function RoleSelectionScreen() {
           await setSelectedRole(role);
         }
       } catch (error) {
-        console.log('Erreur handleRegister role:', error);
+        console.log('Erreur handleRegister role:');
       }
 
       if (role === 'client') {

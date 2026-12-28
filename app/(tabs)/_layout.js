@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 
 import { useAuth } from '../../context/AuthContext';
+import roleWorkspace from '../../services/roleWorkspace.cjs';
 
 /**
  * =========================================================
@@ -19,116 +20,6 @@ const LOGO_IMAGE = require('../../assets/images/icon.png');
  * HELPERS
  * =========================================================
  */
-
-const normalizeText = (value, fallback = '') => {
-  const normalized = String(value ?? '').trim();
-  return normalized || fallback;
-};
-
-const normalizeRole = (role) => {
-  const normalized = normalizeText(role, 'client').toLowerCase();
-
-  if (normalized === 'restaurant' || normalized === 'resto') {
-    return 'restaurant';
-  }
-
-  if (
-    normalized === 'livreur' ||
-    normalized === 'driver' ||
-    normalized === 'delivery' ||
-    normalized === 'courier'
-  ) {
-    return 'livreur';
-  }
-
-  if (
-    normalized === 'admin' ||
-    normalized === 'administrator' ||
-    normalized === 'superadmin' ||
-    normalized === 'super-admin' ||
-    normalized === 'ops'
-  ) {
-    return 'admin';
-  }
-
-  return 'client';
-};
-
-const isClientRole = (role) => {
-  return normalizeRole(role) === 'client';
-};
-
-const normalizeAccountStatus = (status, role) => {
-  const normalizedStatus = normalizeText(status).toLowerCase();
-  const normalizedRole = normalizeRole(role);
-
-  if (
-    normalizedStatus === 'approved' ||
-    normalizedStatus === 'validated' ||
-    normalizedStatus === 'enabled'
-  ) {
-    return normalizedRole === 'client' ? 'active' : 'approved';
-  }
-
-  if (normalizedStatus === 'active' || normalizedStatus === 'completed') {
-    return normalizedRole === 'client' ? 'active' : 'approved';
-  }
-
-  if (
-    normalizedStatus === 'pending' ||
-    normalizedStatus === 'pending_approval' ||
-    normalizedStatus === 'pending_verification' ||
-    normalizedStatus === 'submitted' ||
-    normalizedStatus === 'under_review' ||
-    normalizedStatus === 'in_review' ||
-    normalizedStatus === 'draft'
-  ) {
-    return 'pending';
-  }
-
-  if (
-    normalizedStatus === 'blocked' ||
-    normalizedStatus === 'suspended' ||
-    normalizedStatus === 'disabled' ||
-    normalizedStatus === 'banned'
-  ) {
-    return 'blocked';
-  }
-
-  if (
-    normalizedStatus === 'rejected' ||
-    normalizedStatus === 'refused' ||
-    normalizedStatus === 'denied'
-  ) {
-    return 'rejected';
-  }
-
-  return normalizedRole === 'client' ? 'active' : 'pending';
-};
-
-const getRoleRedirect = (role, accountStatus) => {
-  const normalizedRole = normalizeRole(role);
-  const normalizedStatus = normalizeAccountStatus(accountStatus, normalizedRole);
-
-  if (normalizedRole === 'restaurant') {
-    return normalizedStatus === 'approved'
-      ? '/restaurant/RestaurantDashboard'
-      : '/auth/pending-approval';
-  }
-
-  if (normalizedRole === 'livreur') {
-    return normalizedStatus === 'approved'
-      ? '/livraison'
-      : '/auth/pending-approval';
-  }
-
-  // Sur le web, l'administrateur peut parcourir le site public (son espace reste /admin).
-  if (normalizedRole === 'admin') {
-    return Platform.OS === 'web' ? null : '/admin';
-  }
-
-  return null;
-};
 
 const TabBarLogo = () => {
   return (
@@ -167,29 +58,14 @@ export default function TabsLayout() {
     );
   }
 
-  const safeRole = normalizeRole(role || user?.role);
-  const safeAccountStatus = normalizeAccountStatus(
-    accountStatus || user?.accountStatus || user?.status,
-    safeRole
-  );
-
   /**
    * =========================================================
    * REDIRECTION RÔLES NON CLIENTS
    * =========================================================
    */
 
-  if (isAuthenticated) {
-    const redirectPath = getRoleRedirect(safeRole, safeAccountStatus);
-
-    if (redirectPath) {
-      return <Redirect href={redirectPath} />;
-    }
-
-    if (!isClientRole(safeRole) && !(Platform.OS === 'web' && safeRole === 'admin')) {
-      return <Redirect href="/auth/role" />;
-    }
-  }
+  const redirectPath = roleWorkspace.accountRedirect({user,loading,isAuthenticated,role,accountStatus});
+  if (redirectPath) return <Redirect href={redirectPath} />;
 
   /**
    * =========================================================

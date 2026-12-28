@@ -16,19 +16,23 @@ import { PlaceLogo } from '../../components/PlaceCover';
 import OwnImage from '../../components/OwnImage';
 import ownMedia from '../../services/ownMedia.cjs';
 import { Image } from 'expo-image';
-import { sanitizeEmail } from '../../services/inputGuards';
+import { sanitizeEmail, safeExternalWebUrl, safeTelUrl } from '../../services/inputGuards';
+import { useAuth } from '../../context/AuthContext';
+import roleWorkspace from '../../services/roleWorkspace.cjs';
 
 const firstParam = (value) => (Array.isArray(value) ? value[0] : value);
 const normalizeText = (value) => String(firstParam(value) || '').trim();
 
 const toSafeWebUrl = (value) => {
   const url = normalizeText(value);
-  return /^https?:\/\//i.test(url) ? url : null;
+  return safeExternalWebUrl(url) || null;
 };
 
 export default function PublicPlaceScreen() {
   const params = useLocalSearchParams();
   const { t } = useTranslation();
+  const auth = useAuth() || {};
+  const showPartnerAcquisition = roleWorkspace.canShowPartnerAcquisition(auth);
   const place = useMemo(() => ({
     id: normalizeText(params.id),
     source: normalizeText(params.source),
@@ -74,11 +78,12 @@ export default function PublicPlaceScreen() {
       const webUrl = toSafeWebUrl(url);
       if (webUrl) {
         await WebBrowser.openBrowserAsync(webUrl);
-      } else {
+      } else if (/^tel:\+?\d{3,15}$/.test(url) ||
+          (url.startsWith('mailto:') && sanitizeEmail(url.slice(7)) === url.slice(7))) {
         await Linking.openURL(url);
       }
     } catch (error) {
-      console.log('Impossible d’ouvrir ce lien :', error);
+      console.log('Impossible d’ouvrir ce lien.');
     }
   };
 
@@ -88,7 +93,8 @@ export default function PublicPlaceScreen() {
   };
 
   const openPhone = () => {
-    if (place.phone) openLink(`tel:${place.phone.replace(/[^+\d]/g, '')}`);
+    const telUrl = safeTelUrl(place.phone);
+    if (telUrl) openLink(telUrl);
   };
 
   return (
@@ -183,6 +189,7 @@ export default function PublicPlaceScreen() {
           </View>
         )}
 
+        {showPartnerAcquisition ? (
         <View style={styles.joinCard}>
           <Text style={styles.joinTitle}>{t('partnerApply.joinTitle')}</Text>
           <Text style={styles.joinText}>{t('partnerApply.joinText')}</Text>
@@ -208,6 +215,7 @@ export default function PublicPlaceScreen() {
             <Text style={styles.joinButtonText}>{t('partnerApply.joinButton')}</Text>
           </Pressable>
         </View>
+        ) : null}
 
         {!!place.osmUrl && (
           <Pressable style={styles.attribution} onPress={() => openLink(place.osmUrl)}>

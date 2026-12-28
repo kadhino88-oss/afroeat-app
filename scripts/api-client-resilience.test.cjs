@@ -153,3 +153,10 @@ test('double clic et réponse perdue : la reprise retrouve un seul enregistremen
   assert.ok(keys[0]);
   assert.equal(keys[0],keys[1]);
 });
+
+test('erreur 5xx ne révèle ni message interne ni données techniques',async t=>{
+  const {client}=await fixture(t,(_q,r)=>asJson(r,500,{message:'FIXTURE_PRIVATE_STACK_SENTINEL',details:'FIXTURE_PRIVATE_DATA_SENTINEL'}));
+  await assert.rejects(client.apiGet('/recette/erreur',null,{retries:0}),e=>{
+    assert.equal(e.status,500);assert.equal(e.message,'Erreur interne du serveur.');assert.equal(e.data,null);return true;
+  });
+});

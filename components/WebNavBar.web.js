@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { isAdminHost, openPublicSite } from '../services/adminHost';
+import roleWorkspace from '../services/roleWorkspace.cjs';
 
 /**
  * Barre du haut du site web.
@@ -36,7 +37,6 @@ const SITE_LINKS = [
   { key: 'orders', labelKey: 'nav.orders', href: '/(tabs)/orders', match: (p) => p.startsWith('/orders') || p.startsWith('/order'), icon: 'receipt-outline', authOnly: true },
 ];
 
-const norm = (role) => String(role || '').trim().toLowerCase();
 
 /** Liens et page d'accueil selon le rôle : un partenaire ne voit pas le menu du client. */
 const LINKS_BY_ROLE = {
@@ -47,7 +47,6 @@ const LINKS_BY_ROLE = {
       { key: 'orders', labelKey: 'nav.orders', href: '/restaurant/restaurant-orders', match: (p) => p.startsWith('/restaurant/restaurant-orders'), icon: 'receipt-outline' },
       { key: 'menu', labelKey: 'nav.menu', href: '/restaurant/MenuScreen', match: (p) => p.startsWith('/restaurant/MenuScreen') || p.includes('MenuItem'), icon: 'restaurant-outline' },
       { key: 'profile', labelKey: 'nav.profile', href: '/restaurant/restaurant-profile', match: (p) => p.startsWith('/restaurant/restaurant-profile') || p.startsWith('/restaurant/restaurant-settings'), icon: 'person-outline' },
-      { key: 'site', labelKey: 'nav.viewSite', href: '/', match: (p) => p === '/', icon: 'globe-outline', wideOnly: true },
     ],
   },
   livreur: {
@@ -56,7 +55,6 @@ const LINKS_BY_ROLE = {
       { key: 'missions', labelKey: 'nav.missions', href: '/livraison', match: (p) => p === '/livraison' || p.startsWith('/livraison/orders'), icon: 'bicycle-outline' },
       { key: 'history', labelKey: 'nav.history', href: '/livraison/history', match: (p) => p.startsWith('/livraison/history'), icon: 'time-outline' },
       { key: 'profile', labelKey: 'nav.profile', href: '/livraison/profile', match: (p) => p.startsWith('/livraison/profile'), icon: 'person-outline' },
-      { key: 'site', labelKey: 'nav.viewSite', href: '/', match: (p) => p === '/', icon: 'globe-outline', wideOnly: true },
     ],
   },
   admin: {
@@ -65,6 +63,7 @@ const LINKS_BY_ROLE = {
       { key: 'dashboard', labelKey: 'nav.dashboard', href: '/admin', match: (p) => p === '/admin', icon: 'speedometer-outline' },
       { key: 'orders', labelKey: 'nav.orders', href: '/admin/orders', match: (p) => p.startsWith('/admin/orders'), icon: 'receipt-outline' },
       { key: 'partners', labelKey: 'nav.partners', href: '/admin/partner-applications', match: (p) => p.startsWith('/admin/partner-applications'), icon: 'people-outline' },
+      { key: 'profile', labelKey: 'nav.profile', href: '/account/info', match: (p) => p === '/account/info', icon: 'person-outline' },
     ],
   },
 };
@@ -73,33 +72,29 @@ LINKS_BY_ROLE.delivery = LINKS_BY_ROLE.livreur;
 
 const LOGO = require('../assets/images/icon.png');
 
-export default function WebNavBar() {
+export default function WebNavBar({ placement = 'top' }) {
   const { t } = useTranslation();
   const pathname = usePathname() || '/';
   const width = useHydratedWindowWidth(); // même largeur que le HTML pré-rendu à l'hydratation, puis la vraie
-  const { isAuthenticated, role, user, logout } = useAuth() || {};
-  const currentRole = norm(role || user?.role);
-  const isAdmin = Boolean(isAuthenticated) && currentRole === 'admin';
-  // L'administrateur a deux espaces distincts : le site public et l'administration (/admin).
+  const auth = useAuth() || {};
+  const { isAuthenticated, user, logout } = auth;
+  const currentRole = roleWorkspace.workspaceRole(auth);
+  const isAdmin = currentRole === 'admin';
   const onAdminArea = pathname === '/admin' || pathname.startsWith('/admin/');
-  const partner =
-    isAuthenticated && !(isAdmin && !onAdminArea) ? LINKS_BY_ROLE[currentRole] : null;
+  const partner = LINKS_BY_ROLE[currentRole] || null;
   const cart = useCart() || {};
-
-  if (isNavHidden(pathname)) return null;
-
-  const compact = width < 760;
+  const mobile = width < 1080;
+  const compact = width < 1080;
   const tiny = width < 560;
-  const wide = width >= 1080;
-  const dark = Boolean(partner) && onAdminArea;
+  const wide = width >= 1360;
+  const dark = Boolean(partner) && isAdmin;
   const homeHref = partner ? partner.home : '/';
-  const cartCount = typeof cart.getTotalItems === 'function' ? Number(cart.getTotalItems()) || 0 : 0;
-
+  const cartCount = roleWorkspace.isConsumer(currentRole) && typeof cart.getTotalItems === 'function' ? Number(cart.getTotalItems()) || 0 : 0;
   const links = partner
-    ? partner.links
-    : SITE_LINKS.filter(
-        (link) => (!link.authOnly || isAuthenticated) && (!link.wideOnly || wide)
-      );
+    ? partner.links.filter(link => !link.wideOnly || wide)
+    : roleWorkspace.isConsumer(currentRole) ? SITE_LINKS.filter(
+        (link) => (!link.authOnly || currentRole === 'client') && (!link.wideOnly || wide)
+      ) : [];
 
   const label = (link) => (link.labelKey ? t(link.labelKey) : link.label);
   const userName = String(user?.firstName || user?.name || '').trim();
@@ -114,6 +109,34 @@ export default function WebNavBar() {
     else router.replace(homeHref);
   };
 
+  // Compact PWA: four/five labeled destinations, no duplicated global back
+  // above a screen's own header. Deep screens keep their native-style back.
+  if (mobile) {
+    if (placement !== 'bottom' || auth.loading || !roleWorkspace.isMobileRoot(currentRole, pathname)) return null;
+    const mobileLinks = roleWorkspace.linksForWorkspace(currentRole);
+    return (
+      <View style={[styles.mobileBar, dark && styles.barDark]} accessibilityLabel={t('nav.home')}>
+        {mobileLinks.map(link => {
+          const active = roleWorkspace.canonicalPath(link.href) === roleWorkspace.canonicalPath(pathname);
+          return (
+            <Pressable key={link.key} accessibilityRole="link" accessibilityLabel={t(link.labelKey)}
+              accessibilityState={{selected:active}} onPress={() => router.navigate(link.href)} style={styles.mobileItem}>
+              <Ionicons name={link.icon} size={22} color={active ? '#EAB02F' : dark ? '#FBF6EC' : '#526152'} />
+              {link.key === 'cart' && cartCount > 0 ? <View style={styles.mobileBadge}><Text style={styles.cartBadgeText}>{cartCount > 99 ? '99+' : cartCount}</Text></View> : null}
+              <Text numberOfLines={2} style={[styles.mobileLabel, dark && {color:'#FBF6EC'}, active && styles.mobileActive, active && dark && {color:'#EAB02F'}]}>{t(link.labelKey)}</Text>
+            </Pressable>
+          );
+        })}
+        {!roleWorkspace.isConsumer(currentRole) ? (
+          <Pressable accessibilityRole="button" accessibilityLabel={t('profile.menu.logoutLabel')} onPress={signOut} style={styles.mobileItem}>
+            <Ionicons name="log-out-outline" size={22} color={dark ? '#F3E7CA' : '#C8331A'} />
+            <Text numberOfLines={2} style={[styles.mobileLabel, dark && {color:'#FBF6EC'}]}>{t('profile.menu.logoutLabel')}</Text>
+          </Pressable>
+        ) : null}
+      </View>
+    );
+  }
+  if (placement !== 'top' || isNavHidden(pathname) || currentRole==='invalid') return null;
   const ink = dark ? '#FBF6EC' : '#0D1C11';
 
   return (
@@ -241,7 +264,7 @@ export default function WebNavBar() {
             <Pressable
               accessibilityRole="link"
               accessibilityLabel={t('nav.profile')}
-              onPress={() => router.push('/profile')}
+              onPress={() => router.push('/(tabs)/profile')}
               style={styles.outline}
             >
               <Ionicons name="person-circle-outline" size={18} color="#0D1C11" />
@@ -273,6 +296,11 @@ export default function WebNavBar() {
 }
 
 const styles = StyleSheet.create({
+  mobileBar: { width:'100%',flexDirection:'row',alignItems:'stretch',paddingHorizontal:4,paddingTop:5,paddingBottom:5,backgroundColor:'#FBF6EC',borderTopWidth:1,borderTopColor:'#E3DECF',flexShrink:0 },
+  mobileItem: { flex:1,minWidth:0,minHeight:52,alignItems:'center',justifyContent:'center',paddingHorizontal:2,gap:3,position:'relative' },
+  mobileLabel: { fontSize:11,lineHeight:13,textAlign:'center',fontWeight:'700',color:'#526152' },
+  mobileActive: { color:'#9B6500',fontWeight:'900' },
+  mobileBadge: { position:'absolute',top:1,right:'23%',minWidth:17,height:17,borderRadius:9,paddingHorizontal:3,backgroundColor:'#C8331A',alignItems:'center',justifyContent:'center' },
   bar: {
     width: '100%',
     alignItems: 'center',
