@@ -822,8 +822,8 @@
       "signupContinueButton": "Weiter zu meinem Konto",
       "paymentOptionsTitle": "Zahlungsmethoden",
       "paymentOptionsText": "Beim Bezahlen zeigt Stripe die Optionen an, die dein Gerät, Land und deine Währung unterstützen. Apple Pay und Google Pay erscheinen, wenn sie verfügbar sind.",
-      "partnerPayoutTitle": "Auszahlungen für Partner",
-      "partnerPayoutText": "Bankdaten für Auszahlungen richtest du separat über Stripe Connect ein."
+      "partnerPayoutTitle": "Geschäftliche Bankverbindung",
+      "partnerPayoutText": "Fügen Sie Ihr Auszahlungskonto hinzu, um AfroEat-Einnahmen zu erhalten."
     },
     "home": {
       "loaderText": "Konto wird geladen...",
@@ -2257,24 +2257,25 @@
     }
   },
   "payouts": {
-    "title": "Auszahlungen",
-    "intro": "Richte das sichere Konto ein, auf das deine Afroeat-Auszahlungen eingehen.",
-    "statusError": "Der Stripe-Status ist vorübergehend nicht verfügbar.",
+    "identityHelp": "Alle Nationalitäten sind willkommen. Halten Sie IBAN und einen gültigen Personalausweis oder Reisepass bereit. Auszahlungsland (Schweiz oder Frankreich), Geschäftsnachweise und gegebenenfalls Arbeitsberechtigung werden weiterhin geprüft.",
+    "title": "Bankverbindung",
+    "intro": "Erhalten Sie Ihre AfroEat-Einnahmen auf einem Bankkonto in Ihrem Namen (IBAN). Eine Kunden-Zahlungskarte ist kein Auszahlungskonto.",
+    "statusError": "Auszahlungsstatus nicht verfügbar. Aktualisieren Sie den Status.",
     "statusConnected": "Auszahlungskonto aktiviert",
     "statusPlatformPaused": "Dein Konto ist verbunden, Auszahlungen sind für diese Plattform oder dieses Land aber noch nicht aktiviert.",
     "statusReview": "Angaben übermittelt, Prüfung läuft",
     "statusIncomplete": "Einrichtung noch nicht abgeschlossen",
     "requirementsDue": "Noch benötigte Angaben: {{count}}",
-    "countryCodeError": "Gib den zweistelligen ISO-Ländercode ein, zum Beispiel FR oder CI.",
+    "countryCodeError": "Wähle das Land deines Auszahlungskontos: Schweiz oder Frankreich.",
     "countryLabel": "Land des Auszahlungskontos",
     "countryPlaceholder": "ISO2-Code, zum Beispiel FR",
     "countryHelp": "Wähle das Land, in dem dein Bankkonto geführt wird.",
-    "continueButton": "Stripe-Einrichtung fortsetzen",
-    "connectButton": "Auszahlungen mit Stripe einrichten",
+    "continueButton": "Bankverbindung vervollständigen",
+    "connectButton": "Bankverbindung hinzufügen",
     "refreshButton": "Status aktualisieren",
-    "secureNotice": "Stripe erfasst persönliche und Bankdaten direkt. Afroeat speichert deine Bankdaten nicht.",
-    "profileLink": "Meine Auszahlungen",
-    "manageButton": "Stripe-Konto verwalten",
+    "secureNotice": "Identitäts- und Bankdaten werden direkt bei Stripe, unserem sicheren Anbieter, eingegeben. AfroEat speichert weder IBAN noch Kartennummer.",
+    "profileLink": "Meine Bankverbindung",
+    "manageButton": "Auszahlungskonto verwalten",
     "reconciliationTitle": "Auszahlungen abgleichen",
     "reconciliationSubtitle": "Zugestellte Bestellungen, deren Stripe-Transfers erneut versucht oder geprüft werden müssen.",
     "reconciliationEmpty": "Keine Auszahlungen müssen abgeglichen werden.",
@@ -2286,7 +2287,10 @@
     "resolutionNotePlaceholder": "Dokumentiere den außerhalb von Stripe vorgenommenen Abgleich…",
     "reconciliationResolve": "Nach manuellem Abgleich schließen",
     "countrySwitzerland": "Schweiz",
-    "countryFrance": "Frankreich"
+    "countryFrance": "Frankreich",
+    "noSeparateAccount": "Kein bestehendes Stripe-Konto erforderlich. Unser sicherer Anbieter kann Ihre Identität prüfen und eine Authentifizierung verlangen.",
+    "countryLocked": "Das Land eines bestehenden Auszahlungskontos kann hier nicht geändert werden.",
+    "actionError": "Bankkonfiguration konnte nicht geöffnet werden. Erneut versuchen oder Support kontaktieren."
   },
   "partnerApply": {
     "title": "AFROEAT beitreten",
@@ -2392,16 +2396,32 @@
     "action": "Zur Startseite"
   },
   "verification": {
+    "checklist": {
+      "title": "Antrag vorbereiten",
+      "inclusive": "Alle Nationalitäten sind willkommen: gültiger Ausweis oder Reisepass unabhängig vom Ausstellungsland. Die Zulässigkeit wird geprüft.",
+      "restaurant": "Restaurant: Identität und amtlicher Nachweis der Geschäftstätigkeit.",
+      "driver": "Kurier: Identität und Nachweis der Arbeits- oder Tätigkeitsberechtigung gemäß Ihrem Status.",
+      "required": "Erforderliche Dokumente: nur die unten aufgeführten Unterlagen zur menschlichen Prüfung hochladen.",
+      "bank": "IBAN im sicheren Auszahlungskonto angeben",
+      "conditionalTitle": "Je nach Ihrer Situation",
+      "conditionalIntro": "Zusatzdokumente hängen von Land, Status und Tätigkeit ab.",
+      "ownership": "Nachweis der Vertretungs- oder Geschäftsführungsberechtigung, falls nötig.",
+      "address": "Wohn- oder Geschäftsadressnachweis, falls verlangt.",
+      "independent": "Registrierungs- und Sozialnachweise nur bei zulässiger selbstständiger Tätigkeit.",
+      "vehicle": "Führerschein und Fahrzeugpapiere nur wenn für das Transportmittel erforderlich.",
+      "insurance": "Geeigneter Versicherungsnachweis, falls erforderlich.",
+      "noUnsolicitedUpload": "Keine unaufgeforderten Dokumente hochladen. Das Team nennt die jeweils benötigten Nachweise."
+    },
     "title": "Identitätsprüfung",
     "subtitle": "Sende die verlangten Dokumente. Das AFROEAT-Team prüft sie vor deiner ersten Tätigkeit.",
     "kind": {
       "identity": "Ausweisdokument",
-      "work_permit": "Arbeitsbewilligung",
+      "work_permit": "Nachweis der Tätigkeitsberechtigung",
       "business_registration": "Handelsregisterauszug"
     },
     "kindHelp": {
       "identity": "Gültiger Pass oder Personalausweis, scharfes Foto, ganzes Dokument sichtbar.",
-      "work_permit": "Aufenthalts- oder Arbeitsbewilligung für die Schweiz oder Frankreich.",
+      "work_permit": "Nachweis der Arbeits- oder Tätigkeitsberechtigung im betreffenden Land (Bewilligung falls erforderlich oder anderer Nachweis).",
       "business_registration": "Aktueller Auszug, der dein Geschäft belegt (Handelsregister oder gleichwertig)."
     },
     "status": {

@@ -822,8 +822,8 @@
       "signupContinueButton": "继续进入账户",
       "paymentOptionsTitle": "支付方式",
       "paymentOptionsText": "结账时，Stripe 会根据您的设备、国家/地区和币种显示可用方式。Apple Pay 和 Google Pay 会在支持时显示。",
-      "partnerPayoutTitle": "合作伙伴收款",
-      "partnerPayoutText": "用于接收收入的银行信息需通过 Stripe Connect 单独设置。"
+      "partnerPayoutTitle": "企业银行账户信息",
+      "partnerPayoutText": "添加银行收款账户以接收 AfroEat 收入。"
     },
     "home": {
       "loaderText": "正在加载账号...",
@@ -2257,24 +2257,25 @@
     }
   },
   "payouts": {
-    "title": "收款设置",
-    "intro": "设置一个安全账户，用于接收 Afroeat 订单款项。",
-    "statusError": "Stripe 状态暂时不可用。",
+    "identityHelp": "欢迎所有国籍。请准备 IBAN 和有效身份证或护照。收款国家（瑞士或法国）、业务证明以及适用时的工作许可仍须核验。",
+    "title": "银行账户信息",
+    "intro": "通过您本人名下的银行账户（IBAN）接收 AfroEat 收入。客户支付卡不是收款账户。",
+    "statusError": "暂时无法获取收款状态，请刷新。",
     "statusConnected": "收款账户已启用",
     "statusPlatformPaused": "账户已连接，但此平台或所在国家/地区尚未启用 Afroeat 收款。",
     "statusReview": "资料已提交，正在审核",
     "statusIncomplete": "需要完成设置",
     "requirementsDue": "仍需提供的信息：{{count}}",
-    "countryCodeError": "请输入两位 ISO 国家代码，例如 FR 或 CI。",
+    "countryCodeError": "请选择收款账户所在国家：瑞士或法国。",
     "countryLabel": "收款账户所在国家",
     "countryPlaceholder": "ISO2 代码，例如 FR",
     "countryHelp": "请选择你的银行账户所在国家。",
-    "continueButton": "继续 Stripe 设置",
-    "connectButton": "使用 Stripe 设置收款",
+    "continueButton": "完善银行账户信息",
+    "connectButton": "添加银行账户信息",
     "refreshButton": "刷新状态",
-    "secureNotice": "个人和银行信息由 Stripe 直接收集。Afroeat 不会存储你的银行账户信息。",
-    "profileLink": "我的收款",
-    "manageButton": "管理 Stripe 账户",
+    "secureNotice": "请直接在安全服务商 Stripe 输入身份和银行信息。AfroEat 不保存您的 IBAN 或银行卡号。",
+    "profileLink": "我的银行账户信息",
+    "manageButton": "管理我的收款账户",
     "reconciliationTitle": "款项对账",
     "reconciliationSubtitle": "已送达订单中需要重试或检查的 Stripe 转账。",
     "reconciliationEmpty": "没有需要对账的款项。",
@@ -2286,7 +2287,10 @@
     "resolutionNotePlaceholder": "记录在 Stripe 之外完成的对账…",
     "reconciliationResolve": "手动对账后关闭",
     "countrySwitzerland": "瑞士",
-    "countryFrance": "法国"
+    "countryFrance": "法国",
+    "noSeparateAccount": "无需预先拥有 Stripe 账户。我们的安全服务商可能需要验证身份并要求身份认证。",
+    "countryLocked": "无法在此更改现有收款账户的国家。",
+    "actionError": "无法打开银行账户设置。请重试或联系支持。"
   },
   "partnerApply": {
     "title": "加入 AFROEAT",
@@ -2392,16 +2396,32 @@
     "action": "返回首页"
   },
   "verification": {
+    "checklist": {
+      "title": "准备申请材料",
+      "inclusive": "欢迎所有国籍：任何签发国的有效身份证或护照均可提交，资格须经核验。",
+      "restaurant": "餐厅：身份及商业经营官方证明。",
+      "driver": "配送员：身份及根据本人身份享有工作或营业权利的证明。",
+      "required": "只提交下方列明的文件，由工作人员审核。",
+      "bank": "在安全收款账户中填写 IBAN",
+      "conditionalTitle": "视具体情况",
+      "conditionalIntro": "补充材料取决于国家、身份及业务。",
+      "ownership": "如有需要，提供经营或代表商家的权利证明。",
+      "address": "如有要求，提供居住或营业地址证明。",
+      "independent": "仅在获准且适用自雇身份时，提供登记和社会义务证明。",
+      "vehicle": "仅在所用交通工具需要时，提供驾驶执照及车辆文件。",
+      "insurance": "如有要求，提供适当的保险证明。",
+      "noUnsolicitedUpload": "请勿提交未要求的文件，团队将按具体情况说明所需材料。"
+    },
     "title": "身份验证",
     "subtitle": "请发送所需文件。AFROEAT 团队将在你开始前进行审核。",
     "kind": {
       "identity": "身份证件",
-      "work_permit": "工作许可",
+      "work_permit": "工作或营业权利证明",
       "business_registration": "商业登记证明"
     },
     "kindHelp": {
       "identity": "有效护照或身份证，照片清晰，证件完整可见。",
-      "work_permit": "允许你在瑞士或法国工作的居留或工作许可。",
+      "work_permit": "在相关国家工作或营业的权利证明（必要时提供许可，或其他适用证明）。",
       "business_registration": "证明你商家存在的近期文件（商业登记或同等文件）。"
     },
     "status": {

@@ -822,8 +822,8 @@
       "signupContinueButton": "Continue to my account",
       "paymentOptionsTitle": "Payment methods",
       "paymentOptionsText": "At checkout, Stripe shows options supported by your device, country, and currency. Apple Pay and Google Pay appear when available.",
-      "partnerPayoutTitle": "Business payouts",
-      "partnerPayoutText": "Bank details for receiving earnings are configured separately through Stripe Connect."
+      "partnerPayoutTitle": "Business bank details",
+      "partnerPayoutText": "Add your payout bank account to receive your AfroEat earnings."
     },
     "home": {
       "loaderText": "Loading account...",
@@ -2257,24 +2257,25 @@
     }
   },
   "payouts": {
-    "title": "Payouts",
-    "intro": "Set up the secure account that will receive your Afroeat order payouts.",
-    "statusError": "Stripe status is temporarily unavailable.",
+    "identityHelp": "All nationalities are welcome. Have your IBAN and a valid identity card or passport ready. The payout country (Switzerland or France), business documents and, where applicable, work authorization remain subject to verification.",
+    "title": "Bank details",
+    "intro": "Receive your AfroEat earnings in a bank account in your name (IBAN). A customer payment card is not a payout account.",
+    "statusError": "Payout status unavailable. Refresh the status.",
     "statusConnected": "Payout account active",
     "statusPlatformPaused": "Your account is connected, but Afroeat payouts are not enabled for this platform or country yet.",
     "statusReview": "Information submitted, verification in progress",
     "statusIncomplete": "Setup needs to be completed",
     "requirementsDue": "Information still requested: {{count}}",
-    "countryCodeError": "Enter the two-letter ISO country code, such as FR or CI.",
+    "countryCodeError": "Select the country of your payout account: Switzerland or France.",
     "countryLabel": "Payout account country",
     "countryPlaceholder": "ISO2 code, for example FR",
     "countryHelp": "Choose the country where your bank account is held.",
-    "continueButton": "Continue Stripe setup",
-    "connectButton": "Set up payouts with Stripe",
+    "continueButton": "Complete my bank details",
+    "connectButton": "Add my bank details",
     "refreshButton": "Refresh status",
-    "secureNotice": "Stripe collects personal and bank details directly. Afroeat does not store your bank details.",
-    "profileLink": "My payouts",
-    "manageButton": "Manage Stripe account",
+    "secureNotice": "Enter identity and bank details directly with Stripe, our secure provider. AfroEat stores neither your IBAN nor your card number.",
+    "profileLink": "My bank details",
+    "manageButton": "Manage my payout account",
     "reconciliationTitle": "Payout reconciliation",
     "reconciliationSubtitle": "Delivered orders whose Stripe transfers need another attempt or review.",
     "reconciliationEmpty": "No payouts need reconciliation.",
@@ -2286,7 +2287,10 @@
     "resolutionNotePlaceholder": "Record the reconciliation completed outside Stripe…",
     "reconciliationResolve": "Close after manual reconciliation",
     "countrySwitzerland": "Switzerland",
-    "countryFrance": "France"
+    "countryFrance": "France",
+    "noSeparateAccount": "No existing Stripe account required. Our secure provider may verify your identity and require authentication.",
+    "countryLocked": "The country of an existing payout account cannot be changed here.",
+    "actionError": "Unable to open bank setup. Try again or contact support."
   },
   "partnerApply": {
     "title": "Join AFROEAT",
@@ -2392,16 +2396,32 @@
     "action": "Back to home"
   },
   "verification": {
+    "checklist": {
+      "title": "Prepare your application",
+      "inclusive": "All nationalities are welcome: valid ID or passport from any issuing country. Eligibility is verified.",
+      "restaurant": "Restaurant: identity and official proof of business activity.",
+      "driver": "Courier: identity and proof of the right to work or practise according to your status.",
+      "required": "Required documents: upload only the items listed below for human review.",
+      "bank": "Enter my IBAN in the secure payout account",
+      "conditionalTitle": "Depending on your circumstances",
+      "conditionalIntro": "Additional documents are not universally required. They depend on country, status and activity.",
+      "ownership": "Proof of authority to represent or manage the business, if needed.",
+      "address": "Proof of residence or business address, if requested.",
+      "independent": "Registration and social obligations evidence only when authorised self-employment is applicable.",
+      "vehicle": "Driving licence and vehicle documents only where needed for the transport used.",
+      "insurance": "Insurance certificate appropriate to the activity, where required.",
+      "noUnsolicitedUpload": "Do not upload unsolicited documents. The team will specify what is needed case by case."
+    },
     "title": "Identity verification",
     "subtitle": "Send the requested documents. The AFROEAT team checks them before your first activity.",
     "kind": {
       "identity": "ID document",
-      "work_permit": "Work authorization",
+      "work_permit": "Proof of right to work",
       "business_registration": "Business registration extract"
     },
     "kindHelp": {
       "identity": "Valid passport or ID card, sharp photo, whole document visible.",
-      "work_permit": "Residence or work permit allowing you to work in Switzerland or France.",
+      "work_permit": "Evidence of the right to work or practise in the relevant country (permit where needed, or other applicable evidence).",
       "business_registration": "Recent extract proving your business exists (commercial register or equivalent)."
     },
     "status": {

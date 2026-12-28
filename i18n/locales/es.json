@@ -822,8 +822,8 @@
       "signupContinueButton": "Continuar a mi cuenta",
       "paymentOptionsTitle": "Métodos de pago",
       "paymentOptionsText": "Al pagar, Stripe mostrará las opciones compatibles con tu dispositivo, país y moneda. Apple Pay y Google Pay aparecerán si están disponibles.",
-      "partnerPayoutTitle": "Cobros para socios",
-      "partnerPayoutText": "Los datos bancarios para recibir ingresos se configuran aparte mediante Stripe Connect."
+      "partnerPayoutTitle": "Datos bancarios profesionales",
+      "partnerPayoutText": "Añade tu cuenta bancaria para recibir tus ingresos de AfroEat."
     },
     "home": {
       "loaderText": "Cargando cuenta...",
@@ -2257,24 +2257,25 @@
     }
   },
   "payouts": {
-    "title": "Pagos",
-    "intro": "Configura la cuenta segura que recibirá los pagos de tus pedidos de Afroeat.",
-    "statusError": "El estado de Stripe no está disponible temporalmente.",
+    "identityHelp": "Todas las nacionalidades son bienvenidas. Prepara tu IBAN y un documento de identidad o pasaporte válido. El país de cobro (Suiza o Francia), los documentos de actividad y, cuando corresponda, la autorización de trabajo están sujetos a verificación.",
+    "title": "Datos bancarios",
+    "intro": "Recibe tus ingresos de AfroEat en una cuenta bancaria a tu nombre (IBAN). Una tarjeta de pago de cliente no es una cuenta de cobro.",
+    "statusError": "Estado de cobro no disponible. Actualiza el estado.",
     "statusConnected": "Cuenta de pagos activa",
     "statusPlatformPaused": "Tu cuenta está conectada, pero los pagos aún no están habilitados para esta plataforma o este país.",
     "statusReview": "Datos enviados, verificación en curso",
     "statusIncomplete": "Debes completar la configuración",
     "requirementsDue": "Datos aún solicitados: {{count}}",
-    "countryCodeError": "Introduce el código ISO de dos letras, como FR o CI.",
+    "countryCodeError": "Selecciona el país de tu cuenta de cobro: Suiza o Francia.",
     "countryLabel": "País de la cuenta de pagos",
     "countryPlaceholder": "Código ISO2, por ejemplo FR",
     "countryHelp": "Elige el país donde está tu cuenta bancaria.",
-    "continueButton": "Continuar configuración de Stripe",
-    "connectButton": "Configurar pagos con Stripe",
+    "continueButton": "Completar mis datos bancarios",
+    "connectButton": "Añadir mis datos bancarios",
     "refreshButton": "Actualizar estado",
-    "secureNotice": "Stripe recopila directamente los datos personales y bancarios. Afroeat no guarda tus datos bancarios.",
-    "profileLink": "Mis pagos",
-    "manageButton": "Gestionar cuenta de Stripe",
+    "secureNotice": "Introduce tu identidad y datos bancarios directamente en Stripe, nuestro proveedor seguro. AfroEat no guarda tu IBAN ni el número de tarjeta.",
+    "profileLink": "Mis datos bancarios",
+    "manageButton": "Gestionar mi cuenta de cobro",
     "reconciliationTitle": "Conciliación de pagos",
     "reconciliationSubtitle": "Pedidos entregados cuyos pagos de Stripe requieren otro intento o revisión.",
     "reconciliationEmpty": "No hay pagos que conciliar.",
@@ -2286,7 +2287,10 @@
     "resolutionNotePlaceholder": "Registra la conciliación realizada fuera de Stripe…",
     "reconciliationResolve": "Cerrar tras la conciliación manual",
     "countrySwitzerland": "Suiza",
-    "countryFrance": "Francia"
+    "countryFrance": "Francia",
+    "noSeparateAccount": "No necesitas una cuenta Stripe previa. Nuestro proveedor seguro puede verificar tu identidad y solicitar autenticación.",
+    "countryLocked": "No se puede cambiar aquí el país de una cuenta de cobro existente.",
+    "actionError": "No se pudo abrir la configuración bancaria. Reintenta o contacta con soporte."
   },
   "partnerApply": {
     "title": "Unirse a AFROEAT",
@@ -2392,16 +2396,32 @@
     "action": "Volver al inicio"
   },
   "verification": {
+    "checklist": {
+      "title": "Prepara tu expediente",
+      "inclusive": "Todas las nacionalidades son bienvenidas: documento de identidad o pasaporte válido de cualquier país emisor. Se verifica la admisibilidad.",
+      "restaurant": "Restaurante: identidad y justificante oficial de actividad comercial.",
+      "driver": "Repartidor: identidad y prueba del derecho a trabajar o ejercer según tu situación.",
+      "required": "Sube solo los documentos indicados abajo para revisión humana.",
+      "bank": "Introduce mi IBAN en la cuenta de cobro segura",
+      "conditionalTitle": "Según tu situación",
+      "conditionalIntro": "Los documentos adicionales dependen del país, situación y actividad.",
+      "ownership": "Prueba de autoridad para representar o gestionar el establecimiento, si es necesario.",
+      "address": "Justificante de domicilio o dirección profesional, si se solicita.",
+      "independent": "Inscripción y obligaciones sociales solo si el trabajo autónomo está autorizado y es aplicable.",
+      "vehicle": "Permiso de conducir y documentos del vehículo solo si son necesarios para el transporte.",
+      "insurance": "Certificado de seguro adecuado a la actividad, cuando se requiera.",
+      "noUnsolicitedUpload": "No subas documentos no solicitados. El equipo indicará los necesarios en cada caso."
+    },
     "title": "Verificación de identidad",
     "subtitle": "Envía los documentos solicitados. El equipo de AFROEAT los revisa antes de tu primera actividad.",
     "kind": {
       "identity": "Documento de identidad",
-      "work_permit": "Permiso de trabajo",
+      "work_permit": "Prueba del derecho a ejercer",
       "business_registration": "Extracto del registro mercantil"
     },
     "kindHelp": {
       "identity": "Pasaporte o documento de identidad vigente, foto nítida, documento completo visible.",
-      "work_permit": "Permiso de residencia o trabajo que te autoriza a trabajar en Suiza o Francia.",
+      "work_permit": "Justificante del derecho a trabajar o ejercer en el país correspondiente (permiso cuando sea necesario u otra prueba aplicable).",
       "business_registration": "Extracto reciente que acredita tu negocio (registro mercantil o equivalente)."
     },
     "status": {

@@ -822,8 +822,8 @@
       "signupContinueButton": "Continuer vers mon compte",
       "paymentOptionsTitle": "Moyens de paiement",
       "paymentOptionsText": "Au paiement, Stripe affichera les options compatibles avec ton appareil, ton pays et la devise. Apple Pay et Google Pay apparaîtront s’ils sont disponibles.",
-      "partnerPayoutTitle": "Versements professionnels",
-      "partnerPayoutText": "Les coordonnées pour recevoir tes revenus se configurent séparément dans Stripe Connect."
+      "partnerPayoutTitle": "Coordonnées bancaires professionnelles",
+      "partnerPayoutText": "Ajoutez votre compte bancaire de versement pour recevoir vos revenus AfroEat."
     },
     "home": {
       "loaderText": "Chargement du compte...",
@@ -2257,24 +2257,25 @@
     }
   },
   "payouts": {
-    "title": "Versements",
-    "intro": "Configurez le compte sécurisé qui recevra les versements de vos commandes Afroeat.",
-    "statusError": "Le statut Stripe est momentanément indisponible.",
+    "identityHelp": "Toutes les nationalités sont bienvenues. Préparez votre IBAN et une carte d’identité ou un passeport valide. Le pays de versement (Suisse ou France), les justificatifs d’activité et, selon votre situation, l’autorisation de travail restent soumis à vérification.",
+    "title": "Coordonnées bancaires",
+    "intro": "Recevez vos revenus AfroEat sur un compte bancaire à votre nom (IBAN). Une carte de paiement client n’est pas un compte de versement.",
+    "statusError": "Compte de versement indisponible. Actualisez le statut.",
     "statusConnected": "Compte de versement activé",
     "statusPlatformPaused": "Compte connecté, mais les versements Afroeat ne sont pas encore activés pour cette plateforme ou ce pays.",
     "statusReview": "Informations envoyées, vérification en cours",
     "statusIncomplete": "Configuration à terminer",
     "requirementsDue": "Informations encore demandées : {{count}}",
-    "countryCodeError": "Saisissez le code pays ISO à deux lettres, par exemple FR ou CI.",
+    "countryCodeError": "Sélectionnez le pays de votre compte de versement : Suisse ou France.",
     "countryLabel": "Pays du compte de versement",
     "countryPlaceholder": "Code ISO2, par exemple FR",
     "countryHelp": "Choisissez le pays où se trouve votre compte bancaire.",
-    "continueButton": "Continuer la configuration Stripe",
-    "connectButton": "Configurer les versements avec Stripe",
+    "continueButton": "Compléter mes coordonnées bancaires",
+    "connectButton": "Ajouter mes coordonnées bancaires",
     "refreshButton": "Actualiser le statut",
-    "secureNotice": "Stripe collecte directement les informations personnelles et bancaires. Afroeat ne stocke pas vos coordonnées bancaires.",
-    "profileLink": "Mes versements",
-    "manageButton": "Gérer mon compte Stripe",
+    "secureNotice": "Vos données d’identité et coordonnées bancaires sont saisies directement chez Stripe, notre prestataire sécurisé. AfroEat ne stocke ni votre IBAN ni votre numéro de carte.",
+    "profileLink": "Mes coordonnées bancaires",
+    "manageButton": "Gérer mon compte de versement",
     "reconciliationTitle": "Rapprochement des versements",
     "reconciliationSubtitle": "Commandes livrées dont les transferts Stripe nécessitent une reprise ou une vérification.",
     "reconciliationEmpty": "Aucun versement ne nécessite de rapprochement.",
@@ -2286,7 +2287,10 @@
     "resolutionNotePlaceholder": "Notez le rapprochement effectué hors Stripe…",
     "reconciliationResolve": "Clôturer après rapprochement manuel",
     "countrySwitzerland": "Suisse",
-    "countryFrance": "France"
+    "countryFrance": "France",
+    "noSeparateAccount": "Aucun compte Stripe préexistant nécessaire. Notre prestataire sécurisé pourra vérifier votre identité et demander une authentification.",
+    "countryLocked": "Le pays de votre compte de versement déjà créé ne peut pas être modifié ici.",
+    "actionError": "Impossible d’ouvrir la configuration bancaire. Réessayez ou contactez le support."
   },
   "partnerApply": {
     "title": "Rejoindre AFROEAT",
@@ -2392,16 +2396,32 @@
     "action": "Retour à l’accueil"
   },
   "verification": {
+    "checklist": {
+      "title": "Préparer votre dossier",
+      "inclusive": "Toutes les nationalités sont bienvenues : carte d’identité ou passeport valide, quel que soit le pays d’émission. L’admissibilité est vérifiée.",
+      "restaurant": "Restaurant : identité et justificatif officiel de l’activité commerciale.",
+      "driver": "Livreur : identité et preuve du droit de travailler ou d’exercer selon votre statut.",
+      "required": "Pièces demandées : seules celles listées ci-dessous sont à déposer pour vérification humaine.",
+      "bank": "Renseigner mon IBAN dans le compte de versement sécurisé",
+      "conditionalTitle": "Selon votre situation",
+      "conditionalIntro": "Ces justificatifs complémentaires ne sont pas systématiques. Ils dépendent du pays, du statut et de l’activité.",
+      "ownership": "Preuve du droit de représenter ou gérer l’établissement, si nécessaire.",
+      "address": "Justificatif de domicile ou d’adresse professionnelle, si demandé.",
+      "independent": "Preuve d’inscription et obligations sociales uniquement si l’activité indépendante est autorisée et applicable.",
+      "vehicle": "Permis de conduire et documents du véhicule uniquement si nécessaires pour le moyen de transport utilisé.",
+      "insurance": "Attestation d’assurance adaptée à l’activité, lorsque requise.",
+      "noUnsolicitedUpload": "N’envoyez pas de pièces non demandées. L’équipe précisera les justificatifs nécessaires au cas par cas."
+    },
     "title": "Vérification d’identité",
     "subtitle": "Envoyez les pièces demandées. L’équipe AFROEAT les vérifie avant votre première activité.",
     "kind": {
       "identity": "Pièce d’identité",
-      "work_permit": "Autorisation de travail",
+      "work_permit": "Preuve du droit d’exercer",
       "business_registration": "Extrait du registre du commerce"
     },
     "kindHelp": {
       "identity": "Passeport ou carte d’identité en cours de validité, photo nette, tout le document visible.",
-      "work_permit": "Permis de séjour ou de travail qui vous autorise à travailler en Suisse ou en France.",
+      "work_permit": "Justificatif du droit de travailler ou d’exercer dans le pays concerné (titre/permis lorsque nécessaire, ou autre preuve applicable).",
       "business_registration": "Extrait récent qui prouve l’existence de votre commerce (registre du commerce ou équivalent)."
     },
     "status": {

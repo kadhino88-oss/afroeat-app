@@ -13,6 +13,7 @@ import { Redirect, router, useFocusEffect } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 
 import { useAuth } from '../../context/AuthContext';
+import checklistPolicy from '../../services/partnerVerificationChecklist.cjs';
 import {
   deleteMyDocument,
   getMyVerification,
@@ -35,6 +36,9 @@ export default function VerificationScreen() {
   const { t } = useTranslation();
   const auth = useAuth() || {};
   const token = auth.token;
+  const role = String(auth.role || auth.user?.role || '').toLowerCase();
+  const professional = role === 'restaurant' || role === 'livreur';
+  const checklist = checklistPolicy.getPartnerVerificationChecklist(role);
 
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -43,7 +47,7 @@ export default function VerificationScreen() {
   const [error, setError] = useState('');
 
   const load = useCallback(async () => {
-    if (!token) return;
+    if (!token || !professional) return;
     try {
       setLoading(true);
       setData(await getMyVerification(token));
@@ -52,11 +56,13 @@ export default function VerificationScreen() {
     } finally {
       setLoading(false);
     }
-  }, [token, t]);
+  }, [token, professional, t]);
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
+  if (auth.loading) return <View style={styles.screen}><ActivityIndicator color="#084424" /></View>;
   if (!auth.isAuthenticated) return <Redirect href="/auth/role" />;
+  if (!checklist) return <Redirect href="/(tabs)" />;
 
   const send = async (kind) => {
     if (!consent) {
@@ -117,6 +123,16 @@ export default function VerificationScreen() {
       <Text style={styles.eyebrow}>AFROEAT</Text>
       <Text style={styles.title}>{t('verification.title')}</Text>
       <Text style={styles.subtitle}>{t('verification.subtitle')}</Text>
+      <View style={styles.card}>
+        <Text style={styles.cardTitle}>{t('verification.checklist.title')}</Text>
+        <Text style={styles.help}>{t('verification.checklist.inclusive')}</Text>
+        <Text style={styles.help}>{t(checklist.overview)}</Text>
+        <Text style={styles.help}>{t('verification.checklist.required')}</Text>
+        <Pressable accessibilityRole="link" onPress={() => router.push('/account/payouts')} style={styles.checklistBank}>
+          <Ionicons name="wallet-outline" size={18} color="#084424" />
+          <Text style={styles.link}>{t('verification.checklist.bank')}</Text>
+        </Pressable>
+      </View>
 
       {loading && !data ? <ActivityIndicator style={{ marginTop: 24 }} color="#084424" /> : null}
 
@@ -183,6 +199,18 @@ export default function VerificationScreen() {
         );
       })}
 
+      <View style={styles.card}>
+        <Text style={styles.cardTitle}>{t('verification.checklist.conditionalTitle')}</Text>
+        <Text style={styles.help}>{t('verification.checklist.conditionalIntro')}</Text>
+        {checklist.conditional.map(key => (
+          <View key={key} style={styles.checklistRow}>
+            <Ionicons name="information-circle-outline" size={17} color="#606D5D" />
+            <Text style={[styles.help, { flex: 1 }]}>{t(key)}</Text>
+          </View>
+        ))}
+        <Text style={styles.help}>{t('verification.checklist.noUnsolicitedUpload')}</Text>
+      </View>
+
       <Pressable
         accessibilityRole="checkbox"
         accessibilityState={{ checked: consent }}
@@ -215,6 +243,8 @@ export default function VerificationScreen() {
 }
 
 const styles = StyleSheet.create({
+  checklistBank: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  checklistRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginTop: 8 },
   screen: { flex: 1, backgroundColor: '#FBF6EC' },
   content: { padding: 22, paddingBottom: 56, maxWidth: 720, width: '100%', alignSelf: 'center' },
   back: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFFDF9', borderWidth: 1, borderColor: '#E3DECF', marginBottom: 14 },
