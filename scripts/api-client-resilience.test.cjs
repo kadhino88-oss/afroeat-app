@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const { createServer } = require('node:http');
 const { readFileSync } = require('node:fs');
 const path = require('node:path');
+const { pathToFileURL } = require('node:url');
 
 const clientSource = readFileSync(path.join(__dirname,'../services/apiClient.js'),'utf8');
 const recoverySource = readFileSync(path.join(__dirname,'../services/orderRecovery.cjs'),'utf8');
@@ -24,6 +25,7 @@ async function fixture(t, routes) {
   const source = clientSource
     .replace("import { API_BASE_URL, API_CONFIG } from '../constants/api';",
       'const API_BASE_URL = ' + JSON.stringify(origin) + '; const API_CONFIG = {};')
+    .replace("from './requestAbortScope.cjs'", 'from ' + JSON.stringify(pathToFileURL(path.join(__dirname,'../services/requestAbortScope.cjs')).href))
     .replace("from './apiAuthPolicy'", 'from ' + JSON.stringify(asData(authSource.replace('module.exports =', 'export'))));
   const clientModule = asData(source);
   const client = await import(clientModule);

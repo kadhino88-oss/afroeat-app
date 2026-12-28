@@ -24,6 +24,7 @@ import { restaurantLogo } from '../../services/merchantBrand';
 import OwnImage from '../../components/OwnImage';
 import { getAllMenuItems } from '../../services/menuService';
 import { getNearbyPlacesAdaptive } from '../../services/placeService';
+import nearbyRequestCoordinator from '../../services/nearbyRequestCoordinator.cjs';
 import { mergeCatalogPlaces } from '../../services/catalogIdentity';
 import { matchesAfricanPlaceSearch } from '../../services/placeSearch';
 import searchNormalization from '../../services/searchNormalization.cjs';
@@ -42,6 +43,7 @@ import { useTranslation } from 'react-i18next';
 import PageHead from '../../components/PageHead';
 import { BrandFonts } from '../../constants/brand';
 import useGridColumns, { MAX_CONTENT_WIDTH } from '../../hooks/use-grid-columns';
+const {createNearbyRequestCoordinator,createNearbyCoordinateCache}=nearbyRequestCoordinator;
 
 /**
  * =========================================================
@@ -570,6 +572,8 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
   const [needsLocationPermission, setNeedsLocationPermission] = useState(false);
   const [usingDefaultArea, setUsingDefaultArea] = useState(false);
   const [selectedDistance, setSelectedDistance] = useState(DEFAULT_NEARBY_RADIUS);
+  const [resultsRadius, setResultsRadius] = useState(null);
+  const [radiusUpdating, setRadiusUpdating] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
@@ -610,50 +614,23 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
   const publicPlacesRequestId = useRef(0);
   const selectedDistanceRef = useRef(selectedDistance);
   const radiusWriteRef = useRef(Promise.resolve());
-  const searchCoordinatesRequest = useRef(null);
+  const resultsRadiusRef = useRef(null);
+  const nearbyCoordinator = useRef(null);
+  if (!nearbyCoordinator.current) nearbyCoordinator.current = createNearbyRequestCoordinator();
+  const coordinatesCache = useRef(null);
+  if (!coordinatesCache.current) coordinatesCache.current = createNearbyCoordinateCache(resolveNearbyCoordinates);
 
-  const getSearchCoordinates = useCallback(async () => {
-    if (!searchCoordinatesRequest.current) {
-      const pending = resolveNearbyCoordinates();
-      searchCoordinatesRequest.current = pending;
-      try {
-        return await pending;
-      } finally {
-        if (searchCoordinatesRequest.current === pending) {
-          searchCoordinatesRequest.current = null;
-        }
-      }
-    }
-
-    return searchCoordinatesRequest.current;
-  }, []);
-
-  const loadPublicPlaces = useCallback(async (radiusOverride = null) => {
+  const loadPublicPlaces = useCallback(async (radiusKm, searchContext, signal, deferCommit) => {
     const requestId = ++publicPlacesRequestId.current;
-    setPublicPlacesLoading(true);
-    setPublicPlacesProblem('');
-
+    const current = () => requestId === publicPlacesRequestId.current && !signal.aborted;
     try {
-      const radiusKm = normalizeNearbyRadius(
-        radiusOverride ?? await loadNearbyRadius()
-      );
-      if (requestId !== publicPlacesRequestId.current) return;
-      setSelectedDistance(radiusKm);
-
-      const searchContext = await getSearchCoordinates();
-      if (requestId !== publicPlacesRequestId.current) return;
-      setNeedsLocationPermission(!searchContext.permissionGranted);
-      setUsingDefaultArea(searchContext.usingDefaultArea);
-
       const payload = await getNearbyPlacesAdaptive({
         ...searchContext.coordinates,
         radius: radiusKm,
         token: tokenRef.current,
+        signal,
       });
-      if (requestId !== publicPlacesRequestId.current) return;
-      setExpandedRadius(payload?.expanded ? payload.effectiveRadius : null);
-      setPublicPlacesProblem(payload?.directoryPartial ? 'partial' : '');
-
+      if (!current()) return null;
       const foundPlaces = [
         ...(Array.isArray(payload?.restaurants) ? payload.restaurants : []).map((item) =>
           normalizePublicPlace(item, 'restaurant')
@@ -668,72 +645,119 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
           normalizePublicPlace(item, 'african-business')
         ),
       ].filter(Boolean);
-
-      setPublicPlaces(foundPlaces);
-    } catch (error) {
-      if (requestId !== publicPlacesRequestId.current) return;
-      setPublicPlaces([]);
-      setExpandedRadius(null);
-      setPublicPlacesProblem('unavailable');
-      console.log('Commerces africains publics indisponibles :', error);
-    } finally {
-      if (requestId === publicPlacesRequestId.current) {
+      const commit = () => {
+        if (!current()) return;
+        setExpandedRadius(payload?.expanded ? payload.effectiveRadius : null);
+        setPublicPlacesProblem(payload?.directoryPartial ? 'partial' : '');
+        setPublicPlaces(foundPlaces);
         setPublicPlacesLoading(false);
-      }
+      };
+      if (!deferCommit) commit();
+      return commit;
+    } catch (error) {
+      if (!current()) return null;
+      const commit = () => {
+        if (!current()) return;
+        setPublicPlaces([]);
+        setExpandedRadius(null);
+        setPublicPlacesProblem('unavailable');
+        setPublicPlacesLoading(false);
+        console.log('Commerces africains publics indisponibles :', error);
+      };
+      if (!deferCommit) commit();
+      return commit;
     }
-  }, [getSearchCoordinates]);
+  }, []);
 
-  const loadRestaurants = useCallback(async (isRefresh = false, radiusOverride = null) => {
+  const loadRestaurants = useCallback(async (radiusKm, searchContext, signal, deferCommit) => {
     const requestId = ++restaurantsRequestId.current;
-
+    const current = () => requestId === restaurantsRequestId.current && !signal.aborted;
     try {
-      const radiusKm = normalizeNearbyRadius(
-        radiusOverride ?? await loadNearbyRadius()
-      );
-      if (requestId !== restaurantsRequestId.current) return;
-      if (isRefresh) {
-        setRefreshing(true);
-      } else {
-        setLoading(true);
-      }
-      setErrorMessage('');
-      setSelectedDistance(radiusKm);
-
-      const searchContext = await getSearchCoordinates();
-      if (requestId !== restaurantsRequestId.current) return;
-      setNeedsLocationPermission(!searchContext.permissionGranted);
-      setUsingDefaultArea(searchContext.usingDefaultArea);
-
       const data = await getNearbyRestaurants({
         ...searchContext.coordinates,
         maxDistance: radiusKm,
         token: tokenRef.current,
+        signal,
       });
-      if (requestId !== restaurantsRequestId.current) return;
-
+      if (!current()) return null;
       const extracted = extractRestaurantsFromResponse(data);
-
       const safeRestaurants = extracted
         .map((item, index) => normalizeRestaurant(item, index))
         .filter((item) => item?._id && africanCatalogEligibility.isAfricanPlace(item));
-
-      setRestaurants(safeRestaurants);
-    } catch (error) {
-      if (requestId !== restaurantsRequestId.current) return;
-      console.log('Erreur explore restaurants :', error);
-      setErrorMessage(
-        normalizeText(
-          error?.message,
-          'Impossible de charger les restaurants.'
-        )
-      );
-    } finally {
-      if (requestId === restaurantsRequestId.current) {
+      const commit = () => {
+        if (!current()) return;
+        setRestaurants(safeRestaurants);
         setLoading(false);
-        setRefreshing(false);
-      }
+      };
+      if (!deferCommit) commit();
+      return commit;
+    } catch (error) {
+      if (!current()) return null;
+      const commit = () => {
+        if (!current()) return;
+        // Never retain partners from another radius after a failed update.
+        if (deferCommit) setRestaurants([]);
+        setErrorMessage(normalizeText(error?.message, 'Impossible de charger les restaurants.'));
+        setLoading(false);
+      };
+      if (!deferCommit) commit();
+      return commit;
     }
-  }, [getSearchCoordinates]);
+  }, []);
+
+  const requestNearby = useCallback((radiusOverride = null, {
+    debounce = false, isRefresh = false, persist = false, reuseCoordinates = false,
+  } = {}) => {
+    // Cancellation is synchronous (before storage/GPS), not just stale UI filtering.
+    restaurantsRequestId.current++;
+    publicPlacesRequestId.current++;
+    setErrorMessage('');
+    setPublicPlacesProblem('');
+    if (debounce) {
+      setRadiusUpdating(true);
+      setRefreshing(false);
+      setPublicPlacesLoading(true);
+    }
+    return nearbyCoordinator.current.schedule(async ({signal,isCurrent}) => {
+      const radiusKm = normalizeNearbyRadius(radiusOverride ?? await loadNearbyRadius());
+      if (!isCurrent()) return;
+      selectedDistanceRef.current = radiusKm;
+      setSelectedDistance(radiusKm);
+      if (persist) {
+        // Only the settled radius is persisted; an older write cannot overwrite the latest.
+        radiusWriteRef.current = radiusWriteRef.current.then(() => saveNearbyRadius(radiusKm)).catch(() => {});
+      }
+      const previousRadius = resultsRadiusRef.current;
+      const deferCommit = previousRadius !== null && previousRadius !== radiusKm;
+      if (deferCommit) setRadiusUpdating(true);
+      else if (previousRadius === null) {
+        // Initial results may appear independently; both queries use this same radius.
+        resultsRadiusRef.current=radiusKm;
+        setResultsRadius(radiusKm);
+      }
+      if (isRefresh) setRefreshing(true);
+      else if (previousRadius === null) setLoading(true);
+      setPublicPlacesLoading(true);
+      const searchContext=await coordinatesCache.current(reuseCoordinates);
+      if (!isCurrent()) return;
+      setNeedsLocationPermission(!searchContext.permissionGranted);
+      setUsingDefaultArea(searchContext.usingDefaultArea);
+      const commits=await Promise.all([
+        loadRestaurants(radiusKm,searchContext,signal,deferCommit),
+        loadPublicPlaces(radiusKm,searchContext,signal,deferCommit),
+      ]);
+      if (!isCurrent()) return;
+      // On a radius change keep old cards/scroll position until BOTH new results
+      // settle. Commit them together so a radius is never labelled with a mixed list.
+      if (deferCommit) commits.forEach(commit=>commit?.());
+      resultsRadiusRef.current=radiusKm;
+      setResultsRadius(radiusKm);
+      setRadiusUpdating(false);
+      setRefreshing(false);
+      setLoading(false);
+      setPublicPlacesLoading(false);
+    }, {immediate:!debounce});
+  }, [loadPublicPlaces,loadRestaurants]);
 
   // Épiceries, boissons et boutiques : filtrées côté serveur (par type de commerce),
   // avec repli sur la liste complète si le serveur ne sait pas filtrer.
@@ -791,13 +815,14 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
   useEffect(() => {
     if (redirectPath) return undefined;
 
-    const startupTimer = setTimeout(() => {
-      loadRestaurants(false);
-      loadPublicPlaces();
-    }, 0);
-
-    return () => clearTimeout(startupTimer);
-  }, [loadRestaurants, loadPublicPlaces, redirectPath]);
+    const coordinator = nearbyCoordinator.current;
+    const startupTimer = setTimeout(() => { requestNearby(); }, 0);
+    return () => {
+      clearTimeout(startupTimer);
+      // The coordinator aborts the active signal; both loaders check it before commit.
+      coordinator.cancel();
+    };
+  }, [requestNearby, redirectPath]);
 
   useEffect(() => {
     if (redirectPath) return undefined;
@@ -1073,40 +1098,27 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
   }, []);
 
   const handleRetry = useCallback(() => {
-    loadRestaurants(false);
-    loadPublicPlaces();
-  }, [loadPublicPlaces, loadRestaurants]);
+    requestNearby(selectedDistanceRef.current, {persist:true});
+  }, [requestNearby]);
 
   const handleRefresh = useCallback(async () => {
-    await Promise.all([loadRestaurants(true), loadPublicPlaces()]);
-  }, [loadPublicPlaces, loadRestaurants]);
+    await requestNearby(selectedDistanceRef.current, {isRefresh:true,persist:true});
+  }, [requestNearby]);
 
-  useEffect(() => { selectedDistanceRef.current = selectedDistance; }, [selectedDistance]);
-  const handleDistanceChange = useCallback(async (radiusKm) => {
-    if (radiusKm === selectedDistanceRef.current) return;
+  const handleDistanceChange = useCallback((radiusKm) => {
     const safeRadius = normalizeNearbyRadius(radiusKm);
+    if (safeRadius === selectedDistanceRef.current) return;
     selectedDistanceRef.current = safeRadius;
-    // Invalidate previous responses before any asynchronous storage write.
-    restaurantsRequestId.current++;
-    publicPlacesRequestId.current++;
     setSelectedDistance(safeRadius);
-    setRestaurants([]);
-    setPublicPlaces([]);
-    setExpandedRadius(null);
-    setPublicPlacesProblem('');
-    radiusWriteRef.current = radiusWriteRef.current.then(() => saveNearbyRadius(safeRadius)).catch(() => {});
-    await Promise.all([
-      loadRestaurants(true, safeRadius),
-      loadPublicPlaces(safeRadius),
-      radiusWriteRef.current,
-    ]);
-  }, [loadPublicPlaces, loadRestaurants]);
+    // Old cards remain visibly labelled until the latest paired request settles.
+    return requestNearby(safeRadius,{debounce:true,isRefresh:false,persist:true,reuseCoordinates:true});
+  }, [requestNearby]);
 
   const handleEnableNearbySearch = useCallback(async () => {
     try {
       const permission = await Location.requestForegroundPermissionsAsync();
       if (permission?.status === 'granted') {
-        await Promise.all([loadRestaurants(true), loadPublicPlaces()]);
+        await requestNearby(selectedDistanceRef.current,{isRefresh:true,persist:true});
       } else {
         setNeedsLocationPermission(true);
       }
@@ -1114,7 +1126,7 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
       console.log('Autorisation de localisation indisponible :', error);
       setNeedsLocationPermission(true);
     }
-  }, [loadPublicPlaces, loadRestaurants]);
+  }, [requestNearby]);
 
   /**
    * =========================================================
@@ -1292,6 +1304,11 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
               </Pressable>
             ))}
           </View>
+          {radiusUpdating ? <Text accessibilityLiveRegion="polite" style={styles.radiusStatus}>
+            {resultsRadius === null
+              ? t('explore.radiusUpdating')
+              : t('explore.radiusUpdatingPrevious', {km:resultsRadius})}
+          </Text> : null}
         </View>
 
         <Pressable
@@ -1365,7 +1382,7 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
         )}
 
         <View style={styles.resultsHeader}>
-          <View>
+          <View style={styles.resultsSummary}>
             <Text style={styles.resultsTitle}>{t('explore.results')}</Text>
             <Text style={styles.resultsSubtitle}>
               {t('explore.resultsSubtitle', { count: directoryItems.length })}
@@ -1424,6 +1441,8 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
     query,
     resultCount,
     selectedDistance,
+    resultsRadius,
+    radiusUpdating,
     t,
     user,
   ]);
@@ -1537,12 +1556,9 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
   );
   const renderGridItem = useCallback(
     (info) => (
-      <FadeInView
-        delay={Math.min(info.index % 12, 8) * 70}
-        style={columns > 1 ? { flex: 1, maxWidth: `${100 / columns}%`, paddingHorizontal: 8 } : undefined}
-      >
+      <View style={columns > 1 ? { flex: 1, maxWidth: `${100 / columns}%`, paddingHorizontal: 8 } : undefined}>
         {renderRestaurant(info)}
-      </FadeInView>
+      </View>
     ),
     [columns, renderRestaurant]
   );
@@ -1567,9 +1583,7 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
 
       <FlatList
         data={filteredRestaurants}
-        keyExtractor={(item, index) =>
-          `${item?._id || item?.id || 'restaurant'}-${index}`
-        }
+        keyExtractor={(item) => String(item._id || item.id)}
         key={`grid-${columns}`}
         numColumns={columns}
         columnWrapperStyle={columns > 1 ? { marginHorizontal: -8 } : undefined}
@@ -1658,7 +1672,7 @@ const styles = StyleSheet.create({
     gap: 12,
     marginBottom: 14,
   },
-  webDistance: { marginBottom: 0 },
+  webDistance: { marginBottom: 0, maxWidth: '100%', flexShrink: 1 },
   webOpenOnly: { marginBottom: 0 },
   webCard: {
     backgroundColor: '#FFFDF9', borderWidth: 1, borderColor: '#E3DECF',
@@ -1839,11 +1853,12 @@ const styles = StyleSheet.create({
   },
 
   distanceSection: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: 'column',
+    alignItems: 'flex-start',
     marginBottom: 12,
     paddingHorizontal: 2,
+    maxWidth: '100%',
+    flexShrink: 1,
   },
 
   distanceLabel: {
@@ -1855,11 +1870,18 @@ const styles = StyleSheet.create({
 
   distanceOptions: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    maxWidth: '100%',
     gap: 6,
+    marginTop: 6,
   },
+
+  radiusStatus: { marginTop: 4, fontSize: 12, lineHeight: 16, color: '#606D5D' },
 
   distanceChip: {
     minWidth: 53,
+    minHeight: 44,
+    justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: 9,
     paddingVertical: 8,
@@ -1976,10 +1998,13 @@ const styles = StyleSheet.create({
 
   resultsHeader: {
     flexDirection: 'row',
+    columnGap: 12,
     justifyContent: 'space-between',
     alignItems: 'flex-end',
     marginBottom: 18,
   },
+
+  resultsSummary: { flex: 1, minWidth: 0 },
 
   resultsTitle: {
     fontSize: 24,
@@ -1996,6 +2021,9 @@ const styles = StyleSheet.create({
   },
 
   resultsCount: {
+    flexShrink: 1,
+    maxWidth: '45%',
+    textAlign: 'right',
     fontSize: 16,
     fontWeight: '800',
     color: '#EAB02F',

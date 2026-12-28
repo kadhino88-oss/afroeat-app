@@ -660,7 +660,7 @@ export default function CartScreen() {
           <Text accessibilityLiveRegion="polite" role="status" style={styles.footerHelperText}>
             {t(commerceStatus === 'checking' ? 'restaurant.onlineOrderChecking' :
               commerceStatus === 'not-yet' ? 'restaurant.onlineOrderComingSoon' :
-              'restaurant.onlineOrderUnavailable')}
+              'restaurant.onlineOrderUnavailable')}{'\n'}{t('restaurant.cartDraftNotice')}
           </Text>
         )}
       </View>}

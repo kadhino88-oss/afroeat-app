@@ -301,6 +301,7 @@ export const getNearbyRestaurants = async ({
   longitude,
   maxDistance = 10,
   token = null,
+  signal,
 }) => {
   const lat = normalizeNumber(latitude, null);
   const lng = normalizeNumber(longitude, null);
@@ -320,7 +321,7 @@ export const getNearbyRestaurants = async ({
     maxDistance: distance,
   });
 
-  const data = await apiGet(endpoint, token);
+  const data = await apiGet(endpoint, token, { signal, retries: 0 });
   return normalizeRestaurantListResponse(data).filter(africanCatalogEligibility.isAfricanPlace);
 };
 

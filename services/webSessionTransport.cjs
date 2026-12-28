@@ -2,6 +2,7 @@
 // Browser-only transport. A capability is a random local identifier for one
 // verified UI identity, never a JWT, cookie, bearer or server credential.
 const {shouldLogoutOnUnauthorized}=require('./apiAuthPolicy');
+const {createAbortScope,makeAbortError,throwIfCancelled}=require('./requestAbortScope.cjs');
 const {requireServerRole,invalidServerRole}=require('./serverRolePolicy.cjs');
 const GATEWAY='/api/web-session';
 const CHALLENGE='web-mfa-pending'; // UI-state marker only; actual challenge is HttpOnly.
@@ -20,7 +21,7 @@ function createTransport({fetcher=globalThis.fetch,randomUUID=()=>globalThis.cry
     params.set('route',path);
     return {url:GATEWAY+'?'+params.toString(),path};
   };
-  const call=async(method,endpoint,{body,token:requestedToken,headers={},timeout=15000,bootstrapping=false}={})=>{
+  const call=async(method,endpoint,{body,token:requestedToken,headers={},timeout=15000,bootstrapping=false,signal:externalSignal}={})=>{
     const {url,path}=endpointUrl(endpoint);
     const startedGeneration=generation;
     const auth=Boolean(requestedToken);
@@ -35,17 +36,21 @@ function createTransport({fetcher=globalThis.fetch,randomUUID=()=>globalThis.cry
       else if(key.toLowerCase()!=='content-type') throw new Error('En-tête web non autorisé.');
     }
     if(body!==undefined) safeHeaders['Content-Type']='application/json';
+    throwIfCancelled(externalSignal);
+    const scope=createAbortScope(timeout,externalSignal);
+    try {
     let res;
     try {
       res=await fetcher(url,{method,headers:safeHeaders,credentials:'same-origin',cache:'no-store',
-        redirect:'error',signal:AbortSignal.timeout(timeout),body:body===undefined?undefined:JSON.stringify(body)});
-    } catch { throw new Error('Impossible de contacter le serveur. Vérifie ta connexion.'); }
+        redirect:'error',signal:scope.signal,body:body===undefined?undefined:JSON.stringify(body)});
+    } catch { if(externalSignal?.aborted)throw makeAbortError();throw new Error('Impossible de contacter le serveur. Vérifie ta connexion.'); }
     let data={};
     if(res.status!==204) {
       if(!/application\/json/i.test(res.headers.get('content-type')||'')) throw invalid();
-      try{data=await res.json();}catch{throw invalid();}
+      try{data=await res.json();}catch{if(externalSignal?.aborted)throw makeAbortError();throw invalid();}
       if(!data||typeof data!=='object') throw invalid();
     }
+    throwIfCancelled(externalSignal);
     if(startedGeneration!==generation) throw Object.assign(new Error('Session web modifiée.'),{status:401});
     const nextCsrf=res.headers.get('x-afroeat-csrf');
     if(nextCsrf) {
@@ -79,6 +84,7 @@ function createTransport({fetcher=globalThis.fetch,randomUUID=()=>globalThis.cry
     }
     if(Array.isArray(data)) return data;
     return {...data,success:typeof data.success==='boolean'?data.success:true,status:res.status};
+    } finally { scope.clear(); }
   };
   const bootstrap=async()=>{
     if(csrf) return;

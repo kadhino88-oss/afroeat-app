@@ -34,3 +34,18 @@ export function restaurantCommerceStatusEndpoint(base, restaurantId) {
 export function canOrderAtRestaurant(status, restaurant) {
   return status === 'open' && restaurant?.isOpen === true && restaurant?.onlineOrderingEligible === true;
 }
+
+// A draft cart is local planning only: no order, reservation, price guarantee
+// or eligibility to transact. Require an active real restaurant and a server
+// catalog item with its original identity, relationship and availability.
+export function canPrepareRestaurantCart(restaurant, item) {
+  const isId = value => typeof value === 'string' && /^[a-f0-9]{24}$/i.test(value);
+  const restaurantId = restaurant?._id;
+  const itemId = item?._id;
+  const ownerId = item?.restaurantId ?? item?.restaurant?._id ?? item?.restaurant?.id ?? item?.restaurant;
+  return isId(restaurantId) && restaurant.isActive === true && restaurant.businessType === 'restaurant' &&
+    restaurant.isDemo !== true && restaurant.isDemoMenu !== true && restaurant.isPublicListing !== true &&
+    isId(itemId) && isId(ownerId) && ownerId.toLowerCase() === restaurantId.toLowerCase() &&
+    item.available === true && Number.isFinite(item.price) && item.price > 0 &&
+    item.isDemo !== true && item.isDemoMenu !== true;
+}

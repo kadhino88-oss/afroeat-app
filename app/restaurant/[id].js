@@ -20,7 +20,7 @@ import RestaurantReviews from '../../components/RestaurantReviews';
 import MerchantLogo from '../../components/MerchantLogo';
 import { restaurantLogo } from '../../services/merchantBrand';
 import menuSearchTools from '../../services/menuSearch.cjs';
-import { canOrderAtRestaurant, readMarketplaceCommerceStatus, restaurantCommerceStatusEndpoint } from '../../services/marketplaceCommerce';
+import { canOrderAtRestaurant, canPrepareRestaurantCart, readMarketplaceCommerceStatus, restaurantCommerceStatusEndpoint } from '../../services/marketplaceCommerce';
 import { useLocalSearchParams, useFocusEffect, router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { apiGet } from '../../services/apiClient';
@@ -248,6 +248,8 @@ const normalizeMenuItem = (item, restaurant, index = 0) => {
 
   return {
     ...item,
+    // Verify the original server record before normalization fills defaults.
+    cartSourceVerified: canPrepareRestaurantCart(restaurant, item),
     _id: id,
     id,
     name: normalizeText(item?.name || item?.title || item?.label, i18n.t('restaurant.menuScreen.dishFallback')),
@@ -378,7 +380,8 @@ export default function RestaurantScreen() {
 
   const [restaurant, setRestaurant] = useState(null);
   const [commerceStatus, setCommerceStatus] = useState('checking');
-  const canOrderHere = roleWorkspace.isConsumer(roleWorkspace.workspaceRole(auth)) && canOrderAtRestaurant(commerceStatus, restaurant);
+  const canUseConsumerCart = auth.loading !== true && roleWorkspace.isConsumer(roleWorkspace.workspaceRole(auth));
+  const canOrderHere = canUseConsumerCart && canOrderAtRestaurant(commerceStatus, restaurant);
   const [menu, setMenu] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -613,9 +616,7 @@ export default function RestaurantScreen() {
         return;
       }
 
-      if (commerceStatus !== 'open') return;
-
-      if (!canOrderHere) {
+      if (!canUseConsumerCart || item?.cartSourceVerified !== true || !canPrepareRestaurantCart(restaurant, item)) {
         Alert.alert(
           t('restaurant.closedTitle'),
           t('restaurant.closedBody')
@@ -662,7 +663,7 @@ export default function RestaurantScreen() {
         setAddingId(null);
       }
     },
-    [addToCart, restaurant, addingId, canOrderHere, commerceStatus, t]
+    [addToCart, restaurant, addingId, canUseConsumerCart, t]
   );
 
   /**
@@ -810,7 +811,7 @@ export default function RestaurantScreen() {
               </View>
             </View>
 
-            {canOrderHere && <Pressable
+            {canUseConsumerCart && item.cartSourceVerified === true && canPrepareRestaurantCart(restaurant, item) && <Pressable
               style={({ pressed }) => [
                 styles.addBtn,
                 (pressed || isAdding || item?.available === false) &&
@@ -840,7 +841,7 @@ export default function RestaurantScreen() {
         </View>
       );
     },
-    [canOrderHere, restaurant, addingId, justAddedId, handleAddToCart, t]
+    [canUseConsumerCart, restaurant, addingId, justAddedId, handleAddToCart, t]
   );
 
   /**
@@ -1072,6 +1073,13 @@ export default function RestaurantScreen() {
                   </Text>
                 </View>
               ) : null}
+
+              {!canOrderHere && canUseConsumerCart && menu.some(item => item.cartSourceVerified === true && canPrepareRestaurantCart(restaurant, item)) && (
+                <View style={styles.metaRow}>
+                  <Ionicons name="bag-handle-outline" size={16} color="#606D5D" />
+                  <Text style={styles.metaText}>{t('restaurant.cartDraftNotice')}</Text>
+                </View>
+              )}
 
               {!!restaurant.description && (
                 <Text style={styles.descriptionBlock}>

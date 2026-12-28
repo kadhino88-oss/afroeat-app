@@ -250,7 +250,7 @@ function createGateway({config, fetchUpstream=fetch}) {
     }
     let upstream;
     try { upstream=await fetchUpstream(config.base+path+url.search,{method,headers:forwarded,
-      body:body===undefined?undefined:JSON.stringify(body),redirect:'error',cache:'no-store',signal:AbortSignal.timeout(12000)}); }
+      body:body===undefined?undefined:JSON.stringify(body),redirect:'error',cache:'no-store',signal:readOnly&&rule.type==='public' ? AbortSignal.any([request.signal,AbortSignal.timeout(12000)]) : AbortSignal.timeout(12000)}); }
     catch { return rule.type==='logout' ? fail(503,'BFF_LOGOUT_UNCONFIRMED',[expire(SESSION),expire(CHALLENGE),expire(CSRF)]) : fail(503,'BFF_UPSTREAM'); }
     if(rule.type==='logout') {
       // A non-204 or ambiguous transport failure is NOT a confirmed logout.

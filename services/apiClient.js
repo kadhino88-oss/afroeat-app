@@ -1,8 +1,10 @@
+import requestAbortScope from './requestAbortScope.cjs';
 import { API_BASE_URL, API_CONFIG } from '../constants/api';
 import {
   isTokenAllowedForUrl,
   shouldLogoutOnUnauthorized,
 } from './apiAuthPolicy';
+const {createAbortScope,makeAbortError,throwIfCancelled}=requestAbortScope;
 
 /**
  * =========================================================
@@ -107,19 +109,6 @@ const buildHeaders = (token = null, isJson = true, customHeaders = {}) => {
   }
 
   return headers;
-};
-
-const createTimeoutSignal = (timeoutMs = DEFAULT_TIMEOUT) => {
-  const controller = new AbortController();
-
-  const timeoutId = setTimeout(() => {
-    controller.abort();
-  }, timeoutMs);
-
-  return {
-    signal: controller.signal,
-    clear: () => clearTimeout(timeoutId),
-  };
 };
 
 const invalidResponse = () => Object.assign(
@@ -280,6 +269,7 @@ const request = async (
     headers = {},
     timeout = DEFAULT_TIMEOUT,
     retries = 1,
+    signal: externalSignal,
   } = {}
 ) => {
   const url = buildUrl(endpoint);
@@ -292,7 +282,8 @@ const request = async (
   let attempt = 0;
 
   while (true) {
-    const { signal, clear } = createTimeoutSignal(timeout);
+    throwIfCancelled(externalSignal);
+    const { signal, clear } = createAbortScope(timeout, externalSignal);
 
     try {
       const options = {
@@ -306,8 +297,12 @@ const request = async (
       }
 
       const response = await fetch(url, options);
-      return await handleResponse(response, method);
+      throwIfCancelled(externalSignal);
+      const result=await handleResponse(response, method);
+      throwIfCancelled(externalSignal);
+      return result;
     } catch (error) {
+      if(externalSignal?.aborted)throw makeAbortError();
       const isTimeout = signal.aborted || error?.name === 'AbortError';
       const errorMessage = String(error?.message || '').toLowerCase();
       const isNetworkFailure = !error?.status && error?.code !== 'API_INVALID_RESPONSE' &&
