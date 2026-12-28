@@ -7,6 +7,8 @@ import { useFonts } from 'expo-font';
 import { useTranslation } from 'react-i18next';
 import { Fraunces_600SemiBold, Fraunces_700Bold } from '@expo-google-fonts/fraunces';
 import { Platform, StyleSheet, StatusBar, View, Text } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import nativeSafeArea from '../services/nativeSafeArea.cjs';
 import { isTestCommerceBuild } from '../services/marketplaceCommerce';
 import AppStripeProvider from '../components/AppStripeProvider';
 import WebNavBar from '../components/WebNavBar';
@@ -32,6 +34,8 @@ function AppStack() {
   const { isAuthenticated, token, sessionError } = useAuth();
   const {t}=useTranslation();
   const pathname = usePathname() || '/';
+  const RootContainer = Platform.OS === 'web' ? View : SafeAreaView;
+  const nativeInsets = Platform.OS === 'web' ? {} : { edges: nativeSafeArea.rootSafeAreaEdges(pathname) };
 
   // Polices de marque : chargées sans bloquer le rendu (repli sur la police système).
   useFonts(Platform.OS === 'web' ? {
@@ -76,7 +80,7 @@ function AppStack() {
   }, [isAuthenticated, token]);
 
   return (
-    <View style={styles.webRoot}>
+    <RootContainer style={styles.webRoot} {...nativeInsets}>
       <StatusBar barStyle="dark-content" backgroundColor="#FBF6EC" />
       {isTestCommerceBuild() && (
         <View style={styles.testBanner} accessibilityRole="alert">
@@ -156,7 +160,7 @@ function AppStack() {
       </Stack>
       </View>
       <WebNavBar placement="bottom" />
-    </View>
+    </RootContainer>
   );
 }
 
