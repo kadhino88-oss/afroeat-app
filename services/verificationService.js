@@ -69,7 +69,7 @@ export const deleteMyDocument = async (id, token) =>
 /* ADMIN */
 export const listVerificationDocuments = async (status, token) => {
   const response = await apiGet(API_ENDPOINTS.verification.adminList(status), token);
-  return Array.isArray(response?.items) ? response.items : [];
+  return {items:Array.isArray(response?.items)?response.items:[],extraRequestsEnabled:response?.extraRequestsEnabled===true};
 };
 
 export const getVerificationFile = async (id, token) => {
@@ -79,3 +79,8 @@ export const getVerificationFile = async (id, token) => {
 
 export const reviewVerificationDocument = async (id, decision, reason, token) =>
   apiPatch(API_ENDPOINTS.verification.adminReview(id), { decision, reason }, token);
+
+export const createExtraVerificationRequest=(request,token)=>apiPost(API_ENDPOINTS.verification.adminExtraRequest,request,token);
+
+export const listExtraVerificationRequests=(userId,token)=>apiGet(API_ENDPOINTS.verification.adminExtraList(userId),token);
+export const revokeExtraVerificationRequest=(request,token)=>apiPost(API_ENDPOINTS.verification.adminExtraRevoke,request,token);

@@ -2396,6 +2396,31 @@
     "action": "Torna alla home"
   },
   "verification": {
+    "extra": {
+      "activeTitle": "Richieste attive",
+      "refreshList": "Aggiorna richieste",
+      "listError": "Elenco delle richieste non disponibile. Riprova.",
+      "noneActive": "Nessuna richiesta attiva.",
+      "expires": "Scade il",
+      "revokeNotice": "La revoca impedisce nuovi caricamenti. I documenti già inviati o esaminati restano conservati secondo il periodo previsto.",
+      "confirmRevoke": "Conferma revoca",
+      "revokeButton": "Revoca richiesta",
+      "revoked": "Richiesta revocata. Nessun documento esistente è stato eliminato.",
+      "revokeError": "Revoca non effettuata: richiesta modificata, invio in corso o servizio non disponibile. Aggiorna.",
+      "requestTitle": "Richiedi documento aggiuntivo",
+      "requestHelp": "Richiesta caso per caso: scegli paese e status reali; non valida il diritto al lavoro né impone lavoro autonomo.",
+      "activityCountry": "Paese di attività",
+      "activityStatus": "Status dell’attività",
+      "business": "Impresa",
+      "employee": "Dipendente",
+      "independent": "Autonomo autorizzato",
+      "confirm": "Confermo che il documento è necessario.",
+      "requestButton": "Richiedi questo documento",
+      "sent": "Richiesta creata. Comparirà nel dossier del partner.",
+      "error": "Richiesta rifiutata o non disponibile. Verifica documento e richieste esistenti.",
+      "requested": "Documento aggiuntivo richiesto dal team.",
+      "notRequested": "Nessuna richiesta attiva: nuovo caricamento non disponibile."
+    },
     "checklist": {
       "title": "Prepara il dossier",
       "inclusive": "Tutte le nazionalità sono benvenute: carta d’identità o passaporto valido di qualsiasi paese emittente. L’idoneità viene verificata.",
@@ -2415,11 +2440,25 @@
     "title": "Verifica dell’identità",
     "subtitle": "Invia i documenti richiesti. Il team AFROEAT li verifica prima della tua prima attività.",
     "kind": {
+      "address_proof": "Prova indirizzo",
+      "business_ownership": "Prova rappresentanza commerciale",
+      "independent_registration": "Registrazione lavoro autonomo",
+      "social_compliance": "Prova obblighi sociali",
+      "activity_insurance": "Assicurazione attività",
+      "driving_licence": "Patente di guida",
+      "vehicle_registration": "Documenti del veicolo",
       "identity": "Documento d’identità",
       "work_permit": "Prova del diritto di esercitare",
       "business_registration": "Estratto del registro delle imprese"
     },
     "kindHelp": {
+      "address_proof": "Prova indirizzo",
+      "business_ownership": "Prova rappresentanza commerciale",
+      "independent_registration": "Registrazione lavoro autonomo",
+      "social_compliance": "Prova obblighi sociali",
+      "activity_insurance": "Assicurazione attività",
+      "driving_licence": "Patente di guida",
+      "vehicle_registration": "Documenti del veicolo",
       "identity": "Passaporto o carta d’identità valida, foto nitida, documento interamente visibile.",
       "work_permit": "Prova del diritto al lavoro o all’attività nel paese interessato (permesso ove necessario o altra prova applicabile).",
       "business_registration": "Estratto recente che attesta la tua attività (registro delle imprese o equivalente)."

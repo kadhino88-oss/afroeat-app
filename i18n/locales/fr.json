@@ -2396,6 +2396,31 @@
     "action": "Retour à l’accueil"
   },
   "verification": {
+    "extra": {
+      "activeTitle": "Demandes actives",
+      "refreshList": "Actualiser les demandes",
+      "listError": "Liste des demandes indisponible. Réessayez.",
+      "noneActive": "Aucune demande active.",
+      "expires": "Expire le",
+      "revokeNotice": "Le retrait interdit les nouveaux envois. Les pièces déjà envoyées ou examinées restent conservées selon leur durée prévue.",
+      "confirmRevoke": "Confirmer le retrait",
+      "revokeButton": "Retirer la demande",
+      "revoked": "Demande retirée. Aucun justificatif existant n’a été supprimé.",
+      "revokeError": "Retrait non effectué : demande changée, envoi en cours ou service indisponible. Actualisez.",
+      "requestTitle": "Demander une pièce complémentaire",
+      "requestHelp": "Demande au cas par cas : choisissez le pays d’activité et le statut applicable, sans valider le droit d’exercer ni imposer le statut indépendant.",
+      "activityCountry": "Pays d’activité",
+      "activityStatus": "Statut d’activité",
+      "business": "Entreprise",
+      "employee": "Salarié",
+      "independent": "Indépendant autorisé",
+      "confirm": "Je confirme que cette pièce est nécessaire dans cette situation.",
+      "requestButton": "Demander cette pièce",
+      "sent": "Demande créée. Le partenaire la verra dans son dossier.",
+      "error": "Demande refusée ou indisponible. Vérifiez la pièce et les demandes existantes.",
+      "requested": "Pièce complémentaire demandée par l’équipe.",
+      "notRequested": "Aucune demande active : nouvel envoi indisponible."
+    },
     "checklist": {
       "title": "Préparer votre dossier",
       "inclusive": "Toutes les nationalités sont bienvenues : carte d’identité ou passeport valide, quel que soit le pays d’émission. L’admissibilité est vérifiée.",
@@ -2415,11 +2440,25 @@
     "title": "Vérification d’identité",
     "subtitle": "Envoyez les pièces demandées. L’équipe AFROEAT les vérifie avant votre première activité.",
     "kind": {
+      "address_proof": "Justificatif d’adresse",
+      "business_ownership": "Preuve de représentation du commerce",
+      "independent_registration": "Inscription comme indépendant",
+      "social_compliance": "Justificatif obligations sociales",
+      "activity_insurance": "Assurance activité",
+      "driving_licence": "Permis de conduire",
+      "vehicle_registration": "Documents du véhicule",
       "identity": "Pièce d’identité",
       "work_permit": "Preuve du droit d’exercer",
       "business_registration": "Extrait du registre du commerce"
     },
     "kindHelp": {
+      "address_proof": "Justificatif d’adresse",
+      "business_ownership": "Preuve de représentation du commerce",
+      "independent_registration": "Inscription comme indépendant",
+      "social_compliance": "Justificatif obligations sociales",
+      "activity_insurance": "Assurance activité",
+      "driving_licence": "Permis de conduire",
+      "vehicle_registration": "Documents du véhicule",
       "identity": "Passeport ou carte d’identité en cours de validité, photo nette, tout le document visible.",
       "work_permit": "Justificatif du droit de travailler ou d’exercer dans le pays concerné (titre/permis lorsque nécessaire, ou autre preuve applicable).",
       "business_registration": "Extrait récent qui prouve l’existence de votre commerce (registre du commerce ou équivalent)."

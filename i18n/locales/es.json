@@ -2396,6 +2396,31 @@
     "action": "Volver al inicio"
   },
   "verification": {
+    "extra": {
+      "activeTitle": "Solicitudes activas",
+      "refreshList": "Actualizar solicitudes",
+      "listError": "Lista de solicitudes no disponible. Reintenta.",
+      "noneActive": "No hay solicitudes activas.",
+      "expires": "Caduca el",
+      "revokeNotice": "La revocación impide nuevas cargas. Los documentos ya enviados o revisados se conservan según su plazo previsto.",
+      "confirmRevoke": "Confirmar revocación",
+      "revokeButton": "Revocar solicitud",
+      "revoked": "Solicitud revocada. No se ha eliminado ningún documento existente.",
+      "revokeError": "Revocación no realizada: solicitud modificada, envío en curso o servicio no disponible. Actualiza.",
+      "requestTitle": "Solicitar documento adicional",
+      "requestHelp": "Solicitud según el caso: selecciona país y situación reales; no valida el derecho a trabajar ni impone trabajo autónomo.",
+      "activityCountry": "País de actividad",
+      "activityStatus": "Situación de actividad",
+      "business": "Empresa",
+      "employee": "Asalariado",
+      "independent": "Autónomo autorizado",
+      "confirm": "Confirmo que este documento es necesario.",
+      "requestButton": "Solicitar este documento",
+      "sent": "Solicitud creada. Aparecerá en el expediente del socio.",
+      "error": "Solicitud rechazada o no disponible. Comprueba el documento y solicitudes existentes.",
+      "requested": "Documento adicional solicitado por el equipo.",
+      "notRequested": "Sin solicitud activa: no se puede volver a subir."
+    },
     "checklist": {
       "title": "Prepara tu expediente",
       "inclusive": "Todas las nacionalidades son bienvenidas: documento de identidad o pasaporte válido de cualquier país emisor. Se verifica la admisibilidad.",
@@ -2415,11 +2440,25 @@
     "title": "Verificación de identidad",
     "subtitle": "Envía los documentos solicitados. El equipo de AFROEAT los revisa antes de tu primera actividad.",
     "kind": {
+      "address_proof": "Justificante de dirección",
+      "business_ownership": "Prueba de representación comercial",
+      "independent_registration": "Registro de trabajador autónomo",
+      "social_compliance": "Justificante obligaciones sociales",
+      "activity_insurance": "Seguro de actividad",
+      "driving_licence": "Permiso de conducir",
+      "vehicle_registration": "Documentos del vehículo",
       "identity": "Documento de identidad",
       "work_permit": "Prueba del derecho a ejercer",
       "business_registration": "Extracto del registro mercantil"
     },
     "kindHelp": {
+      "address_proof": "Justificante de dirección",
+      "business_ownership": "Prueba de representación comercial",
+      "independent_registration": "Registro de trabajador autónomo",
+      "social_compliance": "Justificante obligaciones sociales",
+      "activity_insurance": "Seguro de actividad",
+      "driving_licence": "Permiso de conducir",
+      "vehicle_registration": "Documentos del vehículo",
       "identity": "Pasaporte o documento de identidad vigente, foto nítida, documento completo visible.",
       "work_permit": "Justificante del derecho a trabajar o ejercer en el país correspondiente (permiso cuando sea necesario u otra prueba aplicable).",
       "business_registration": "Extracto reciente que acredita tu negocio (registro mercantil o equivalente)."

@@ -9,7 +9,8 @@ test('conditional document guidance differs by role and never authorizes an uplo
  assert.ok(!restaurant.conditional.includes('verification.checklist.independent'));
  assert.ok(restaurant.conditional.includes('verification.checklist.ownership'));
  const source=fs.readFileSync('app/account/verification.js','utf8');
- assert.match(source,/required\.map\(\(kind\)/);
+ assert.match(source,/allKinds\.map\(\(kind\)/);
+ assert.match(source,/const allKinds=\[\.\.\.required,/);
  assert.match(source,/onPress=\{\(\) => send\(kind\)\}/);
  assert.match(source,/checklist\.conditional\.map\(key/);
  assert.match(source,/router\.push\('\/account\/payouts'\)/);

@@ -2396,6 +2396,31 @@
     "action": "Back to home"
   },
   "verification": {
+    "extra": {
+      "activeTitle": "Active requests",
+      "refreshList": "Refresh requests",
+      "listError": "Request list unavailable. Try again.",
+      "noneActive": "No active requests.",
+      "expires": "Expires on",
+      "revokeNotice": "Revocation prevents new uploads. Previously uploaded or reviewed files remain subject to their retention period.",
+      "confirmRevoke": "Confirm revocation",
+      "revokeButton": "Revoke request",
+      "revoked": "Request revoked. No existing evidence was deleted.",
+      "revokeError": "Revocation unsuccessful: request changed, upload in progress or service unavailable. Refresh.",
+      "requestTitle": "Request an additional document",
+      "requestHelp": "Case-by-case request: select actual country and status; this does not approve work rights or impose self-employment.",
+      "activityCountry": "Country of activity",
+      "activityStatus": "Activity status",
+      "business": "Business",
+      "employee": "Employee",
+      "independent": "Authorised self-employed",
+      "confirm": "I confirm this document is necessary in this situation.",
+      "requestButton": "Request this document",
+      "sent": "Request created. It will appear in the partner’s file.",
+      "error": "Request refused or unavailable. Check the document and existing requests.",
+      "requested": "Additional document requested by the team.",
+      "notRequested": "No active request: new upload unavailable."
+    },
     "checklist": {
       "title": "Prepare your application",
       "inclusive": "All nationalities are welcome: valid ID or passport from any issuing country. Eligibility is verified.",
@@ -2415,11 +2440,25 @@
     "title": "Identity verification",
     "subtitle": "Send the requested documents. The AFROEAT team checks them before your first activity.",
     "kind": {
+      "address_proof": "Proof of address",
+      "business_ownership": "Business representation proof",
+      "independent_registration": "Self-employment registration",
+      "social_compliance": "Social compliance proof",
+      "activity_insurance": "Activity insurance",
+      "driving_licence": "Driving licence",
+      "vehicle_registration": "Vehicle documents",
       "identity": "ID document",
       "work_permit": "Proof of right to work",
       "business_registration": "Business registration extract"
     },
     "kindHelp": {
+      "address_proof": "Proof of address",
+      "business_ownership": "Business representation proof",
+      "independent_registration": "Self-employment registration",
+      "social_compliance": "Social compliance proof",
+      "activity_insurance": "Activity insurance",
+      "driving_licence": "Driving licence",
+      "vehicle_registration": "Vehicle documents",
       "identity": "Valid passport or ID card, sharp photo, whole document visible.",
       "work_permit": "Evidence of the right to work or practise in the relevant country (permit where needed, or other applicable evidence).",
       "business_registration": "Recent extract proving your business exists (commercial register or equivalent)."

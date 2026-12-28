@@ -14,6 +14,7 @@ import { useTranslation } from 'react-i18next';
 
 import { useAuth } from '../../context/AuthContext';
 import checklistPolicy from '../../services/partnerVerificationChecklist.cjs';
+import extraPolicy from '../../services/extraVerificationPolicy.cjs';
 import {
   deleteMyDocument,
   getMyVerification,
@@ -65,6 +66,7 @@ export default function VerificationScreen() {
   if (!checklist) return <Redirect href="/(tabs)" />;
 
   const send = async (kind) => {
+    if (!required.includes(kind) && !activeExtra.includes(kind)) { setError(t('verification.extra.notRequested')); return; }
     if (!consent) {
       setError(t('verification.consentRequired'));
       return;
@@ -108,6 +110,9 @@ export default function VerificationScreen() {
   const required = data?.required || [];
   const documents = data?.documents || [];
   const byKind = Object.fromEntries(documents.map((doc) => [doc.kind, doc]));
+  const activeExtra=extraPolicy.requestedKinds(data);
+  const additional=[...new Set([...activeExtra,...documents.map(doc=>doc.kind).filter(kind=>extraPolicy.EXTRA_KINDS.includes(kind))])];
+  const allKinds=[...required,...additional.filter(kind=>!required.includes(kind))];
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
@@ -149,10 +154,12 @@ export default function VerificationScreen() {
         </View>
       ) : null}
 
-      {required.map((kind) => {
+      {allKinds.map((kind) => {
         const doc = byKind[kind];
         const state = doc ? doc.status : 'missing';
-        const look = STATUS_STYLE[state];
+        const look = STATUS_STYLE[state] || STATUS_STYLE.missing;
+        const extra=additional.includes(kind);
+        const canUpload=!extra||activeExtra.includes(kind);
         const busy = busyKind === kind;
         return (
           <View key={kind} style={styles.card}>
@@ -164,6 +171,7 @@ export default function VerificationScreen() {
               </View>
             </View>
             <Text style={styles.help}>{t(`verification.kindHelp.${kind}`)}</Text>
+            {extra&&<Text style={styles.meta}>{t(canUpload?'verification.extra.requested':'verification.extra.notRequested')}</Text>}
 
             {state === 'rejected' && doc?.rejectionReason ? (
               <Text style={styles.reason}>{t('verification.rejectedReason', { reason: doc.rejectionReason })}</Text>
@@ -176,9 +184,9 @@ export default function VerificationScreen() {
               <View style={styles.actions}>
                 <Pressable
                   accessibilityRole="button"
-                  disabled={busy || data?.available === false}
+                  disabled={busy || data?.available === false || !canUpload}
                   onPress={() => send(kind)}
-                  style={[styles.primary, (busy || data?.available === false) && styles.disabled]}
+                  style={[styles.primary, (busy || data?.available === false || !canUpload) && styles.disabled]}
                 >
                   {busy ? (
                     <ActivityIndicator color="#FFFFFF" />

@@ -2396,6 +2396,31 @@
     "action": "返回首页"
   },
   "verification": {
+    "extra": {
+      "activeTitle": "有效请求",
+      "refreshList": "刷新请求",
+      "listError": "请求列表不可用，请重试。",
+      "noneActive": "没有有效请求。",
+      "expires": "到期日",
+      "revokeNotice": "撤销后不能再次上传。已提交或审核的文件仍按保存期限保留。",
+      "confirmRevoke": "确认撤销",
+      "revokeButton": "撤销请求",
+      "revoked": "请求已撤销，未删除任何现有材料。",
+      "revokeError": "撤销失败：请求已更改、上传正在进行或服务不可用。请刷新。",
+      "requestTitle": "请求补充材料",
+      "requestHelp": "按具体情况选择实际业务国家和身份，不代表工作权已获批准或强制自雇。",
+      "activityCountry": "业务国家",
+      "activityStatus": "业务身份",
+      "business": "企业",
+      "employee": "雇员",
+      "independent": "获准自雇",
+      "confirm": "我确认此材料在此情况下确有必要。",
+      "requestButton": "请求此材料",
+      "sent": "请求已创建，将显示在合作伙伴的申请中。",
+      "error": "请求被拒或不可用，请检查材料及现有请求。",
+      "requested": "工作人员请求的补充材料。",
+      "notRequested": "无有效请求，不能再次上传。"
+    },
     "checklist": {
       "title": "准备申请材料",
       "inclusive": "欢迎所有国籍：任何签发国的有效身份证或护照均可提交，资格须经核验。",
@@ -2415,11 +2440,25 @@
     "title": "身份验证",
     "subtitle": "请发送所需文件。AFROEAT 团队将在你开始前进行审核。",
     "kind": {
+      "address_proof": "地址证明",
+      "business_ownership": "商家代理权证明",
+      "independent_registration": "自雇登记",
+      "social_compliance": "社会义务证明",
+      "activity_insurance": "业务保险",
+      "driving_licence": "驾驶执照",
+      "vehicle_registration": "车辆文件",
       "identity": "身份证件",
       "work_permit": "工作或营业权利证明",
       "business_registration": "商业登记证明"
     },
     "kindHelp": {
+      "address_proof": "地址证明",
+      "business_ownership": "商家代理权证明",
+      "independent_registration": "自雇登记",
+      "social_compliance": "社会义务证明",
+      "activity_insurance": "业务保险",
+      "driving_licence": "驾驶执照",
+      "vehicle_registration": "车辆文件",
       "identity": "有效护照或身份证，照片清晰，证件完整可见。",
       "work_permit": "在相关国家工作或营业的权利证明（必要时提供许可，或其他适用证明）。",
       "business_registration": "证明你商家存在的近期文件（商业登记或同等文件）。"

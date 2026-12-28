@@ -192,7 +192,7 @@ export default function PayoutsScreen() {
                 <Pressable
                   key={country.code}
                   accessibilityRole="radio"
-                  accessibilityState={{ selected, disabled: opening || loading || status?.hasAccount === true }}
+                  accessibilityState={{ selected, checked: selected, disabled: opening || loading || status?.hasAccount === true }}
                   accessibilityLabel={t(country.labelKey)}
                   disabled={opening || loading || status?.hasAccount === true}
                   onPress={() => setCountryCode(country.code)}

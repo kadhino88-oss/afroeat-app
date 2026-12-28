@@ -2396,6 +2396,31 @@
     "action": "Zur Startseite"
   },
   "verification": {
+    "extra": {
+      "activeTitle": "Aktive Anfragen",
+      "refreshList": "Anfragen aktualisieren",
+      "listError": "Anfrageliste nicht verfügbar. Erneut versuchen.",
+      "noneActive": "Keine aktive Anfrage.",
+      "expires": "Läuft ab am",
+      "revokeNotice": "Der Widerruf verhindert neue Uploads. Bereits eingereichte oder geprüfte Unterlagen bleiben entsprechend ihrer Aufbewahrungsfrist erhalten.",
+      "confirmRevoke": "Widerruf bestätigen",
+      "revokeButton": "Anfrage widerrufen",
+      "revoked": "Anfrage widerrufen. Keine vorhandenen Nachweise gelöscht.",
+      "revokeError": "Widerruf nicht erfolgt: Anfrage geändert, Upload läuft oder Dienst nicht verfügbar. Aktualisieren.",
+      "requestTitle": "Zusatzdokument anfordern",
+      "requestHelp": "Einzelfall: tatsächliches Tätigkeitsland und Status wählen; keine Arbeitsberechtigung oder Selbstständigkeit wird damit bestätigt.",
+      "activityCountry": "Tätigkeitsland",
+      "activityStatus": "Tätigkeitsstatus",
+      "business": "Unternehmen",
+      "employee": "Angestellt",
+      "independent": "Zulässige Selbstständigkeit",
+      "confirm": "Ich bestätige, dass dieses Dokument erforderlich ist.",
+      "requestButton": "Dokument anfordern",
+      "sent": "Anfrage erstellt. Sie erscheint im Partnerdossier.",
+      "error": "Anfrage abgelehnt oder nicht verfügbar. Bestehende Anfragen prüfen.",
+      "requested": "Vom Team angefordertes Zusatzdokument.",
+      "notRequested": "Keine aktive Anfrage: neuer Upload nicht möglich."
+    },
     "checklist": {
       "title": "Antrag vorbereiten",
       "inclusive": "Alle Nationalitäten sind willkommen: gültiger Ausweis oder Reisepass unabhängig vom Ausstellungsland. Die Zulässigkeit wird geprüft.",
@@ -2415,11 +2440,25 @@
     "title": "Identitätsprüfung",
     "subtitle": "Sende die verlangten Dokumente. Das AFROEAT-Team prüft sie vor deiner ersten Tätigkeit.",
     "kind": {
+      "address_proof": "Adressnachweis",
+      "business_ownership": "Vertretungsnachweis",
+      "independent_registration": "Registrierung als Selbstständiger",
+      "social_compliance": "Sozialversicherungsnachweis",
+      "activity_insurance": "Tätigkeitsversicherung",
+      "driving_licence": "Führerschein",
+      "vehicle_registration": "Fahrzeugpapiere",
       "identity": "Ausweisdokument",
       "work_permit": "Nachweis der Tätigkeitsberechtigung",
       "business_registration": "Handelsregisterauszug"
     },
     "kindHelp": {
+      "address_proof": "Adressnachweis",
+      "business_ownership": "Vertretungsnachweis",
+      "independent_registration": "Registrierung als Selbstständiger",
+      "social_compliance": "Sozialversicherungsnachweis",
+      "activity_insurance": "Tätigkeitsversicherung",
+      "driving_licence": "Führerschein",
+      "vehicle_registration": "Fahrzeugpapiere",
       "identity": "Gültiger Pass oder Personalausweis, scharfes Foto, ganzes Dokument sichtbar.",
       "work_permit": "Nachweis der Arbeits- oder Tätigkeitsberechtigung im betreffenden Land (Bewilligung falls erforderlich oder anderer Nachweis).",
       "business_registration": "Aktueller Auszug, der dein Geschäft belegt (Handelsregister oder gleichwertig)."

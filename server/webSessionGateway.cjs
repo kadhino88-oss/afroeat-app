@@ -41,12 +41,12 @@ for (const path of ['/users/me/addresses','/restaurants','/menu','/images','/ver
   '/payments/cards/(setup-session|setup-intent)','/payments/connect/(onboarding-link|dashboard-link)']) add('POST',path,'protected');
 add('PATCH','/payments/cards/'+PM+'/default','protected');
 for (const path of ['/admin/(dashboard|ops|users|restaurants|drivers|orders|partner-applications|audit-logs|errors|promo-codes|verification|fleet/map|orders/live|drivers/live|cash-ledger|2fa/status)',
-  '/admin/(users|restaurants|drivers|orders|audit-logs)/'+ID,'/admin/verification/'+ID+'/file',
+  '/admin/(users|restaurants|drivers|orders|audit-logs)/'+ID,'/admin/verification/'+ID+'/file','/admin/verification/requests/'+ID,
   '/payments/connect/reconciliation','/admin/ledger/summary']) add('GET',path,'admin');
 for (const path of ['/admin/users/'+ID+'/(status|verification)','/admin/partner-applications/'+ID,
   '/admin/restaurants/'+ID+'/status','/admin/drivers/'+ID+'/status']) add('PUT',path,'admin');
 for (const path of ['/admin/(errors/'+ID+'/resolve|promo-codes/'+ID+'|verification/'+ID+'|reviews/'+ID+')','/support/tickets/'+ID]) add('PATCH',path,'admin');
-for (const path of ['/admin/(2fa/(setup|enable|disable)|promo-codes|cash-ledger/(restaurant|driver)/'+ID+'/settle)',
+for (const path of ['/admin/verification/requests','/admin/verification/requests/revoke','/admin/(2fa/(setup|enable|disable)|promo-codes|cash-ledger/(restaurant|driver)/'+ID+'/settle)',
   '/payments/(refund|connect/reconcile/'+ID+'|connect/reconciliation/'+ID+'/resolve)']) add('POST',path,'admin');
 add('DELETE','/orders/'+ID,'admin');
 // Deliberately omitted: cron, webhooks, arbitrary upload, token-bearing admin invite generation,

@@ -337,3 +337,33 @@ test('same multi-origin project keeps client and admin logins isolated, admin MF
  const a=await admin.transport.request('POST','/users/login/2fa',{body:{challengeToken:challenge.challengeToken,code:'123456'}});assert.equal(a.user.role,'admin');
  assert.equal((await admin.transport.request('GET','/users/me',{token:a.token})).user.role,'admin');
 });
+test('extra verification request crosses admin MFA/CSRF gate only, never public host',async()=>{
+ const route='/admin/verification/requests';
+ const body={userId:id,kind:'driving_licence',activityCountry:'CH',activityStatus:'employee',confirm:true};
+ const pub=fixture();await login(pub.transport);const before=pub.calls.length;
+ assert.equal((await pub.raw({method:'POST',route,body})).status,404);assert.equal(pub.calls.length,before);
+ const f=fixture({origin:ADMIN});const challenge=await f.transport.request('POST','/users/login',{body:{role:'admin',email:'fixture@example.invalid',password:'fixture-pass'}});
+ const pre=f.calls.length;
+ assert.ok([401,403].includes((await f.raw({method:'POST',route,body})).status));assert.equal(f.calls.length,pre);
+ const verified=await f.transport.request('POST','/users/login/2fa',{body:{challengeToken:challenge.challengeToken,code:'123456'}});
+ const after=f.calls.length;
+ assert.equal((await f.raw({method:'POST',route,body,headers:{'X-Afroeat-Session':'1'}})).status,403);assert.equal(f.calls.length,after);
+ assert.equal((await f.transport.request('POST',route,{token:verified.token,body})).success,true);
+ assert.equal(f.calls.at(-1).path,route);assert.equal(f.calls.at(-1).bearer,fakeAdmin);assert.deepEqual(f.calls.at(-1).body,body);
+});
+test('extra requests list and version-bound revoke are admin-only with MFA and CSRF',async()=>{
+ const list='/admin/verification/requests/'+id, revoke='/admin/verification/requests/revoke';
+ const body={userId:id,kind:'driving_licence',requestVersion:'11111111-1111-4111-8111-111111111111',confirm:true};
+ const publicClient=fixture();await login(publicClient.transport);const initial=publicClient.calls.length;
+ assert.equal((await publicClient.raw({route:list})).status,404);
+ assert.equal((await publicClient.raw({method:'POST',route:revoke,body})).status,404);assert.equal(publicClient.calls.length,initial);
+ const f=fixture({origin:ADMIN});const challenge=await f.transport.request('POST','/users/login',{body:{role:'admin',email:'fixture@example.invalid',password:'fixture-pass'}});
+ assert.ok([401,403].includes((await f.raw({route:list})).status));
+ const verified=await f.transport.request('POST','/users/login/2fa',{body:{challengeToken:challenge.challengeToken,code:'123456'}});
+ const before=f.calls.length;
+ assert.equal((await f.raw({method:'POST',route:revoke,body,headers:{'X-Afroeat-Session':'1'}})).status,403);assert.equal(f.calls.length,before);
+ assert.equal((await f.transport.request('GET',list,{token:verified.token})).success,true);
+ assert.equal(f.calls.at(-1).path,list);
+ assert.equal((await f.transport.request('POST',revoke,{token:verified.token,body})).success,true);
+ assert.equal(f.calls.at(-1).path,revoke);assert.equal(f.calls.at(-1).bearer,fakeAdmin);assert.deepEqual(f.calls.at(-1).body,body);
+});
