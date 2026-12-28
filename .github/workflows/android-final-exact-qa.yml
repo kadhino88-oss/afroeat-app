@@ -1,0 +1,268 @@
+name: AfroEat Android QA exact source - encrypted APK
+on:
+  push:
+    branches: [qa/android-final-exact-601885ce-20261229]
+permissions:
+  contents: read
+concurrency:
+  group: afroeat-android-final-exact-601885ce
+  cancel-in-progress: false
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 170
+    env:
+      CI: 'true'
+      EXPO_NO_TELEMETRY: '1'
+      EXPO_NO_DOTENV: '1'
+      EXPO_PUBLIC_APP_ENV: preview
+      EXPO_PUBLIC_API_URL: https://afroeat-api-test.vercel.app/api
+      EXPO_PUBLIC_ENABLE_APPLE_PAY: 'false'
+      EXPO_PUBLIC_ENABLE_GOOGLE_PAY: 'false'
+      EXPECTED_COMMIT: 601885ce984d2b68774ececcd2dd294d82ab38ad
+      EXPECTED_TREE: 23ba7692205851a4185fb257409e22b344ee81d7
+      PACKAGE: com.bkentreprise.afroeat
+      SYSTEM_IMAGE: system-images;android-35;google_apis;x86_64
+    steps:
+      - name: Checkout exact application without persisted credentials
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 601885ce984d2b68774ececcd2dd294d82ab38ad
+          path: source
+          persist-credentials: false
+      - name: Setup Node 22
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '22'
+      - name: Verify exact source and TEST-only safety
+        working-directory: source
+        run: |
+          set -euo pipefail
+          test "$RUNNER_ARCH" = X64
+          test "$(git rev-parse HEAD)" = "$EXPECTED_COMMIT"
+          test "$(git rev-parse HEAD^{tree})" = "$EXPECTED_TREE"
+          test -z "$(git status --porcelain)"
+          test ! -e android
+          test "$EXPO_PUBLIC_APP_ENV" = preview
+          test "$EXPO_PUBLIC_API_URL" = https://afroeat-api-test.vercel.app/api
+          test -z "${EXPO_PUBLIC_STRIPE_KEY:-}${ANDROID_GOOGLE_MAPS_API_KEY:-}${GOOGLE_SERVICES_JSON:-}${EAS_BUILD_PROFILE:-}${EXPO_TOKEN:-}"
+          test -d "$JAVA_HOME_17_X64"
+          printf 'JAVA_HOME=%s\n' "$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+          printf '%s/bin\n%s/emulator\n%s/platform-tools\n' "$JAVA_HOME_17_X64" "$ANDROID_HOME" "$ANDROID_HOME" >> "$GITHUB_PATH"
+          curl -fsS --max-time 25 "$EXPO_PUBLIC_API_URL/restaurants/commerce-status" | jq -e '.marketplaceCommerceEnabled == false and (.marketplaceTestCommerceEnabled|type=="boolean")' >/dev/null
+          echo "PASS EXACT_SOURCE $EXPECTED_COMMIT $EXPECTED_TREE; preview TEST API, no real commerce"
+      - name: Install exact lockfile and generate Android project
+        working-directory: source
+        timeout-minutes: 25
+        run: |
+          set -euo pipefail
+          java -version
+          npm ci --legacy-peer-deps --no-audit --no-fund
+          node --test scripts/android-privacy.test.cjs scripts/secure-native-session.test.cjs scripts/role-workspace-ux.test.cjs
+          npx expo prebuild --platform android --no-install
+          test -s android/app/build.gradle
+          test -f android/app/debug.keystore
+          test -s android/app/src/main/res/xml/afroeat_backup_rules.xml
+          test -s android/app/src/main/res/xml/afroeat_data_extraction_rules.xml
+          grep -Fq 'android:allowBackup="false"' android/app/src/main/AndroidManifest.xml
+          grep -Fq 'SecureStore' android/app/src/main/res/xml/afroeat_backup_rules.xml
+          grep -Fq 'SecureStore' android/app/src/main/res/xml/afroeat_data_extraction_rules.xml
+          grep -q 'signingConfig signingConfigs.debug' android/app/build.gradle
+          test -z "$(git diff --name-only HEAD -- ':!android')"
+      - name: Build ARM64 and x86_64 release APK, no EAS or store
+        working-directory: source/android
+        timeout-minutes: 105
+        run: |
+          set -euo pipefail
+          ./gradlew :app:assembleRelease -x lintVitalAnalyzeRelease -x lintVitalReportRelease -x lintVitalRelease \
+            -PreactNativeArchitectures=arm64-v8a,x86_64 --no-daemon --max-workers=2
+          test -s app/build/outputs/apk/release/app-release.apk
+      - name: Sign with ephemeral QA-only certificate and verify installable APK
+        id: sign
+        working-directory: source/android
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          umask 077
+          qa="$RUNNER_TEMP/afroeat-private-qa"
+          mkdir -p "$qa"
+          keydir="$(mktemp -d "$RUNNER_TEMP/qa-sign.XXXXXX")"
+          trap 'rm -rf "$keydir"; unset QA_SIGN_PASSWORD' EXIT
+          export QA_SIGN_PASSWORD="$(openssl rand -hex 24)"
+          keytool -genkeypair -alias afroeat-qa -keyalg RSA -keysize 3072 -validity 90 \
+            -storetype PKCS12 -keystore "$keydir/qa.p12" -storepass:env QA_SIGN_PASSWORD -keypass:env QA_SIGN_PASSWORD \
+            -dname 'CN=AfroEat QA, O=BK Entreprise QA, C=CH' -noprompt
+          apksigner="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)"
+          aapt="$(dirname "$apksigner")/aapt"
+          test -x "$apksigner" && test -x "$aapt"
+          apk="$qa/AfroEat-TEST-601885ce-ARM64-x86_64.apk"
+          "$apksigner" sign --ks "$keydir/qa.p12" --ks-key-alias afroeat-qa \
+            --ks-pass env:QA_SIGN_PASSWORD --key-pass env:QA_SIGN_PASSWORD --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --v4-signing-enabled false \
+            --out "$apk" app/build/outputs/apk/release/app-release.apk
+          "$apksigner" verify --verbose --print-certs "$apk" | tee "$qa/SIGNATURE.txt"
+          grep -Fq 'CN=AfroEat QA' "$qa/SIGNATURE.txt"
+          grep -Fq 'Verified using v2 scheme (APK Signature Scheme v2): true' "$qa/SIGNATURE.txt"
+          grep -Fq 'Verified using v3 scheme (APK Signature Scheme v3): true' "$qa/SIGNATURE.txt"
+          jarsigner -verify "$apk" | tee "$qa/JARSIGNER.txt"
+          grep -Fiq 'jar verified' "$qa/JARSIGNER.txt"
+          "$aapt" dump badging "$apk" > "$qa/APK-METADATA.txt"
+          grep -Fq "package: name='$PACKAGE'" "$qa/APK-METADATA.txt"
+          grep -Fq "arm64-v8a" "$qa/APK-METADATA.txt"
+          grep -Fq "x86_64" "$qa/APK-METADATA.txt"
+          for p in SYSTEM_ALERT_WINDOW NFC READ_EXTERNAL_STORAGE WRITE_EXTERNAL_STORAGE CAMERA RECORD_AUDIO ACCESS_BACKGROUND_LOCATION FOREGROUND_SERVICE_LOCATION; do
+            if grep -Fq "android.permission.$p" "$qa/APK-METADATA.txt"; then echo "Forbidden permission $p"; exit 1; fi
+          done
+          python3 - "$apk" <<'PY'
+          import zipfile,sys
+          with zipfile.ZipFile(sys.argv[1]) as z:
+              assert z.testzip() is None
+              n=z.namelist()
+              assert 'assets/index.android.bundle' in n
+              bundle=z.read('assets/index.android.bundle')
+              assert b'https://afroeat-api-test.vercel.app/api' in bundle
+              assert b'MODE TEST' in bundle or 'MODE TEST'.encode('utf-16-le') in bundle
+              assert any(x.startswith('lib/arm64-v8a/') for x in n)
+              assert any(x.startswith('lib/x86_64/') for x in n)
+          print('PASS zip integrity and both native ABIs, bundled Javascript')
+          PY
+          cd "$qa"
+          sha256sum AfroEat-TEST-601885ce-ARM64-x86_64.apk | tee SHA256SUMS.txt
+          printf 'Exact source: %s\nTree: %s\nEnvironment: preview TEST API only\nAPK signing: ephemeral QA certificate, NOT EAS/Play release key\nNo real accounts/transactions, no store submission\n' "$EXPECTED_COMMIT" "$EXPECTED_TREE" > BUILD-PROOF.txt
+          echo 'PASS QA-signed APK; raw APK remains only in ephemeral runner until encrypted.'
+      - name: Real emulator install, two cold starts, client login form without sign-in
+        id: smoke
+        timeout-minutes: 25
+        run: |
+          set -euo pipefail
+          qa="$RUNNER_TEMP/afroeat-private-qa"
+          apk="$qa/AfroEat-TEST-601885ce-ARM64-x86_64.apk"
+          test -c /dev/kvm
+          sudo chgrp "$(id -gn)" /dev/kvm
+          sudo chmod g+rw /dev/kvm
+          test -r /dev/kvm && test -w /dev/kvm
+          sdk_root="${ANDROID_HOME:?}"
+          sdkmanager_bin="$(find "$sdk_root/cmdline-tools" -type f -path '*/bin/sdkmanager' | sort -Vr | head -1)"
+          test -x "$sdkmanager_bin"
+          avdmanager_bin="${sdkmanager_bin%/*}/avdmanager"
+          "$sdkmanager_bin" --sdk_root="$sdk_root" --install emulator platform-tools "$SYSTEM_IMAGE"
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/afroeat-avds"
+          mkdir -p "$ANDROID_AVD_HOME"
+          "$avdmanager_bin" create avd --force --name afroeat-qa --path "$ANDROID_AVD_HOME/afroeat-qa.avd" --package "$SYSTEM_IMAGE" <<<no
+          adb start-server
+          "$ANDROID_HOME/emulator/emulator" -avd afroeat-qa -port 5554 -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader -feature -Vulkan -memory 2048 >"$RUNNER_TEMP/emulator.log" 2>&1 &
+          emu=$!
+          trap 'kill "$emu" 2>/dev/null || true' EXIT
+          for i in {1..100}; do
+            kill -0 "$emu"
+            if [ "$(timeout 5 adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)" = 1 ]; then break; fi
+            sleep 3
+          done
+          test "$(adb -s emulator-5554 shell getprop sys.boot_completed | tr -d '\r')" = 1
+          adb shell input keyevent 82
+          adb shell wm dismiss-keyguard
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          timeout 120 adb install "$apk" | grep -Fx Success
+          main="$(adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER "$PACKAGE" | tr -d '\r' | tail -1)"
+          [[ "$main" == "$PACKAGE/"* ]]
+          check_screen() {
+            expected="$1"; tries=0
+            while [ "$tries" -lt 18 ]; do
+              tries=$((tries+1))
+              adb shell pidof "$PACKAGE" >/dev/null || break
+              adb shell rm -f /sdcard/afroeat-qa.xml
+              if timeout 12 adb shell uiautomator dump /sdcard/afroeat-qa.xml >/dev/null 2>&1; then
+                adb exec-out cat /sdcard/afroeat-qa.xml >"$RUNNER_TEMP/ui.xml"
+                if python3 - "$RUNNER_TEMP/ui.xml" "$PACKAGE" "$expected" <<'PY'
+          import sys,re,xml.etree.ElementTree as ET,unicodedata
+          path,package,expected=sys.argv[1:]
+          try: nodes=[n for n in ET.parse(path).iter('node') if n.get('package')==package]
+          except (OSError,ET.ParseError): sys.exit(1)
+          text=' '.join(n.get(k,'') for n in nodes for k in ('text','content-desc'))
+          text=''.join(c for c in unicodedata.normalize('NFKD',text.casefold()) if not unicodedata.combining(c))
+          patterns={'roles':[r'choisir un espace|choose an area',r'client|customer',r'restaurant',r'livreur|driver',r'mode test|test mode|aucun paiement reel|no real payment'], 'login':[r'adresse e.?mail|email address|nom@email.com',r'mot de passe|password']}
+          sys.exit(0 if all(re.search(p,text) for p in patterns[expected]) else 1)
+          PY
+                then return 0; fi
+              fi
+              sleep 2
+            done
+            adb shell dumpsys activity exit-info "$PACKAGE" | grep -oE 'reason=[0-9]+ \([A-Z_ ]+\)|subreason=[0-9]+ \([A-Z_ ]+\)' | head -12 || true
+            adb logcat -b crash -d | grep -Eo 'FATAL EXCEPTION|[A-Za-z0-9_.]+(Exception|Error):|Fatal signal [0-9]+' | sort -u | head -16 || true
+            return 1
+          }
+          for i in 1 2; do
+            adb shell am force-stop "$PACKAGE"
+            adb logcat -b all -c
+            adb shell am start -W -n "$main" | tee "$RUNNER_TEMP/start.log"
+            grep -Fq 'Status: ok' "$RUNNER_TEMP/start.log"
+            check_screen roles
+            echo "PASS cold start $i with usable role selector"
+          done
+          adb shell am start -W -a android.intent.action.VIEW -d 'afroeat://auth/login?role=client' -n "$main" | tee "$RUNNER_TEMP/route.log"
+          grep -Fq 'Status: ok' "$RUNNER_TEMP/route.log"
+          check_screen login
+          echo 'PASS client login form, no credentials submitted.'
+          curl -fsS --max-time 25 "$EXPO_PUBLIC_API_URL/restaurants/commerce-status" | jq -e '.marketplaceCommerceEnabled == false' >/dev/null
+          echo 'PASS Android API 35 install, two cold starts, real login route; no transactions.' | tee "$qa/EMULATOR-PROOF.txt"
+      - name: Encrypt APK, signature and report with local public transport certificate
+        if: always() && steps.sign.outcome == 'success'
+        id: encrypt
+        env:
+          SMOKE_OUTCOME: ${{ steps.smoke.outcome }}
+        run: |
+          set -euo pipefail
+          umask 077
+          qa="$RUNNER_TEMP/afroeat-private-qa"
+          printf 'Emulator step outcome: %s\n' "$SMOKE_OUTCOME" >> "$qa/BUILD-PROOF.txt"
+          cert="$RUNNER_TEMP/afroeat-transport-cert.pem"
+          cat > "$cert" <<'CERT'
+          -----BEGIN CERTIFICATE-----
+          MIIEOzCCAqOgAwIBAgIUBC4NtDn4AGHqGj83LgSTU//YB/4wDQYJKoZIhvcNAQEL
+          BQAwLTErMCkGA1UEAwwiQWZyb0VhdCBRQSBhcnRpZmFjdCB0cmFuc3BvcnQgb25s
+          eTAeFw0yNjEyMjgyMjA3MjZaFw0yNzAxMDIyMjA3MjZaMC0xKzApBgNVBAMMIkFm
+          cm9FYXQgUUEgYXJ0aWZhY3QgdHJhbnNwb3J0IG9ubHkwggGiMA0GCSqGSIb3DQEB
+          AQUAA4IBjwAwggGKAoIBgQCeQ4aZWMozAB9EGnYlycruT8rTLfHZ91HFTIsNyQrv
+          3YsKTX1CGk/altbJCSLFowad8RnGLCo9tMyYeIi1TrNzpTLTkZxWWCt2GfdCVmxP
+          nu0HOvdnNJds7xUhTuOYv7jK5HXF8tTleT1TfKZ9I9FZwQbPwbi8Dv/Qkl69mpjT
+          4/Wg/FdrjLws/A+FiS3uqu7e5U998XFwVD+Zuvpg0RHqNtoskH97TivW3ixry7og
+          GhvRJSrfiqeCe9yKdAahz2ElOjvqviYfLz3S2krwtoh4rKmX6s8b7c8YMpQvD+If
+          FixB/cpxtGiDI7mjfnrYCrEsrF/IgaucL6HSwgOhkmMMGCpUSpJiygvVyZi4U/8b
+          nButFOrNKjMGj0VYOPupPeZqIPM5ycLti3S0lKjQ2l9rXfgQwe+EvYHvSNlHUlAR
+          5lA5bokGsD4H5d91MlJwV00ON5t/JXCIZyMiin9lzj4zDU3znLvywHHnNIMuv7Tp
+          cZvfyUVkqYrn5SvfF4zXx20CAwEAAaNTMFEwHQYDVR0OBBYEFEkqNtQXt3WSPzvU
+          7H5ylQfIjea0MB8GA1UdIwQYMBaAFEkqNtQXt3WSPzvU7H5ylQfIjea0MA8GA1Ud
+          EwEB/wQFMAMBAf8wDQYJKoZIhvcNAQELBQADggGBAD1U+4DolmULw2dAZ6IzxEL3
+          uO+iELlowaQ9wCgkjYL+oSS7jQULiQyXaOPg6i2yuYP6iy1NgWz5WHCengmY+1Lx
+          /ehTnjDmIXBSXWeqjWyEWt3pCxNBFnJwut5kQxCxe6iPDajoPBjKUtqsW6ThPLpz
+          9X0xUhFkCw14E5e61TuyrtiGwjf7pIW/5oSXMboYCCrM64hImoi4hMahzm3PxeO+
+          B0uHOFeBJkjsig5GSKJnCg9CXvLeQqQUqUUmVVCSNyWFoO7KUsqAdn1P/RA433ou
+          wksQ4bqodhGTwoXkqgvA47bie/7d6//yx557bORDojXCnH1VGjFVbkDv9WZAeyqS
+          bZbdK4cmr4WpCLzy+uLNv+q7b4Zj9yJHbblw/uULMPj5llNfVT5vfqIWRoT7YKcs
+          B7EB1KMkAdzugYfO6DyUc9PfOZ+6Dx/Jnzb5XjmCHCWjbfV5rAq9Qsopr/Ki3Mab
+          ++OYbm8AYG+z4Yxv5P40yytmKjEdK1oTm84pLXwBOw==
+          -----END CERTIFICATE-----
+          CERT
+          openssl x509 -in "$cert" -noout -fingerprint -sha256
+          publish="$RUNNER_TEMP/afroeat-encrypted-output"
+          mkdir -p "$publish"
+          (cd "$qa" && zip -q -0 "$RUNNER_TEMP/afroeat-qa-plain.zip" ./*.apk ./*.txt)
+          openssl cms -encrypt -binary -aes-256-gcm -in "$RUNNER_TEMP/afroeat-qa-plain.zip" \
+            -outform DER -out "$publish/AfroEat-TEST-601885ce.cms" "$cert"
+          rm -f "$RUNNER_TEMP/afroeat-qa-plain.zip"
+          rm -rf "$qa"
+          cd "$publish"
+          sha256sum AfroEat-TEST-601885ce.cms | tee ENCRYPTED-SHA256SUMS.txt
+          test -s AfroEat-TEST-601885ce.cms
+          echo 'PASS only encrypted CMS and encrypted checksum will be uploaded.'
+      - name: Upload encrypted artifact only, retention one day
+        if: always() && steps.encrypt.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: afroeat-android-TEST-encrypted-601885ce
+          path: |
+            ${{ runner.temp }}/afroeat-encrypted-output/AfroEat-TEST-601885ce.cms
+            ${{ runner.temp }}/afroeat-encrypted-output/ENCRYPTED-SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
