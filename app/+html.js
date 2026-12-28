@@ -60,6 +60,10 @@ export default function Root({ children }) {
         <meta name="twitter:description" content="Restaurants, épiceries et commerces africains près de chez vous." />
         <meta name="twitter:image" content={`${SITE_URL}/og-image.jpg`} />
 
+        <link rel="manifest" href="/manifest.webmanifest" />
+        <meta name="apple-mobile-web-app-capable" content="yes" />
+        <meta name="apple-mobile-web-app-title" content="AfroEat" />
+        <meta name="apple-mobile-web-app-status-bar-style" content="default" />
         <link rel="apple-touch-icon" href="/icon-512.png" />
         <link rel="preconnect" href="https://images.unsplash.com" crossOrigin="anonymous" />
 
