@@ -44,6 +44,7 @@ function fixture({origin=APP,multi=false}={}) {
   if(path==='/users/me') return json({user:state.profileOverride||(bearer===fakeAdmin?{...viewer,role:'admin'}:viewer)});
   if(path==='/orders') return json({items:[],token:bearer,nested:{authorization:bearer,echo:'hidden '+bearer}});
   if(path==='/admin/dashboard'&&bearer!==fakeAdmin) return json({message:'private'},403);
+  if(state.activationError&&path==='/admin/restaurants/'+id+'/activate-commercial')return json({code:state.activationError,message:'private '+fakeAdmin},409);
   return json({success:true});
  }});
  async function fetcher(relative,opts={}) {
@@ -411,4 +412,24 @@ test('logout waits for a late MFA response before revoking the admin session',as
  while(!f.calls.some(call=>call.path==='/users/login/2fa')) await new Promise(resolve=>setImmediate(resolve));
  const closing=f.transport.logout();release();await attempt;assert.equal(await closing,true);
  assert.ok(f.revoked.has(fakeAdmin));assert.equal(f.jar.has(CHALLENGE),false);assert.equal(await f.transport.hydrate(),null);
+});
+
+test('commercial activation route only on dedicated admin host, MFA session and CSRF; no generic route',async()=>{
+ const path='/admin/restaurants/'+id+'/activate-commercial';
+ const body={confirm:'ACTIVATE_COMMERCIAL',code:'654321'};
+ const pub=fixture();
+ assert.equal((await pub.raw({method:'POST',route:path,body})).status,404);assert.equal(pub.calls.length,0);
+ const adm=fixture({origin:ADMIN});
+ assert.equal((await adm.raw({method:'POST',route:path,body})).status,401);assert.equal(adm.calls.length,0);
+ const challenge=await adm.transport.request('POST','/users/login',{body:{role:'admin',email:'fixture@example.invalid',password:'fixture-pass'}});
+ assert.equal(challenge.requires2FA,true);
+ assert.equal((await adm.raw({method:'POST',route:path,body})).status,401);
+ const verified=await adm.transport.request('POST','/users/login/2fa',{body:{challengeToken:challenge.challengeToken,code:'123456'}});
+ const before=adm.calls.length;
+ assert.equal((await adm.raw({method:'POST',route:path,body,headers:{'X-Afroeat-Session':'1'}})).status,403);assert.equal(adm.calls.length,before);
+ const result=await adm.transport.request('POST',path,{body,token:verified.token});
+ assert.equal(result.success,true);assert.equal(adm.calls.at(-1).path,path);assert.equal(adm.calls.at(-1).bearer,fakeAdmin);assert.deepEqual(adm.calls.at(-1).body,body);
+ adm.state.activationError='ACTIVATION_HISTORY_REVIEW_REQUIRED';
+ await assert.rejects(adm.transport.request('POST',path,{body,token:verified.token}), e=>e.status===409&&e.code==='ACTIVATION_HISTORY_REVIEW_REQUIRED'&&!String(e.message).includes(fakeAdmin));
+ assert.equal((await adm.raw({method:'POST',route:'/admin/restaurants/'+id+'/arbitrary',body})).status,404);
 });

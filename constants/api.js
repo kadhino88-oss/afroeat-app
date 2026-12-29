@@ -252,6 +252,7 @@ export const API_ENDPOINTS = {
     restaurants:      '/admin/restaurants',
     restaurantById:   (id) => `/admin/restaurants/${safePathParam(id)}`,
     restaurantStatus: (id) => `/admin/restaurants/${safePathParam(id)}/status`,
+    restaurantCommercialActivation: (id) => `/admin/restaurants/${safePathParam(id)}/activate-commercial`,
     drivers:          '/admin/drivers',
     driverById:       (id) => `/admin/drivers/${safePathParam(id)}`,
     driverStatus:     (id) => `/admin/drivers/${safePathParam(id)}/status`,

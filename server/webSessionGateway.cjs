@@ -46,6 +46,7 @@ for (const path of ['/admin/(dashboard|ops|users|restaurants|drivers|orders|part
 for (const path of ['/admin/users/'+ID+'/(status|verification)','/admin/partner-applications/'+ID,
   '/admin/restaurants/'+ID+'/status','/admin/drivers/'+ID+'/status']) add('PUT',path,'admin');
 for (const path of ['/admin/(errors/'+ID+'/resolve|promo-codes/'+ID+'|verification/'+ID+'|reviews/'+ID+')','/support/tickets/'+ID]) add('PATCH',path,'admin');
+add('POST','/admin/restaurants/'+ID+'/activate-commercial','admin');
 for (const path of ['/admin/verification/requests','/admin/verification/requests/revoke','/admin/(2fa/(setup|enable|disable)|promo-codes|cash-ledger/(restaurant|driver)/'+ID+'/settle)',
   '/payments/(refund|connect/reconcile/'+ID+'|connect/reconciliation/'+ID+'/resolve)']) add('POST',path,'admin');
 add('DELETE','/orders/'+ID,'admin');
@@ -183,6 +184,7 @@ const parseJson = async (stream,limit) => {
 };
 const ERROR_CODES = new Set(['CODE_INVALID','CHALLENGE_EXPIRED','ADMIN_2FA_REQUIRED','ACCOUNT_BLOCKED',
   'ORDER_INTENT_IN_FLIGHT','COMMERCE_PAUSED','MARKETPLACE_COMMERCE_DISABLED','INVALID_CREDENTIALS','ACCOUNT_HAS_ACTIVE_ORDERS','ADMIN_ORIGIN_REQUIRED','INVITE_INVALID','INVITE_EXPIRED','INVITE_USED']);
+const ACTIVATION_CODES = new Set(['COMMERCIAL_ACTIVATION_CLOSED','ACTIVATION_DATABASE_NOT_READY','ACTIVATION_ORDER_SAFETY_NOT_READY','ACTIVATION_RESTAURANT_NOT_READY','ACTIVATION_RATES_NOT_READY','ACTIVATION_RECORD_INVALID','ACTIVATION_MENU_NOT_READY','ACTIVATION_SETTLEMENT_NOT_READY','ACTIVATION_HISTORY_REVIEW_REQUIRED','ACTIVATION_CHANGED','ACTIVATION_ADMIN_REQUIRED','ACTIVATION_TEMPORARILY_UNAVAILABLE','INVALID_ACTIVATION_REQUEST']);
 const CARD_CODES = new Set(['CARD_CUSTOMER_UNVERIFIED','CARD_CUSTOMER_RELINK_REQUIRED','CARD_SETUP_UNAVAILABLE','CARD_CONSENT_REQUIRED','STRIPE_NOT_CONFIGURED']);
 function createGateway({config, fetchUpstream=fetch}) {
  return async function gateway(request) {
@@ -273,7 +275,8 @@ function createGateway({config, fetchUpstream=fetch}) {
     if(!upstream.ok) {
       const status=[400,401,403,404,409,410,413,422,429].includes(upstream.status)?upstream.status:503;
       const cardRoute=/^\/payments\/(?:cards(?:\/|$)|checkout$|create-payment-intent$)/.test(path);
-      const code=(ERROR_CODES.has(data?.code)||(cardRoute&&CARD_CODES.has(data?.code)))?data.code:'BFF_UPSTREAM_REJECTED';
+      const activationRoute=method==='POST'&&/^\/admin\/restaurants\/[a-fA-F0-9]{24}\/activate-commercial$/.test(path);
+      const code=(ERROR_CODES.has(data?.code)||(cardRoute&&CARD_CODES.has(data?.code))||(activationRoute&&ACTIVATION_CODES.has(data?.code)))?data.code:'BFF_UPSTREAM_REJECTED';
       // Don't expose upstream error messages, payloads, diagnostic headers or tokens.
       const clear=(status===401&&needsSession&&!['/users/me/password'].includes(path)) || (code==='CHALLENGE_EXPIRED');
       return fail(status,code,clear?[expire(SESSION),expire(CHALLENGE),expire(CSRF)]:[]);

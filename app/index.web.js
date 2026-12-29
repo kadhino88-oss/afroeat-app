@@ -656,6 +656,7 @@ export default function WebDiscoveryHome() {
             {showPartnerAcquisition ? <Link href="/partner-apply" style={styles.footerLink}>Devenir partenaire</Link> : null}
             <Link href="/legal/privacy" style={styles.footerLink}>Confidentialité</Link>
             <Link href="/legal/terms" style={styles.footerLink}>Conditions</Link>
+            <Link href="/legal/support" style={styles.footerLink}>Assistance</Link>
           </View>
           <Text style={styles.footerCopy}>© {new Date().getFullYear()} AFROEAT</Text>
         </View>

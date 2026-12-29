@@ -1,13 +1,13 @@
 import React from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { router } from 'expo-router';
+import { Link, router } from 'expo-router';
 import PageHead from './PageHead';
 
 import { Brand, BrandFonts } from '../constants/brand';
 
 const CONTACT_EMAIL = process.env.EXPO_PUBLIC_CONTACT_EMAIL || '';
 
-export default function LegalPage({ title, updated, sections }) {
+export default function LegalPage({ title, updated, sections, contactEmail = CONTACT_EMAIL, showSupportLink = true }) {
   return (
     <ScrollView style={styles.page} contentContainerStyle={styles.content}>
       <PageHead title={`${title} | AfroEat`} description={`${title} de la plateforme AfroEat.`} />
@@ -32,10 +32,13 @@ export default function LegalPage({ title, updated, sections }) {
       <View style={styles.section}>
         <Text style={styles.heading}>Contact</Text>
         <Text style={styles.paragraph}>
-          {CONTACT_EMAIL
-            ? `Pour toute question : ${CONTACT_EMAIL}.`
-            : "Pour toute question, utilise la page Aide de l'application."}
+          {contactEmail
+            ? `Pour toute question : ${contactEmail}.`
+            : "Pour toute question, consulte notre assistance publique."}
         </Text>
+        {showSupportLink ? (
+          <Link href="/legal/support" style={styles.supportLink}>Assistance publique</Link>
+        ) : null}
       </View>
     </ScrollView>
   );
@@ -50,4 +53,5 @@ const styles = StyleSheet.create({
   section: { marginBottom: 20 },
   heading: { fontFamily: BrandFonts.displaySemi, fontSize: 19, color: Brand.primary, marginBottom: 8 },
   paragraph: { color: Brand.foreground, fontSize: 15, lineHeight: 23, marginBottom: 8 },
+  supportLink: { color: Brand.primary, fontSize: 15, lineHeight: 23, textDecorationLine: 'underline' },
 });
