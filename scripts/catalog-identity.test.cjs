@@ -39,7 +39,7 @@ test('Accueil et Explorer privilégient le catalogue, la vitrine publique évite
   const explore = fs.readFileSync('app/(tabs)/explore.js', 'utf8');
   const landing = fs.readFileSync('app/index.web.js', 'utf8');
   assert.equal((home.match(/mergeCatalogPlaces\(partners, publicPlaces\)/g) || []).length, 2);
-  assert.match(explore, /mergeCatalogPlaces\(categoryRestaurants \?\? restaurants, publicPlaces\)/);
+  assert.match(explore, /mergeCatalogPlaces\(restaurants, publicPlaces\)/);
   assert.match(landing, /places:\s*uniqueDirectoryPlaces\(places\)/);
 });
 
