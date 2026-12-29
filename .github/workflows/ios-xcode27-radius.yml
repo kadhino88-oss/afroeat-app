@@ -1,0 +1,149 @@
+name: AfroEat iOS xcode-27 exact source navigation QA
+on:
+  push:
+    branches: [qa/ios-xcode27-radius-20261229]
+    paths: ['.github/workflows/ios-xcode27-radius.yml']
+permissions:
+  contents: read
+concurrency:
+  group: afroeat-ios-xcode27-radius-exact
+  cancel-in-progress: false
+jobs:
+  smoke:
+    runs-on: xcode-27
+    timeout-minutes: 135
+    env:
+      CI: 'true'
+      PYTHONDONTWRITEBYTECODE: '1'
+      EXPO_NO_TELEMETRY: '1'
+      EXPO_NO_DOTENV: '1'
+      EXPO_USE_PRECOMPILED_MODULES: '1'
+      EXPO_PUBLIC_APP_ENV: preview
+      EXPO_PUBLIC_API_URL: https://afroeat-api-test.vercel.app/api
+      EXPO_PUBLIC_ENABLE_APPLE_PAY: 'false'
+      EXPO_PUBLIC_ENABLE_GOOGLE_PAY: 'false'
+      EXPECTED_COMMIT: b24d3c474e53f92149394dc8918310b47faf4803
+      EXPECTED_TREE: 164c9c67e6133e770d754d61115172349e7c11f3
+      HARNESS_COMMIT: 8d23200acc3f49e5aee6c67242c2cf82d147662d
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          path: wrapper
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: b24d3c474e53f92149394dc8918310b47faf4803
+          persist-credentials: false
+          path: source
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 8d23200acc3f49e5aee6c67242c2cf82d147662d
+          persist-credentials: false
+          path: prior-harness
+          sparse-checkout: scripts/ios
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '22'
+      - name: Exact source, independent runner and test API
+        working-directory: source
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_COMMIT"
+          test "$(git rev-parse HEAD^{tree})" = "$EXPECTED_TREE"
+          test -z "$(git status --porcelain)"
+          test ! -e ios
+          test "$(git -C ../prior-harness rev-parse HEAD)" = "$HARNESS_COMMIT"
+          test "$RUNNER_ARCH" = ARM64 && test "$(uname -m)" = arm64
+          xcodebuild -version
+          xcodebuild -version | awk '/^Xcode / {split($2,v,".");ok=(v[1]==27)} END {exit !ok}'
+          test "$EXPO_PUBLIC_APP_ENV" = preview
+          test "$EXPO_PUBLIC_API_URL" = https://afroeat-api-test.vercel.app/api
+          test -z "${EXPO_TOKEN:-}${EAS_BUILD_PROFILE:-}${EXPO_PUBLIC_STRIPE_KEY:-}${APPLE_TEAM_ID:-}${APPLE_ID:-}"
+          curl -fsS --max-time 25 "$EXPO_PUBLIC_API_URL/restaurants/commerce-status" | jq -e '.marketplaceCommerceEnabled == false' >/dev/null
+          echo "PASS EXACT_SOURCE $EXPECTED_COMMIT $EXPECTED_TREE"
+      - name: Verify iOS27.0 runtime and boot fresh iPhone 17
+        timeout-minutes: 10
+        run: |
+          set -euo pipefail
+          xcrun simctl list runtimes -j > "$RUNNER_TEMP/qa-runtimes.json"
+          runtime=$(jq -er '[.runtimes[]|select(.isAvailable and .version=="27.0" and (.identifier|startswith("com.apple.CoreSimulator.SimRuntime.iOS-")))]|if length==1 then .[0].identifier else error("iOS 27.0 runtime absent or ambiguous") end' "$RUNNER_TEMP/qa-runtimes.json")
+          xcrun simctl list devices available -j > "$RUNNER_TEMP/qa-devices.json"
+          type=$(jq -er --arg runtime "$runtime" '[.devices[$runtime][]|select(.isAvailable and .name=="iPhone 17")]|first|.deviceTypeIdentifier // error("iPhone 17 unavailable")' "$RUNNER_TEMP/qa-devices.json")
+          udid=$(xcrun simctl create "AfroEat Xcode27 QA ${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" "$type" "$runtime")
+          [[ "$udid" =~ ^[A-Fa-f0-9-]{36}$ ]]
+          echo "SIM_ID=$udid" >> "$GITHUB_ENV"
+          xcrun simctl boot "$udid"
+          xcrun simctl bootstatus "$udid" -b
+          ! xcrun simctl get_app_container "$udid" com.bkentreprise.afroeat app >/dev/null 2>&1
+          echo 'PASS fresh iPhone 17 / iOS27.0'
+      - name: Install exact npm lock, test in neutral subprocess and generate test-only iOS
+        working-directory: source
+        timeout-minutes: 15
+        run: |
+          set -euo pipefail
+          npm ci --legacy-peer-deps --no-audit --no-fund
+          env -u EXPO_PUBLIC_APP_ENV -u EXPO_PUBLIC_API_URL node --test --test-concurrency=2 scripts/*.test.cjs scripts/check-locales.cjs
+          test "$EXPO_PUBLIC_APP_ENV" = preview
+          test "$EXPO_PUBLIC_API_URL" = https://afroeat-api-test.vercel.app/api
+          npx expo prebuild --platform ios --no-install
+          node -e 'if (require("./ios/Podfile.properties.json")["ios.useFrameworks"] !== "dynamic") process.exit(1)'
+          test -z "$(git diff --name-only HEAD -- ':!ios')"
+      - name: Pods and isolated XCTest target
+        working-directory: source
+        timeout-minutes: 15
+        run: |
+          set -euo pipefail
+          (cd ios && pod install --no-ansi) > "$RUNNER_TEMP/qa-pods.log" 2>&1 || { tail -35 "$RUNNER_TEMP/qa-pods.log" | cut -c1-240; exit 1; }
+          test ! -e scripts/ios
+          cp -R ../prior-harness/scripts/ios scripts/ios
+          cp ../wrapper/qa/ios-xcode27/AfroEatNavigationUITests.swift scripts/ios/AfroEatNavigationUITests.swift
+          ruby -c scripts/ios/add-qa-target.rb
+          ruby scripts/ios/test-qa-target.rb
+          project=$(find ios -maxdepth 1 -name '*.xcodeproj' -print | head -1)
+          workspace=$(find ios -maxdepth 1 -name '*.xcworkspace' -print | head -1)
+          test -d "$project" && test -d "$workspace"
+          ruby scripts/ios/add-qa-target.rb "$project" scripts/ios/AfroEatNavigationUITests.swift
+          xcodebuild -project "$project" -target AfroEatQA -configuration Release -sdk iphonesimulator -showBuildSettings -json CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO ARCHS=arm64 ONLY_ACTIVE_ARCH=YES GCC_OPTIMIZATION_LEVEL=0 SWIFT_OPTIMIZATION_LEVEL=-Onone > "$RUNNER_TEMP/qa-build-settings.json"
+          node scripts/ios/validate-build-settings.cjs "$RUNNER_TEMP/qa-build-settings.json"
+          xcodebuild -list -json -workspace "$workspace" | jq -e '.workspace.schemes|index("AfroEatQA") != null' >/dev/null
+          echo "QA_WORKSPACE=$workspace" >> "$GITHUB_ENV"
+      - name: Build unsigned isolated Release-config UI test products
+        working-directory: source
+        timeout-minutes: 65
+        run: |
+          set -euo pipefail
+          result="$RUNNER_TEMP/afroeat-ios27"
+          mkdir "$result"
+          curl -fsS --max-time 25 "$EXPO_PUBLIC_API_URL/restaurants/commerce-status" | jq -e '.marketplaceCommerceEnabled == false' >/dev/null
+          xcodebuild -workspace "$QA_WORKSPACE" -scheme AfroEatQA -configuration Release -sdk iphonesimulator -destination "id=$SIM_ID" -derivedDataPath "$result/DerivedData" -jobs 2 -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO ARCHS=arm64 ONLY_ACTIVE_ARCH=YES GCC_OPTIMIZATION_LEVEL=0 SWIFT_OPTIMIZATION_LEVEL=-Onone build-for-testing > "$result/build.log" 2>&1 || { grep -E 'error:|BUILD FAILED' "$result/build.log" | tail -35 | cut -c1-300; exit 1; }
+          product="$result/DerivedData/Build/Products/Release-iphonesimulator"
+          test "$(lipo -archs "$product/AfroEatQA-Runner.app/PlugIns/AfroEatQA.xctest/AfroEatQA")" = arm64
+          app_path=$(python3 -c 'import pathlib,plistlib,sys; root=pathlib.Path(sys.argv[1]); found=[p for p in root.glob("*.app") if (p/"Info.plist").is_file() and plistlib.loads((p/"Info.plist").read_bytes()).get("CFBundleIdentifier")=="com.bkentreprise.afroeat"]; assert len(found)==1; p=found[0]; n=plistlib.loads((p/"Info.plist").read_bytes())["CFBundleExecutable"]; assert pathlib.Path(n).name==n; print(p/n)' "$product")
+          test "$(lipo -archs "$app_path")" = arm64
+          manifest=$(python3 -c 'import pathlib,sys;p=list(pathlib.Path(sys.argv[1]).glob("*.xctestrun")); assert len(p)==1; print(p[0])' "$result/DerivedData/Build/Products")
+          test -s "$manifest"
+          echo "QA_XCTESTRUN=$manifest" >> "$GITHUB_ENV"
+          echo 'PASS exact ARM64 simulator compilation (not a distribution build)'
+      - name: Test two launches, cart, Explore and radius with no sign-in
+        working-directory: source
+        timeout-minutes: 10
+        run: |
+          set -euo pipefail
+          result="$RUNNER_TEMP/afroeat-ios27"
+          curl -fsS --max-time 25 "$EXPO_PUBLIC_API_URL/restaurants/commerce-status" | jq -e '.marketplaceCommerceEnabled == false' >/dev/null
+          status=0
+          xcodebuild -xctestrun "$QA_XCTESTRUN" -destination "id=$SIM_ID" -resultBundlePath "$result/navigation.xcresult" -parallel-testing-enabled NO -only-testing:AfroEatQA/AfroEatNavigationUITests/testColdStartsCartAndExplore test-without-building > "$result/test.log" 2>&1 || status=$?
+          xcrun xcresulttool get test-results summary --path "$result/navigation.xcresult" > "$result/summary.json"
+          jq '{result,totalTestCount,passedTests,failedTests,skippedTests}' "$result/summary.json"
+          test "$status" -eq 0
+          jq -e '.totalTestCount==1 and .passedTests==1 and .failedTests==0 and .skippedTests==0' "$result/summary.json" >/dev/null
+          echo 'PASS cold launches, empty cart, Explore search and actual 5/50km selections; no sign-in or transactions'
+      - name: Destroy dedicated simulator
+        if: always()
+        run: |
+          set -euo pipefail
+          if [[ "${SIM_ID:-}" =~ ^[A-Fa-f0-9-]{36}$ ]]; then
+            xcrun simctl shutdown "$SIM_ID" || true
+            xcrun simctl delete "$SIM_ID" || true
+          fi
