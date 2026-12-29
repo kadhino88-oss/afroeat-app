@@ -1,6 +1,6 @@
 import React from 'react';
-import { Stack, Redirect } from 'expo-router';
-import { View, ActivityIndicator, StyleSheet } from 'react-native';
+import { Stack, Redirect, usePathname, useGlobalSearchParams } from 'expo-router';
+import { View, ActivityIndicator, StyleSheet, Platform } from 'react-native';
 import { useAuth } from '../../context/AuthContext';
 import roleWorkspace from '../../services/roleWorkspace.cjs';
 
@@ -29,6 +29,12 @@ import roleWorkspace from '../../services/roleWorkspace.cjs';
 
 export default function ProfileLayout() {
   const auth = useAuth() || {};
+  const pathname = usePathname();
+  const params = useGlobalSearchParams();
+  // The profile parent guards before its child renders. Keep only this fixed
+  // Hosted card return intent; do not accept arbitrary routes or query arrays.
+  const webCardReturn = Platform.OS === 'web' && pathname === '/profile/payment' &&
+    ['success', 'cancel'].includes(params?.cardSetup) ? params.cardSetup : null;
 
   const loading = Boolean(auth.loading);
   const isAuthenticated = Boolean(auth.isAuthenticated);
@@ -42,7 +48,9 @@ export default function ProfileLayout() {
   }
 
   if (!isAuthenticated) {
-    return <Redirect href="/auth/role" />;
+    return <Redirect href={webCardReturn
+      ? { pathname: '/auth/login', params: { role: 'client', intent: 'saved-card-return', cardSetup: webCardReturn } }
+      : '/auth/role'} />;
   }
 
   const roleRedirect = roleWorkspace.accountRedirect(auth,{guestAllowed:false});

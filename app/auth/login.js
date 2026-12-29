@@ -182,7 +182,7 @@ const getRegisterRouteByRole = (role) => {
   return '/auth/register-client';
 };
 
-const getRedirectRouteByUser = (user, resumeCheckout = false) => {
+const getRedirectRouteByUser = (user, resumeCheckout = false, cardReturn = null) => {
   const safeRole = normalizeRole(user?.role);
   const safeStatus = normalizeAccountStatus(
     user?.accountStatus || user?.status || user?.approvalStatus,
@@ -205,6 +205,9 @@ const getRedirectRouteByUser = (user, resumeCheckout = false) => {
     return '/admin';
   }
 
+  if (user?.role === 'client' && safeStatus === 'active' && ['success', 'cancel'].includes(cardReturn)) {
+    return { pathname: '/profile/payment', params: { cardSetup: cardReturn } };
+  }
   return resumeCheckout && safeRole === 'client' && safeStatus === 'active' ? '/checkout' : '/explore';
 };
 
@@ -230,6 +233,9 @@ export default function LoginScreen() {
   const currentRole = useMemo(() => normalizeRole(requestedRole), [requestedRole]);
   const roleConfig = ROLE_CONFIG[currentRole] || ROLE_CONFIG.client;
   const resumeCheckout = params?.intent === 'checkout' && currentRole === 'client';
+  const cardReturn = Platform.OS === 'web' && params?.role === 'client' &&
+    params?.intent === 'saved-card-return' && ['success', 'cancel'].includes(params?.cardSetup)
+    ? params.cardSetup : null;
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -240,11 +246,11 @@ export default function LoginScreen() {
 
   const redirectHref = useMemo(() => {
     if (!loading && isAuthenticated && user?._id) {
-      return getRedirectRouteByUser(user, resumeCheckout);
+      return getRedirectRouteByUser(user, resumeCheckout, cardReturn);
     }
 
     return null;
-  }, [loading, isAuthenticated, user, resumeCheckout]);
+  }, [loading, isAuthenticated, user, resumeCheckout, cardReturn]);
 
   const handleBack = useCallback(() => {
     if (router.canGoBack()) {
@@ -324,7 +330,7 @@ export default function LoginScreen() {
         throw new Error(t('auth.login.sessionSaveFailed'));
       }
 
-      router.replace(getRedirectRouteByUser(safeUser, resumeCheckout));
+      router.replace(getRedirectRouteByUser(safeUser, resumeCheckout, cardReturn));
     } catch (error) {
       console.log('Erreur login :');
 
@@ -335,7 +341,7 @@ export default function LoginScreen() {
     } finally {
       setSubmitting(false);
     }
-  }, [email, password, currentRole, login, setSelectedRole, submitting, t, resumeCheckout]);
+  }, [email, password, currentRole, login, setSelectedRole, submitting, t, resumeCheckout, cardReturn]);
 
   const handleGoToRegister = useCallback(async () => {
     try {

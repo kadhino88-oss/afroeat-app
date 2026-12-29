@@ -34,6 +34,16 @@ export default function ProfilePaymentScreen() {
   const { t } = useTranslation();
   const params = useLocalSearchParams();
   const fromSignup = params?.fromSignup === 'true';
+  // Only the two fixed hints emitted by our Hosted Checkout return URLs.
+  // Neither is a proof of payment method creation, account identity or authentication.
+  const webCardReturn = Platform.OS === 'web' &&
+    ['success', 'cancel'].includes(params?.cardSetup) ? params.cardSetup : null;
+  const [returnNoticeDismissed, setReturnNoticeDismissed] = useState(false);
+  const dismissReturnNotice = useCallback(() => {
+    if (!webCardReturn) return;
+    setReturnNoticeDismissed(true);
+    router.setParams({ cardSetup: '' });
+  }, [webCardReturn]);
   const auth = useAuth() || {};
   const token = auth.token || null;
   const role = auth.role || auth.user?.role || 'client';
@@ -54,7 +64,7 @@ export default function ProfilePaymentScreen() {
   const [cardSetupStatus, setCardSetupStatus] = useState('loading');
   // Retour de Stripe Checkout (web) : message affiché dès le premier rendu.
   const [errorMessage, setErrorMessage] = useState(() =>
-    params?.cardSetup === 'cancel' ? t('profile.payment.setupCancelled') : ''
+    Platform.OS !== 'web' && params?.cardSetup === 'cancel' ? t('profile.payment.setupCancelled') : ''
   );
   const [successMessage, setSuccessMessage] = useState('');
   // Le paramètre de retour est une indication d'interface, pas une preuve de carte enregistrée.
@@ -133,6 +143,7 @@ export default function ProfilePaymentScreen() {
     if (!token || savingCard || !consentAccepted || !canAddSavedCard(cardSetupStatus)) return;
 
     if (Platform.OS === 'web') {
+      dismissReturnNotice();
       // Web : page hébergée par Stripe (Checkout, mode setup). Aucun numéro de carte ici.
       setSavingCard(true);
       setErrorMessage('');
@@ -249,6 +260,7 @@ export default function ProfilePaymentScreen() {
     }
   }, [
     addCardWithHostedPage,
+    dismissReturnNotice,
     token,
     savingCard,
     consentAccepted,
@@ -264,6 +276,7 @@ export default function ProfilePaymentScreen() {
   const handleSetDefault = useCallback(async (card) => {
     if (!token || !card?.id || busyCardId) return;
 
+    dismissReturnNotice();
     setBusyCardId(card.id);
     setErrorMessage('');
     setSuccessMessage('');
@@ -288,11 +301,12 @@ export default function ProfilePaymentScreen() {
     } finally {
       setBusyCardId(null);
     }
-  }, [token, busyCardId, t]);
+  }, [token, busyCardId, t, dismissReturnNotice]);
 
   const handleRemoveCard = useCallback(async (card) => {
     if (!token || !card?.id || busyCardId) return;
 
+    dismissReturnNotice();
     setBusyCardId(card.id);
     setErrorMessage('');
     setSuccessMessage('');
@@ -315,7 +329,7 @@ export default function ProfilePaymentScreen() {
     } finally {
       setBusyCardId(null);
     }
-  }, [token, busyCardId, defaultPaymentMethod, loadCards, t]);
+  }, [token, busyCardId, defaultPaymentMethod, loadCards, t, dismissReturnNotice]);
 
   const confirmRemoveCard = useCallback((card) => {
     const remove = () => handleRemoveCard(card);
@@ -576,7 +590,18 @@ export default function ProfilePaymentScreen() {
             <Text style={styles.errorText}>{errorMessage}</Text>
           </View>
         ) : null}
-        {params?.cardSetup === 'success' && !successMessage && !loadingCards ? (
+        {webCardReturn && !returnNoticeDismissed ? (
+          <View accessibilityRole="status" style={styles.notice}>
+            <View style={styles.noticeCopy}>
+              <Text style={styles.noticeText}>{t(webCardReturn === 'cancel'
+                ? 'profile.payment.setupCancelled' : 'profile.payment.setupReturnStatus')}</Text>
+              <Pressable accessibilityRole="button" onPress={dismissReturnNotice} style={styles.secondaryAction}>
+                <Text style={styles.secondaryActionText}>{t('auth.validation.ok')}</Text>
+              </Pressable>
+            </View>
+          </View>
+        ) : null}
+        {Platform.OS !== 'web' && params?.cardSetup === 'success' && !successMessage && !loadingCards ? (
           <View accessibilityRole="status" style={styles.messageBoxSuccess}>
             <Text style={styles.successText}>{t('profile.payment.setupReturnStatus')}</Text>
           </View>
