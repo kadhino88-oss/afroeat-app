@@ -1,69 +1,68 @@
-name: Construire l'appli mobile (EAS)
-
-# Bouton manuel (onglet « Actions » → « Run workflow »).
-# Lance une construction sur les serveurs Expo (EAS) et rend la main tout de suite :
-# le lien de suivi apparaît dans le journal et sur https://expo.dev.
-# Secret requis : EXPO_TOKEN (jeton créé sur expo.dev → Settings → Access tokens).
-# Variables d'environnement de l'appli (EXPO_PUBLIC_API_URL, EXPO_PUBLIC_STRIPE_KEY…) :
-# à définir sur expo.dev → projet → Environment variables (environnement « preview » / « production »).
+name: AfroEat exact signed production APK (manual candidate, no submit)
 on:
   workflow_dispatch:
     inputs:
       platform:
-        description: "Plateforme (iOS demande d'abord la connexion au compte Apple, voir docs/PUBLICATION_MAGASINS.md)"
         type: choice
         options: [android, ios, all]
         default: android
       profile:
-        description: "Profil de construction"
         type: choice
         options: [preview, production]
-        default: preview
+        default: production
       submit:
-        description: "Envoyer automatiquement au magasin après la construction (profil production uniquement)"
         type: boolean
         default: false
-
 permissions:
   contents: read
-
+concurrency:
+  group: afroeat-eas-prod-apk-db3ead1f
+  cancel-in-progress: false
 jobs:
-  eas-build:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
+  production-apk:
+    if: github.ref == 'refs/heads/recette/android-prod-apk-db3ead1f-20261229' && inputs.platform == 'android' && inputs.profile == 'production' && !inputs.submit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      CI: 'true'
+      EXPO_NO_TELEMETRY: '1'
+      EXPO_NO_DOTENV: '1'
+      NPM_CONFIG_LEGACY_PEER_DEPS: 'true'
     steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-      - name: Vérifier le secret
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '22'
+      - name: Verify exact source and build-only differences
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = db3ead1fcf066db360c0e19d96e2f93920965b70
+          test "$(git rev-parse HEAD^^{tree})" = 04982d926613dd174f44011489708bd1817f3182
+          test -z "$(git status --porcelain)"
+          test "$(git diff --name-only HEAD^ HEAD | sort)" = "$(printf '%s\n' .github/workflows/eas-build.yml eas.json package.json scripts/check-eas-prod-apk-config.cjs scripts/eas-prod-apk.test.cjs scripts/eas-production-apk-guard.cjs vercel.json | sort)"
+          curl -fsS --max-time 25 https://afroeat-api-staging.vercel.app/api/restaurants/commerce-status | jq -e '.marketplaceCommerceEnabled == false and .marketplaceTestCommerceEnabled == false and .orderSafetyReady == true' >/dev/null
+          npm ci --legacy-peer-deps --no-audit --no-fund
+          # Existing source suite expects AAB + optional store submission; preserve it on the exact source.
+          source_check="$(mktemp -d "$RUNNER_TEMP/afroeat-source.XXXXXX")"
+          git archive HEAD^ | tar -x -C "$source_check"
+          ln -s "$PWD/node_modules" "$source_check/node_modules"
+          (cd "$source_check" && node --test scripts/*.test.cjs scripts/check-locales.cjs)
+          node --test scripts/eas-prod-apk.test.cjs
+      - name: Validate EAS resolved production config (no values logged)
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: |
-          if [ -z "$EXPO_TOKEN" ]; then
-            echo "::error::Le secret EXPO_TOKEN est absent (expo.dev → Settings → Access tokens)."
-            exit 1
-          fi
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: npm
-      - name: Setup EAS
-        uses: expo/expo-github-action@v9
-        with:
-          eas-version: latest
-          token: ${{ secrets.EXPO_TOKEN }}
-      - name: Install dependencies
-        run: npm ci --legacy-peer-deps
-      - name: Lancer la construction
+          set -euo pipefail
+          test -n "$EXPO_TOKEN"
+          npm exec --yes --package eas-cli@28.5.0 -- eas config -p android -e production --json --non-interactive 2>/dev/null | node scripts/check-eas-prod-apk-config.cjs
+      - name: Start approved exact remote-signed APK without credential changes or submit
         env:
-          NPM_CONFIG_LEGACY_PEER_DEPS: "true"
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: |
-          SUBMIT=""
-          if [ "${{ inputs.submit }}" = "true" ]; then
-            if [ "${{ inputs.profile }}" != "production" ]; then
-              echo "::error::L'envoi au magasin n'est possible qu'avec le profil production."
-              exit 1
-            fi
-            SUBMIT="--auto-submit"
-          fi
-          eas build --platform ${{ inputs.platform }} --profile ${{ inputs.profile }} --non-interactive --no-wait $SUBMIT
+          set -euo pipefail
+          test -n "$EXPO_TOKEN"
+          test -z "$(git status --porcelain)"
+          npm exec --yes --package eas-cli@28.5.0 -- eas build --platform android --profile production --non-interactive --freeze-credentials --no-wait --json --message 'AfroEat exact db3ead1f production APK, no submission' 2>/dev/null | node -e 'let o=JSON.parse(require("fs").readFileSync(0,"utf8"));let x=Array.isArray(o)?o[0]:o;if(!x?.id||! /^[0-9a-f-]{36}$/i.test(x.id))process.exit(1);console.log("EAS_BUILD_ID="+x.id)'
