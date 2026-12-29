@@ -1,0 +1,40 @@
+name: AfroEat guest public support release test (no deploy)
+on:
+  push:
+    branches: [qa/public-store-support-20261229]
+permissions:
+  contents: read
+jobs:
+  guest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install exact project dependencies
+        run: npm ci --legacy-peer-deps
+      - name: Targeted legal and private-ticket regression
+        run: node --test scripts/legal-pages.test.cjs
+      - name: Static Web export
+        env:
+          EXPO_NO_TELEMETRY: '1'
+          CI: '1'
+          EXPO_PUBLIC_APP_ENV: preview
+          EXPO_PUBLIC_API_URL: https://afroeat-api-test.vercel.app/api
+        run: |
+          npx --no-install expo export -p web
+          node scripts/prepare-web-dist.cjs dist
+          cp "dist/+not-found.html" dist/404.html
+          sha256sum dist/legal/support.html dist/legal/privacy.html dist/index.html dist/profile/help.html
+      - name: Install Playwright WebKit locally
+        run: |
+          TEST_DIR="$RUNNER_TEMP/afroeat-support-webkit"
+          mkdir -p "$TEST_DIR"
+          cd "$TEST_DIR"
+          npm install --no-audit --no-fund --ignore-scripts playwright@1.62.1
+          npx playwright install --with-deps webkit
+      - name: Public support in a fresh guest browser, external requests blocked
+        run: |
+          export NODE_PATH="$RUNNER_TEMP/afroeat-support-webkit/node_modules"
+          node scripts/qa-public-support.cjs
