@@ -1,0 +1,25 @@
+name: AfroEat WebKit mobile public smoke (no deploy)
+on:
+  push:
+    branches: [qa/webkit-mobile-20261229]
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install only Playwright official WebKit
+        run: |
+          export TEST_DIR="$RUNNER_TEMP/afroeat-webkit"
+          mkdir -p "$TEST_DIR"
+          cd "$TEST_DIR"
+          npm install --no-audit --no-fund --ignore-scripts playwright@1.62.1
+          npx playwright install --with-deps webkit
+      - name: Run exact live fingerprint and safe public navigation
+        run: |
+          export NODE_PATH="$RUNNER_TEMP/afroeat-webkit/node_modules"
+          node scripts/webkit-live-mobile-qa.cjs
