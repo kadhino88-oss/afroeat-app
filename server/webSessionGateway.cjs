@@ -212,8 +212,14 @@ function createGateway({config, fetchUpstream=fetch}) {
       if(bound) return fail(401,'BFF_CSRF_SESSION',[expire(SESSION),expire(CHALLENGE),expire(CSRF)]);
       const next=rotate('',3600); return response(200,{success:true,csrf:next.value},[next.header]);
     }
-    const rule=rules.find(r=>r.method===method&&r.path.test(path));
+    let rule=rules.find(r=>r.method===method&&r.path.test(path));
     if (!rule || (rule.type==='admin'&&!config.admin)) return fail(404,'BFF_ROUTE');
+    // Existing partner dashboard sends includeUnavailable=true with its session.
+    // Only these exact read modes receive bearer credentials; the API verifies owner/role.
+    if (readOnly && rule.type==='public' && /^\/menu(?:\/restaurant\/[a-fA-F0-9]{24}|\/[a-fA-F0-9]{24})?$/.test(path)) {
+      if (['available','includeUnavailable'].some(key=>url.searchParams.getAll(key).length>1)) return fail(400,'BFF_QUERY');
+      if (url.searchParams.get('includeUnavailable')==='true'||url.searchParams.get('available')==='false') rule={...rule,type:'protected'};
+    }
     const needsSession=['protected','admin'].includes(rule.type);
     if (needsSession && (!session || request.headers.get('x-afroeat-session')!=='1')) return fail(401,'BFF_SESSION');
     if ((!readOnly||needsSession) && (!csrfValid||!constantEqual(request.headers.get('x-afroeat-csrf'),currentNonce))) return fail(403,'BFF_CSRF');
