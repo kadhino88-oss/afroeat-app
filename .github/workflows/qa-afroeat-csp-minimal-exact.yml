@@ -1,0 +1,65 @@
+name: AfroEat exact LIVE source minimal CSP - isolated browser recipe
+on:
+  push:
+    branches: [qa/afroeat-csp-minimal-exact-20261229]
+permissions:
+  contents: read
+concurrency:
+  group: afroeat-csp-minimal-exact
+  cancel-in-progress: false
+jobs:
+  csp:
+    if: github.ref == 'refs/heads/qa/afroeat-csp-minimal-exact-20261229'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - name: Checkout exact public source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: c6960edfd73164fafe963c3b245769a6f8224c54
+          path: source
+          persist-credentials: false
+      - name: Checkout isolated recipe
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: recipe
+          persist-credentials: false
+      - name: Setup Node 22
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '22'
+      - name: Exact LIVE source, deterministic offline Web export with fictional publishable key
+        working-directory: source
+        timeout-minutes: 15
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = c6960edfd73164fafe963c3b245769a6f8224c54
+          test "$(git rev-parse HEAD^{tree})" = 9d7d4ec39eedec67a89c0bdfee1275d61f9d71e7
+          test -z "$(git status --porcelain)"
+          test -z "${EXPO_TOKEN:-}${STRIPE_SECRET_KEY:-}${MONGO_URI:-}${JWT_SECRET:-}"
+          npm ci --legacy-peer-deps --ignore-scripts --include=dev --no-audit --no-fund
+          env -i PATH="$PATH" HOME="$HOME" TMPDIR="$RUNNER_TEMP" CI=1 NODE_ENV=production EXPO_OFFLINE=1 EXPO_NO_TELEMETRY=1 EXPO_PUBLIC_APP_ENV=production EXPO_PUBLIC_API_URL=https://afroeat-api-staging.vercel.app/api EXPO_PUBLIC_STRIPE_KEY=pk_test_recipe_only EXPO_PUBLIC_ENABLE_APPLE_PAY=false EXPO_PUBLIC_ENABLE_GOOGLE_PAY=false EXPO_PUBLIC_USE_LOCAL_API=false node node_modules/expo/bin/cli export -p web --output-dir "$RUNNER_TEMP/afroeat-csp-dist" --clear
+          node scripts/prepare-web-dist.cjs "$RUNNER_TEMP/afroeat-csp-dist"
+          python3 scripts/csp-recipe.py "$RUNNER_TEMP/afroeat-csp-dist" > "$RUNNER_TEMP/csp-static.json"
+          python3 -c 'import json,sys;j=json.load(open(sys.argv[1]));assert not j["errors"];assert len(j["inline_hash_counts"])==3;print("PASS actual export static CSP inventory:",j["html_files"],j["script_counts"],"unique chunks",j["local_distinct_chunks"])' "$RUNNER_TEMP/csp-static.json"
+          node --test scripts/external-links.test.cjs
+      - name: Install pinned browser on isolated free CI runner
+        timeout-minutes: 10
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/csp-browser-runtime"
+          npm install --prefix "$RUNNER_TEMP/csp-browser-runtime" --save=false --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.62.1
+          node "$RUNNER_TEMP/csp-browser-runtime/node_modules/playwright/cli.js" install --with-deps chromium
+      - name: Real Chromium guest routes, CSP injection probe and isolated BFF
+        timeout-minutes: 10
+        run: |
+          set -euo pipefail
+          umask 077
+          tls="$RUNNER_TEMP/csp-qa-tls"
+          mkdir -p "$tls"
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=127.0.0.1' -keyout "$tls/key.pem" -out "$tls/cert.pem" >/dev/null 2>&1
+          PLAYWRIGHT_MODULE="$RUNNER_TEMP/csp-browser-runtime/node_modules/playwright" node recipe/scripts/qa-csp-minimal-browser.cjs source "$RUNNER_TEMP/afroeat-csp-dist" "$tls/key.pem" "$tls/cert.pem"
+      - name: Cleanup isolated output, no upload
+        if: always()
+        run: |
+          rm -rf "$RUNNER_TEMP/csp-qa-tls" "$RUNNER_TEMP/afroeat-csp-dist" "$RUNNER_TEMP/csp-browser-runtime"
