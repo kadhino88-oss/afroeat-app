@@ -1114,6 +1114,7 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t('explore.filterBy', { item: t(`cuisines.${FILTER_SLUG_BY_LABEL[item] || ''}`, item) })}
+            {...(IS_WEB ? { 'aria-pressed': isActive } : {})}
             style={({ pressed }) => [
               styles.filterChip,
               isActive && styles.filterChipActive,
@@ -1256,6 +1257,7 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
                 accessibilityRole="button"
                 accessibilityLabel={t('explore.distanceOption', { distance })}
                 accessibilityState={{ selected: selectedDistance === distance }}
+                {...(IS_WEB ? { 'aria-pressed': selectedDistance === distance } : {})}
                 onPress={() => handleDistanceChange(distance)}
                 style={({ pressed }) => [
                   styles.distanceChip,

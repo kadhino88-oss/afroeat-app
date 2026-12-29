@@ -11,7 +11,7 @@ const extract=()=>{
  assert.ok(listStart>=0);
  const listEnd=src.indexOf('\n    />',listStart)+7;
  const original=babel.transformSync('return ('+src.slice(listStart,listEnd)+');',{babelrc:false,configFile:false,plugins:['@babel/plugin-transform-react-jsx'],parserOpts:{allowReturnOutsideFunction:true}}).code;
- const bindings= ['React','useMemo','FlatList','Pressable','Text','FILTERS','FILTER_SLUG_BY_LABEL','styles','activeFilter','setActiveFilter','t'];
+ const bindings= ['React','useMemo','FlatList','Pressable','Text','FILTERS','FILTER_SLUG_BY_LABEL','styles','activeFilter','setActiveFilter','t','IS_WEB'];
  return {optimized:new Function(...bindings,code), original:new Function(...bindings,original)};
 };
 test('5 radius/status renders preserve identical filter-list element and its RN FlatList props; filter and locale invalidate correctly',()=>{
@@ -22,7 +22,7 @@ test('5 radius/status renders preserve identical filter-list element and its RN 
  // Hook dependency semantics fixture, not a device FPS test.
  let previousDeps, cached;
  const useMemo=(factory,deps)=>{if(!previousDeps||deps.some((dep,i)=>!Object.is(dep,previousDeps[i]))){cached=factory();previousDeps=deps;}return cached};
- function render(fn,filter='Tous',translate=t){return fn(React,useMemo,'FlatList','Pressable','Text',filters,slugs,style,filter,setActiveFilter,translate)}
+ function render(fn,filter='Tous',translate=t){return fn(React,useMemo,'FlatList','Pressable','Text',filters,slugs,style,filter,setActiveFilter,translate,true)}
  const before=render(original),after=render(optimized);let oldPropsChanges=0,newPropsChanges=0;
  for(let i=0;i<5;i++){const old=render(original),cur=render(optimized);if(old.props.renderItem!==before.props.renderItem||old.props.keyExtractor!==before.props.keyExtractor)oldPropsChanges++;if(cur!==after)newPropsChanges++;}
  assert.equal(oldPropsChanges,5);assert.equal(newPropsChanges,0);
