@@ -32,7 +32,7 @@ import { mergeCatalogPlaces } from '../../services/catalogIdentity';
 import { matchesAfricanPlaceSearch } from '../../services/placeSearch';
 import searchNormalization from '../../services/searchNormalization.cjs';
 import africanCatalogEligibility from '../../services/africanCatalogEligibility.cjs';
-import { getAllRestaurants, searchRestaurants, getNearbyRestaurants } from '../../services/restaurantService';
+import { getNearbyRestaurants } from '../../services/restaurantService';
 import {
   DEFAULT_NEARBY_CENTER,
   DEFAULT_NEARBY_RADIUS,
@@ -699,8 +699,8 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
       if (!current()) return null;
       const commit = () => {
         if (!current()) return;
-        // Never retain partners from another radius after a failed update.
-        if (deferCommit) setRestaurants([]);
+        // No failed active request may reuse a previous radius or location.
+        setRestaurants([]);
         setErrorMessage(normalizeText(error?.message, 'Impossible de charger les restaurants.'));
         setLoading(false);
       };
@@ -732,7 +732,8 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
         radiusWriteRef.current = radiusWriteRef.current.then(() => saveNearbyRadius(radiusKm)).catch(() => {});
       }
       const previousRadius = resultsRadiusRef.current;
-      const deferCommit = previousRadius !== null && previousRadius !== radiusKm;
+      // A same-radius refresh may use a different GPS fix or the default area.
+      const deferCommit = previousRadius !== null;
       if (deferCommit) setRadiusUpdating(true);
       else if (previousRadius === null) {
         // Initial results may appear independently; both queries use this same radius.
@@ -744,16 +745,21 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
       setPublicPlacesLoading(true);
       const searchContext=await coordinatesCache.current(reuseCoordinates);
       if (!isCurrent()) return;
-      setNeedsLocationPermission(!searchContext.permissionGranted);
-      setUsingDefaultArea(searchContext.usingDefaultArea);
+      const commitSearchOrigin = () => {
+        setNeedsLocationPermission(!searchContext.permissionGranted);
+        setUsingDefaultArea(searchContext.usingDefaultArea);
+      };
+      if (!deferCommit) commitSearchOrigin();
       const commits=await Promise.all([
         loadRestaurants(radiusKm,searchContext,signal,deferCommit),
         loadPublicPlaces(radiusKm,searchContext,signal,deferCommit),
       ]);
       if (!isCurrent()) return;
-      // On a radius change keep old cards/scroll position until BOTH new results
-      // settle. Commit them together so a radius is never labelled with a mixed list.
-      if (deferCommit) commits.forEach(commit=>commit?.());
+      // Preserve the old radius AND origin label until both new results settle.
+      if (deferCommit) {
+        commits.forEach(commit=>commit?.());
+        commitSearchOrigin();
+      }
       resultsRadiusRef.current=radiusKm;
       setResultsRadius(radiusKm);
       setRadiusUpdating(false);
@@ -762,59 +768,6 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
       setPublicPlacesLoading(false);
     }, {immediate:!debounce});
   }, [loadPublicPlaces,loadRestaurants]);
-
-  // Épiceries, boissons et boutiques : filtrées côté serveur (par type de commerce),
-  // avec repli sur la liste complète si le serveur ne sait pas filtrer.
-  const [categoryRestaurantResult, setCategoryRestaurantResult] = useState(null);
-  const categoryRestaurants = categoryRestaurantResult?.filter === activeFilter
-    ? categoryRestaurantResult.items
-    : null;
-  const categoryRestaurantsRequestId = useRef(0);
-  const loadCategoryRestaurants = useCallback(async () => {
-    const requestId = ++categoryRestaurantsRequestId.current;
-    const businessTypeByFilter = {
-      'Épicerie': 'grocery',
-      'Boissons': 'drinks',
-      'Boutique': 'shop',
-    };
-    const businessType = businessTypeByFilter[activeFilter];
-    if (!businessType) {
-      setCategoryRestaurantResult(null);
-      return;
-    }
-
-    try {
-      let data;
-      try {
-        data = await searchRestaurants({ businessType, token: tokenRef.current });
-      } catch {
-        if (requestId !== categoryRestaurantsRequestId.current) return;
-        data = await getAllRestaurants(tokenRef.current);
-      }
-      if (requestId !== categoryRestaurantsRequestId.current) return;
-      setCategoryRestaurantResult({
-        filter: activeFilter,
-        items: extractRestaurantsFromResponse(data)
-          .map((item) => normalizeRestaurant(item))
-          .filter((item) => item?._id && africanCatalogEligibility.isAfricanPlace(item)),
-      });
-    } catch (error) {
-      if (requestId !== categoryRestaurantsRequestId.current) return;
-      console.log('Erreur explore catégorie :', error);
-      setCategoryRestaurantResult(null);
-    }
-  }, [activeFilter]);
-
-  useEffect(() => {
-    if (redirectPath) return undefined;
-    const categoryTimer = setTimeout(() => {
-      loadCategoryRestaurants();
-    }, 0);
-    return () => {
-      clearTimeout(categoryTimer);
-      categoryRestaurantsRequestId.current += 1;
-    };
-  }, [loadCategoryRestaurants, redirectPath]);
 
   useEffect(() => {
     if (redirectPath) return undefined;
@@ -858,11 +811,13 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
   );
 
   const directoryItems = useMemo(() => {
-    return mergeCatalogPlaces(categoryRestaurants ?? restaurants, publicPlaces);
-  }, [publicPlaces, restaurants, categoryRestaurants]);
+    return mergeCatalogPlaces(restaurants, publicPlaces);
+  }, [publicPlaces, restaurants]);
 
   const filteredRestaurants = useMemo(() => {
     const normalizedFilter = normalizeSearch(activeFilter);
+    // Exact business types are already returned by the radius-scoped public API.
+    const merchantBusinessType = { epicerie: 'grocery', boissons: 'drinks', boutique: 'shop' }[normalizedFilter];
 
     return directoryItems
       .filter((item) => {
@@ -873,7 +828,9 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
         const isRestaurantCategory = isPublicDirectoryPlace(item)
           ? ['restaurant', 'african-fast-food'].includes(item?.category)
           : businessType === '' || businessType === 'restaurant';
-        const matchesFilter = cuisineFilters.isCountryCuisineFilter(normalizedFilter)
+        const matchesFilter = merchantBusinessType && !isPublicDirectoryPlace(item) && businessType
+          ? businessType === merchantBusinessType
+          : cuisineFilters.isCountryCuisineFilter(normalizedFilter)
           ? cuisineFilters.matchesRestaurantCuisineCountry(normalizedFilter, item)
           : normalizedFilter === 'tous' ||
           (cuisine.includes(normalizedFilter) && (normalizedFilter !== 'africaine' || isRestaurantCategory)) ||
@@ -1142,6 +1099,42 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
    * =========================================================
    */
 
+  // Radius/status updates must not recreate the independent horizontal filter list.
+  const quickFiltersList = useMemo(() => (
+    <FlatList
+      data={FILTERS}
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      keyExtractor={(item) => item}
+      contentContainerStyle={styles.filtersRow}
+      renderItem={({ item }) => {
+        const isActive = item === activeFilter;
+
+        return (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('explore.filterBy', { item: t(`cuisines.${FILTER_SLUG_BY_LABEL[item] || ''}`, item) })}
+            style={({ pressed }) => [
+              styles.filterChip,
+              isActive && styles.filterChipActive,
+              pressed && styles.filterChipPressed,
+            ]}
+            onPress={() => setActiveFilter(item)}
+          >
+            <Text
+              style={[
+                styles.filterChipText,
+                isActive && styles.filterChipTextActive,
+              ]}
+            >
+              {t(`cuisines.${FILTER_SLUG_BY_LABEL[item] || ''}`, item)}
+            </Text>
+          </Pressable>
+        );
+      }}
+    />
+  ), [activeFilter, t]);
+
   const renderHeader = useCallback(() => {
     return (
       <View>
@@ -1251,38 +1244,7 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
 
         <Text style={styles.sectionTitle}>{t('explore.quickFilters')}</Text>
 
-        <FlatList
-          data={FILTERS}
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          keyExtractor={(item) => item}
-          contentContainerStyle={styles.filtersRow}
-          renderItem={({ item }) => {
-            const isActive = item === activeFilter;
-
-            return (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={t('explore.filterBy', { item: t(`cuisines.${FILTER_SLUG_BY_LABEL[item] || ''}`, item) })}
-                style={({ pressed }) => [
-                  styles.filterChip,
-                  isActive && styles.filterChipActive,
-                  pressed && styles.filterChipPressed,
-                ]}
-                onPress={() => setActiveFilter(item)}
-              >
-                <Text
-                  style={[
-                    styles.filterChipText,
-                    isActive && styles.filterChipTextActive,
-                  ]}
-                >
-                  {t(`cuisines.${FILTER_SLUG_BY_LABEL[item] || ''}`, item)}
-                </Text>
-              </Pressable>
-            );
-          }}
-        />
+        {quickFiltersList}
 
         <View style={IS_WEB ? styles.webToolbar : null}>
         <View style={[styles.distanceSection, IS_WEB && styles.webDistance]}>
@@ -1374,7 +1336,7 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
             <Ionicons name="location-outline" size={19} color="#084424" />
             <Text style={styles.locationNoticeText}>
               {t(usingDefaultArea ? 'explore.defaultAreaNotice' : 'explore.nearbyPermissionText', {
-                distance: selectedDistance,
+                distance: radiusUpdating && resultsRadius !== null ? resultsRadius : selectedDistance,
               })}
             </Text>
             {needsLocationPermission ? (
@@ -1446,6 +1408,7 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
     partnersOnly,
     publicPlacesLoading,
     publicPlacesProblem,
+    quickFiltersList,
     query,
     resultCount,
     selectedDistance,

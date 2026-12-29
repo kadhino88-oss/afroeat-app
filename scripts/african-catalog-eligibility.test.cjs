@@ -68,7 +68,8 @@ test('Explorer only returns dishes of eligible nearby merchants', () => {
 });
 
 test('Both discovery screens qualify partner cards before exposing dish results', () => {
-  assert.equal((explore.match(/\.filter\(\(item\) => item\?\._id && africanCatalogEligibility\.isAfricanPlace\(item\)\)/g) || []).length, 2);
+  assert.equal((explore.match(/\.filter\(\(item\) => item\?\._id && africanCatalogEligibility\.isAfricanPlace\(item\)\)/g) || []).length, 1);
+  assert.doesNotMatch(explore, /searchRestaurants|getAllRestaurants|categoryRestaurant/);
   assert.match(explore, /const restaurant = restaurantsById\.get\(String\(restaurantId\)\);[\s\S]*?if \(!restaurant\) return false;/);
   assert.match(home, /\.filter\(\(item\) => item\?\._id && !isPublicDirectoryPlace\(item\) && africanCatalogEligibility\.isAfricanPlace\(item\)\)/);
   assert.match(home, /if \(!nearbyPartnerIds\.has\(getDishRestaurantId\(dish\)\)\) return false;/);

@@ -33,7 +33,7 @@ test('radius-only reuse caches GPS for 30s; explicit refresh and expired fixes a
  clock=30_000;const [a,b]=await Promise.all([coord(true),coord(true)]);assert.equal(a.version,2);assert.equal(b.version,2);assert.equal((await coord(false)).version,3);
 });
 test('actual Explore requestNearby closure holds previous cards until paired response and commits only latest radius',async()=>{
- const source=fs.readFileSync('app/(tabs)/explore.js','utf8');const section=source.slice(source.indexOf('  const requestNearby ='),source.indexOf('  // Épiceries, boissons'));
+ const source=fs.readFileSync('app/(tabs)/explore.js','utf8');const section=source.slice(source.indexOf('  const requestNearby ='),source.indexOf('  useEffect(() => {\n    if (redirectPath) return undefined;\n\n    const coordinator'));
  const clock=fixtureClock(),coordinator=createNearbyRequestCoordinator(clock),selectedDistanceRef={current:10},resultsRadiusRef={current:10},radiusWriteRef={current:Promise.resolve()};
  let cards=['old-partner','old-public'],shownRadius=10,updating=false,selection=10,persists=[];
  const partner=deferred(),places=deferred();let captured=[];
