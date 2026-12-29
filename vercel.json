@@ -90,7 +90,9 @@
       "livraison/afroeat-idempotence-live-20261228": false,
       "livraison/afroeat-ux-final-20261228": false,
       "livraison/afroeat-pwa-20261228": false,
-      "livraison/afroeat-menu-propre-20261228": false
+      "livraison/afroeat-menu-propre-20261228": false,
+      "qa/android-v4-exact-db3ead1f-20261229": false,
+      "qa/android-rayon-164c9c67-20261229": false
     }
   }
 }
