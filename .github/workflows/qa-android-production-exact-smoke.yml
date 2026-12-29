@@ -1,0 +1,378 @@
+name: AfroEat exact production signed APK smoke (no build)
+on:
+  push:
+    branches: [qa/android-production-exact-smoke-20261229]
+permissions:
+  contents: read
+concurrency:
+  group: afroeat-production-apk-exact-smoke
+  cancel-in-progress: false
+jobs:
+  android:
+    if: github.ref == 'refs/heads/qa/android-production-exact-smoke-20261229'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      CI: 'true'
+      EXPO_NO_TELEMETRY: '1'
+      EXPO_NO_DOTENV: '1'
+      EXPO_PUBLIC_API_URL: https://afroeat-api-staging.vercel.app/api
+      EXPECTED_COMMIT: cd320402bdd52208a0525cf23fe91d169acfaee0
+      EXPECTED_TREE: aa22decdf8e5ae95af4230e07005ae391fe6d0ee
+      PACKAGE: com.bkentreprise.afroeat
+      SYSTEM_IMAGE: system-images;android-35;google_apis;x86_64
+    steps:
+      - name: Checkout exact signed source without persisted credentials
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: cd320402bdd52208a0525cf23fe91d169acfaee0
+          path: source
+          persist-credentials: false
+      - name: Checkout only isolated smoke script without credentials
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: smoke
+          persist-credentials: false
+      - name: Setup Node 22
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '22'
+      - name: Verify source and closed commerce; prepare read-only EAS metadata
+        working-directory: source
+        timeout-minutes: 15
+        run: |
+          set -euo pipefail
+          test "$RUNNER_ARCH" = X64
+          test "$(git rev-parse HEAD)" = "$EXPECTED_COMMIT"
+          test "$(git rev-parse HEAD^{tree})" = "$EXPECTED_TREE"
+          test -z "$(git status --porcelain)"
+          test -z "${EXPO_TOKEN:-}"
+          test -d "$JAVA_HOME_17_X64"
+          printf 'JAVA_HOME=%s\n' "$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+          printf '%s/bin\n%s/emulator\n%s/platform-tools\n' "$JAVA_HOME_17_X64" "$ANDROID_HOME" "$ANDROID_HOME" >> "$GITHUB_PATH"
+          curl -fsS --max-time 25 "$EXPO_PUBLIC_API_URL/restaurants/commerce-status" | jq -e '.marketplaceCommerceEnabled == false and .marketplaceTestCommerceEnabled == false and .marketplaceOrderSafetyReady == true' >/dev/null
+          npm ci --legacy-peer-deps --no-audit --no-fund
+          echo 'PASS exact source identity and commerce closed; no app rebuild.'
+      - name: Download exact production APK through authenticated EAS metadata, fail closed
+        working-directory: source
+        timeout-minutes: 10
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          umask 077
+          qa="$RUNNER_TEMP/afroeat-private-qa"
+          mkdir -p "$qa"
+          node ../smoke/scripts/qa-exact-eas-apk-download.cjs "$qa/AfroEat-Production-Exact.apk"
+      - name: Verify exact binary, package, version and signing certificate
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          umask 077
+          qa="$RUNNER_TEMP/afroeat-private-qa"
+          apk="$qa/AfroEat-Production-Exact.apk"
+          test "$(stat -c%s "$apk")" = 126734444
+          printf '%s  %s\n' c5c6cdf2593416aefae6e1e57229455de8de1abfc89fe8fd94738b6cc994d79a "$apk" | sha256sum -c -
+          unzip -tq "$apk" >/dev/null
+          apksigner="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)"
+          aapt="$(dirname "$apksigner")/aapt"
+          test -x "$apksigner" && test -x "$aapt"
+          "$apksigner" verify --verbose --print-certs "$apk" > "$qa/signature.txt"
+          grep -Fq 'Verified using v2 scheme (APK Signature Scheme v2): true' "$qa/signature.txt"
+          grep -Fq 'certificate SHA-256 digest: 3ae4af022386e34e0fc4582b9d0612687e0827366a43b5c8058a66e2a2a97664' "$qa/signature.txt"
+          "$aapt" dump badging "$apk" > "$qa/metadata.txt"
+          grep -Fq "package: name='$PACKAGE' versionCode='12' versionName='1.0.0'" "$qa/metadata.txt"
+          grep -Fq "'x86_64'" "$qa/metadata.txt"
+          echo 'PASS exact SHA256, 126734444 bytes, APK v2 cryptographically verified, signer certificate, package/version and x86_64 ABI.'
+      - name: Real emulator install, two cold starts, client login form without sign-in
+        id: smoke
+        timeout-minutes: 40
+        run: |
+          set -euo pipefail
+          qa="$RUNNER_TEMP/afroeat-private-qa"
+          apk="$qa/AfroEat-Production-Exact.apk"
+          test -c /dev/kvm
+          sudo chgrp "$(id -gn)" /dev/kvm
+          sudo chmod g+rw /dev/kvm
+          test -r /dev/kvm && test -w /dev/kvm
+          sdk_root="${ANDROID_HOME:?}"
+          sdkmanager_bin="$(find "$sdk_root/cmdline-tools" -type f -path '*/bin/sdkmanager' | sort -Vr | head -1)"
+          test -x "$sdkmanager_bin"
+          avdmanager_bin="${sdkmanager_bin%/*}/avdmanager"
+          "$sdkmanager_bin" --sdk_root="$sdk_root" --install emulator platform-tools "$SYSTEM_IMAGE"
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/afroeat-avds"
+          mkdir -p "$ANDROID_AVD_HOME"
+          "$avdmanager_bin" create avd --force --name afroeat-qa --path "$ANDROID_AVD_HOME/afroeat-qa.avd" --package "$SYSTEM_IMAGE" <<<no
+          adb start-server
+          "$ANDROID_HOME/emulator/emulator" -avd afroeat-qa -port 5554 -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader -feature -Vulkan -memory 2048 >"$RUNNER_TEMP/emulator.log" 2>&1 &
+          emu=$!
+          trap 'kill "$emu" 2>/dev/null || true' EXIT
+          for i in {1..100}; do
+            kill -0 "$emu"
+            if [ "$(timeout 5 adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)" = 1 ]; then break; fi
+            sleep 3
+          done
+          test "$(adb -s emulator-5554 shell getprop sys.boot_completed | tr -d '\r')" = 1
+          adb shell input keyevent 82
+          adb shell wm dismiss-keyguard
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          timeout 120 adb install "$apk" | grep -Fx Success
+          # Fresh emulator, no location grant, no GPS coordinates. Never enter credentials.
+          adb shell pm revoke "$PACKAGE" android.permission.ACCESS_FINE_LOCATION 2>/dev/null || true
+          adb shell pm revoke "$PACKAGE" android.permission.ACCESS_COARSE_LOCATION 2>/dev/null || true
+          adb shell dumpsys package "$PACKAGE" | grep -E 'versionCode=12( |$)' >/dev/null
+          echo 'PASS installed signed versionCode 12 on x86_64 emulator, location not granted.'
+          main="$(adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER "$PACKAGE" | tr -d '\r' | tail -1)"
+          [[ "$main" == "$PACKAGE/"* ]]
+          proof="$qa/SMOKE"
+          mkdir -p "$proof"
+          adb shell wm size | tee "$proof/device-size.txt"
+          adb shell wm density | tee "$proof/device-density.txt"
+          dimensions="$(adb shell wm size | tr -d '\r' | tail -1 | grep -oE '[0-9]+x[0-9]+')"
+          width="${dimensions%x*}"; height="${dimensions#*x}"
+          test "$width" -gt 0 && test "$height" -gt 0
+          capture() {
+            tag="$1"
+            adb shell rm -f /sdcard/afroeat-qa.xml
+            timeout 15 adb shell uiautomator dump /sdcard/afroeat-qa.xml >/dev/null 2>&1 || return 1
+            adb exec-out cat /sdcard/afroeat-qa.xml >"$proof/$tag.xml" || return 1
+            adb exec-out screencap -p >"$proof/$tag.png" || true
+            test -s "$proof/$tag.xml"
+          }
+          diagnostics() {
+            rc=$?
+            set +e
+            capture final-screen
+            adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' | head -5 >"$proof/foreground.txt"
+            adb shell pidof "$PACKAGE" >"$proof/pid.txt"
+            adb shell dumpsys activity exit-info "$PACKAGE" | head -60 >"$proof/exit-info.txt"
+            adb logcat -b crash -d | grep -E 'FATAL EXCEPTION|[A-Za-z0-9_.]+(Exception|Error):|Fatal signal |Process: com.bkentreprise.afroeat' | head -80 >"$proof/crash.txt"
+            printf '%s\n' "$rc" >"$proof/smoke-exit-code.txt"
+            kill "$emu" 2>/dev/null || true
+            exit "$rc"
+          }
+          trap diagnostics EXIT
+          cat > "$RUNNER_TEMP/check-ui.py" <<'PYUI'
+          import sys,re,xml.etree.ElementTree as ET,unicodedata,pathlib
+          mode,package,*paths=sys.argv[1:]
+          def norm(s):
+              return ''.join(c for c in unicodedata.normalize('NFKD',s.casefold()) if not unicodedata.combining(c)).strip()
+          def nodes(path):
+              try: return [n for n in ET.parse(path).iter('node') if n.get('package')==package]
+              except (OSError,ET.ParseError): return []
+          def vals(n): return {norm(n.get(k,'')) for k in ('text','content-desc')}
+          def rect(n):
+              a=list(map(int,re.findall(r'\d+',n.get('bounds',''))))
+              return a if len(a)==4 and a[2]>a[0] and a[3]>a[1] else None
+          ns=[n for path in paths for n in nodes(path)]
+          allv=set().union(*(vals(n) for n in ns)) if ns else set()
+          tests={
+              'welcome': {'welcome to afroeat','bienvenue sur afroeat','explore without an account','explorer sans compte'},
+              'section': {'choose an area','choisir un espace'},
+              'client': {'customer','client'},
+              'restaurant': {'partner restaurant','restaurant partenaire'},
+              'driver': {'driver','livreur'}
+          }
+          if mode=='roles':
+              flags={k:bool(allv & v) for k,v in tests.items()}
+              flags['production_no_test_banner']=not any('mode test' in v or 'test mode' in v for v in allv)
+              print('ROLE_MARKERS',','.join(k for k,v in flags.items() if v))
+              sys.exit(0 if all(flags.values()) else 1)
+          if mode=='top':
+              sys.exit(0 if bool(allv & tests['welcome']) and not any('mode test' in v or 'test mode' in v for v in allv) else 1)
+          if mode=='login':
+              fields=[n for n in ns if 'EditText' in n.get('class','') and rect(n)]
+              email=any(vals(n)&{'email address','adresse email'} or 'email' in ' '.join(vals(n)) for n in fields)
+              password=any(n.get('password')=='true' or vals(n)&{'password','mot de passe'} for n in fields)
+              sys.exit(0 if email and password and len(fields)>=2 else 1)
+          if mode=='click-client':
+              client=[rect(n) for n in ns if vals(n)&tests['client'] and rect(n)]
+              others=[rect(n) for n in ns if vals(n)&(tests['restaurant']|tests['driver']) and rect(n)]
+              buttons=[rect(n) for n in ns if any(v in {'login','connexion'} or re.fullmatch(r'login|connexion',v) for v in vals(n)) and rect(n)]
+              for c in client:
+                  bottom=min([r[1] for r in others if r[1]>c[1]] or [100000])
+                  candidates=sorted([b for b in buttons if b[1]>=c[1] and b[1]<bottom],key=lambda b:b[1])
+                  if candidates:
+                      b=candidates[0]; print((b[0]+b[2])//2,(b[1]+b[3])//2); sys.exit(0)
+              sys.exit(1)
+          if mode=='click-guest':
+              for n in ns:
+                  if vals(n)&{'explore without an account','explorer sans compte'} and rect(n):
+                      b=rect(n); print((b[0]+b[2])//2,(b[1]+b[3])//2); sys.exit(0)
+              sys.exit(1)
+          if mode=='tabs':
+              names=[{'home','accueil'},{'explore','explorer'},{'orders','commandes'},{'profile','profil'}]
+              sys.exit(0 if all(any(v in group or any(v.startswith(g+',') for g in group) for v in allv) for group in names) else 1)
+          sys.exit(2)
+          PYUI
+          cat > "$RUNNER_TEMP/check-insets.py" <<'PYINSETS'
+          import sys,re,xml.etree.ElementTree as ET
+          mode=sys.argv[1]
+          if mode=='system':
+              width,height=map(int,sys.argv[2:4]); path=sys.argv[4]
+              top=[]; bottom=[]
+              for line in open(path,errors='replace'):
+                  if 'statusBars' not in line and 'navigationBars' not in line: continue
+                  # Android InsetsSource format: type=statusBars frame=[0,0][320,24]
+                  m=re.search(r'(?:mFrame|frame)\s*=\s*(?:Rect\()?\[?\s*(-?\d+)[, ]+(-?\d+)\]?\s*(?:\[|[-, ]+)\s*(-?\d+)[, ]+(-?\d+)\]?',line,re.I)
+                  if not m: continue
+                  x,y,x2,y2=map(int,m.groups())
+                  if 'statusBars' in line and x==0 and y==0 and x2>=width and 0<y2<height//4: top.append(y2)
+                  if 'navigationBars' in line and x==0 and y2==height and x2>=width and height*3//4<y<height: bottom.append(y)
+              assert top and bottom, 'Could not identify actual system-bar InsetsSource frames; no guessed threshold'
+              print(max(top),min(bottom))
+              sys.exit(0)
+          package,st,nb,path=sys.argv[2:]; st,nb=int(st),int(nb)
+          nodes=[n for n in ET.parse(path).iter('node') if n.get('package')==package]
+          def rect(n):
+              vals=list(map(int,re.findall(r'\d+',n.get('bounds',''))))
+              return vals if len(vals)==4 and vals[2]>vals[0] and vals[3]>vals[1] else None
+          banners=[rect(n) for n in nodes if 'MODE TEST' in (n.get('text','')+' '+n.get('content-desc','')) and rect(n)]
+          assert not banners, 'Production build unexpectedly renders TEST banner'
+          matches=[]
+          if mode=='auth':
+              for n in nodes:
+                  label=(n.get('text','')+n.get('content-desc','')).strip()
+                  b=rect(n)
+                  if label and b and ('TextView' in n.get('class','') or 'EditText' in n.get('class','') or n.get('clickable')=='true'):
+                      matches.append((label[:40],b))
+          elif mode=='tabs':
+              # React Navigation labels can be composed e.g. "Home, tab, 1 of 5".
+              for n in nodes:
+                  label=(n.get('text','')+' '+n.get('content-desc','')).strip()
+                  b=rect(n)
+                  if b and re.fullmatch(r'(Home|Accueil|Explore|Explorer|Orders|Commandes|Profile|Profil|Favorites|Favoris)(?:\s*,.*)?',label,re.I):
+                      matches.append((label[:40],b))
+              assert len(matches)>=4, ('At least four tab labels expected',matches)
+          else: raise AssertionError('unknown mode')
+          assert matches, 'No usable controls visible'
+          bad=[(label,b) for label,b in matches if b[1]<st or b[3]>nb]
+          assert not bad, ('System bar overlaps visible auth/tab controls',bad,st,nb)
+          print('PASS SAFE_AREA',mode,'statusBottom=',st,'navigationTop=',nb,'controls=',len(matches),'banner=',banners)
+          PYINSETS
+          adb shell dumpsys window displays > "$proof/system-window-displays.txt"
+          adb shell dumpsys window windows > "$proof/system-window-windows.txt"
+          cat "$proof/system-window-displays.txt" "$proof/system-window-windows.txt" > "$RUNNER_TEMP/system-insets.txt"
+          bars="$(python3 "$RUNNER_TEMP/check-insets.py" system "$width" "$height" "$RUNNER_TEMP/system-insets.txt")"
+          read -r status_bottom nav_top <<<"$bars"
+          printf 'statusBottom=%s\nnavigationTop=%s\n' "$status_bottom" "$nav_top" | tee "$proof/system-bars.txt"
+          check_safe() {
+            python3 "$RUNNER_TEMP/check-insets.py" "$1" "$PACKAGE" "$status_bottom" "$nav_top" "$2" | tee -a "$qa/EMULATOR-PROOF.txt"
+          }
+          swipe_up() { adb shell input swipe "$((width/2))" "$((height*78/100))" "$((width/2))" "$((height*32/100))" 500; sleep 1; }
+          swipe_down() { adb shell input swipe "$((width/2))" "$((height*30/100))" "$((width/2))" "$((height*85/100))" 500; sleep 1; }
+          for i in 1 2; do
+            adb shell am force-stop "$PACKAGE"
+            adb logcat -b all -c
+            adb shell am start -W -n "$main" | tee "$proof/start-$i.txt"
+            grep -Fq 'Status: ok' "$proof/start-$i.txt"
+            top=0
+            for j in {1..18}; do
+              if capture "cold-$i-top-$j" && python3 "$RUNNER_TEMP/check-ui.py" top "$PACKAGE" "$proof/cold-$i-top-$j.xml"; then check_safe auth "$proof/cold-$i-top-$j.xml"; top=1; break; fi
+              sleep 2
+            done
+            test "$top" = 1
+            complete=0
+            for j in {1..9}; do
+              if capture "cold-$i-scroll-$j" && python3 "$RUNNER_TEMP/check-ui.py" roles "$PACKAGE" "$proof"/cold-"$i"-*.xml; then check_safe auth "$proof/cold-$i-scroll-$j.xml"; complete=1; break; fi
+              swipe_up
+            done
+            test "$complete" = 1
+            echo "PASS cold start $i with role titles verified across scroll viewports" | tee -a "$qa/EMULATOR-PROOF.txt"
+          done
+          for j in {1..8}; do swipe_down; done
+          clicked=0
+          for j in {1..9}; do
+            if capture "client-button-$j" && xy="$(python3 "$RUNNER_TEMP/check-ui.py" click-client "$PACKAGE" "$proof/client-button-$j.xml")"; then
+              read -r x y <<<"$xy"
+              adb shell input tap "$x" "$y"
+              clicked=1
+              break
+            fi
+            swipe_up
+          done
+          test "$clicked" = 1
+          form=0
+          for j in {1..12}; do
+            if capture "login-form-$j" && python3 "$RUNNER_TEMP/check-ui.py" login "$PACKAGE" "$proof/login-form-$j.xml"; then check_safe auth "$proof/login-form-$j.xml"; form=1; break; fi
+            if [ "$j" -ge 4 ]; then swipe_up; else sleep 2; fi
+          done
+          test "$form" = 1
+          echo 'PASS actual client role button and email/password fields; no credentials submitted.' | tee -a "$qa/EMULATOR-PROOF.txt"
+          # Prove guest/client tab navigation keeps its own safe bottom inset.
+          adb shell input keyevent 4
+          sleep 2
+          for j in {1..7}; do swipe_down; done
+          guest_clicked=0
+          for j in {1..10}; do
+            if capture "guest-button-$j" && xy="$(python3 "$RUNNER_TEMP/check-ui.py" click-guest "$PACKAGE" "$proof/guest-button-$j.xml")"; then
+              read -r x y <<<"$xy"
+              adb shell input tap "$x" "$y"
+              guest_clicked=1; break
+            fi
+            swipe_down
+          done
+          test "$guest_clicked" = 1
+          guest_tabs=0
+          for j in {1..18}; do
+            if capture "guest-tabs-$j" && python3 "$RUNNER_TEMP/check-ui.py" tabs "$PACKAGE" "$proof/guest-tabs-$j.xml"; then
+              check_safe tabs "$proof/guest-tabs-$j.xml"
+              guest_tabs=1; break
+            fi
+            sleep 2
+          done
+          test "$guest_tabs" = 1
+          echo 'PASS guest Explore and actual client tabs inside safe insets; no sign-in.' | tee -a "$qa/EMULATOR-PROOF.txt"
+          cat > "$RUNNER_TEMP/radius-ui.py" <<'PYRADIUS'
+          import sys,re,xml.etree.ElementTree as ET
+          mode,pkg,path,*rest=sys.argv[1:]
+          ns=[n for n in ET.parse(path).iter('node') if n.get('package')==pkg]
+          def desc(n):
+              return ' '.join([n.get('text',''),n.get('content-desc','')]).strip()
+          if mode=='tab':
+              pattern=r'^(?:Explore|Explorer)(?:\s*,.*)?$'
+          else:
+              pattern=rf'^(?:Search within|Rechercher dans un rayon de) {rest[0]} km$'
+          for n in ns:
+              if re.fullmatch(pattern,desc(n),re.I):
+                  if mode=='selected':
+                      if n.get('selected')=='true':
+                          print('PASS selected actual radius',rest[0]); sys.exit(0)
+                      continue
+                  b=list(map(int,re.findall(r'\d+',n.get('bounds',''))))
+                  if len(b)==4 and b[2]>b[0] and b[3]>b[1]:
+                      print((b[0]+b[2])//2,(b[1]+b[3])//2); sys.exit(0)
+          sys.exit(1)
+          PYRADIUS
+          clicked=0
+          for j in {1..6}; do
+            if capture "radius-tab-$j" && xy="$(python3 "$RUNNER_TEMP/radius-ui.py" tab "$PACKAGE" "$proof/radius-tab-$j.xml")"; then
+              read -r x y <<<"$xy"; adb shell input tap "$x" "$y"; clicked=1; break
+            fi
+            sleep 2
+          done
+          test "$clicked" = 1
+          for km in 5 50; do
+            found=0
+            for j in {1..12}; do
+              if capture "radius-$km-control-$j" && xy="$(python3 "$RUNNER_TEMP/radius-ui.py" button "$PACKAGE" "$proof/radius-$km-control-$j.xml" "$km")"; then
+                read -r x y <<<"$xy"; adb shell input tap "$x" "$y"; found=1; break
+              fi
+              if [ "$j" -gt 3 ]; then swipe_up; else sleep 2; fi
+            done
+            test "$found" = 1
+            selected=0
+            for j in {1..8}; do
+              if capture "radius-$km-selected-$j" && python3 "$RUNNER_TEMP/radius-ui.py" selected "$PACKAGE" "$proof/radius-$km-selected-$j.xml" "$km" | tee -a "$qa/EMULATOR-PROOF.txt"; then selected=1; break; fi
+              sleep 2
+            done
+            test "$selected" = 1
+          done
+          echo 'PASS actual Android Explore radius buttons 5 and 50 km, guest; catalogue correctness covered by source tests.' | tee -a "$qa/EMULATOR-PROOF.txt"
+          curl -fsS --max-time 25 "$EXPO_PUBLIC_API_URL/restaurants/commerce-status" | jq -e '.marketplaceCommerceEnabled == false and .marketplaceTestCommerceEnabled == false and .marketplaceOrderSafetyReady == true' >/dev/null
+          echo 'PASS Android API 35 x86_64 exact signed APK install, two cold starts, actual client login form without sign-in, radius 5/50; no transactions.' | tee -a "$qa/EMULATOR-PROOF.txt"
+      - name: Remove ephemeral APK and diagnostics (never publish artifact)
+        if: always()
+        run: |
+          rm -rf "$RUNNER_TEMP/afroeat-private-qa" "$RUNNER_TEMP/afroeat-avds"

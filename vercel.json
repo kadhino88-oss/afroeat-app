@@ -91,7 +91,8 @@
       "livraison/afroeat-ux-final-20261228": false,
       "livraison/afroeat-pwa-20261228": false,
       "livraison/afroeat-menu-propre-20261228": false,
-      "recette/android-prod-apk-b24d3c47-20261229": false
+      "recette/android-prod-apk-b24d3c47-20261229": false,
+      "qa/android-production-exact-smoke-20261229": false
     }
   }
 }
