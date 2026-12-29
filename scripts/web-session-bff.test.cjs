@@ -22,15 +22,17 @@ function fixture({origin=APP,multi=false}={}) {
   assert.ok(url.startsWith('https://afroeat-api-test.vercel.app/api/'));
   assert.equal(opts.redirect,'error');
   if(path==='/users/login') {
+   if(state.loginGate) await state.loginGate;
    if(body.password==='wrong') return json({message:'leaked '+fakeSession,token:fakeSession},401);
    if(body.role==='admin') return json({requires2FA:true,challengeToken:fakeChallenge});
    return json({token:fakeSession,user:state.loginOverride||viewer,refreshToken:'fake-secret'});
   }
   if(path==='/users/login/2fa') {
+   if(state.mfaGate) await state.mfaGate;
    if(body.challengeToken!==fakeChallenge||body.code!=='123456') return json({code:'CODE_INVALID',message:fakeChallenge},401);
    return json({token:fakeAdmin,user:{...viewer,role:'admin'}});
   }
-  if(path==='/users/register') return json({token:fakeSession,user:viewer},201);
+  if(path==='/users/register') {if(state.registerGate) await state.registerGate;return json({token:fakeSession,user:viewer},201);}
   if(path==='/users/logout') {
    if(state.logoutFails) throw Error('fixture error '+fakeSession);
    revoked.add(bearer);return new Response(null,{status:204});
@@ -366,4 +368,47 @@ test('extra requests list and version-bound revoke are admin-only with MFA and C
  assert.equal(f.calls.at(-1).path,list);
  assert.equal((await f.transport.request('POST',revoke,{token:verified.token,body})).success,true);
  assert.equal(f.calls.at(-1).path,revoke);assert.equal(f.calls.at(-1).bearer,fakeAdmin);assert.deepEqual(f.calls.at(-1).body,body);
+});
+
+test('logout during an outstanding login must revoke the late-issued cookie before reload',async()=>{
+ const f=fixture();
+ let release;f.state.loginGate=new Promise(resolve=>{release=resolve;});
+ const attempt=login(f.transport);const handled=attempt.catch(()=>null);
+ while(!f.calls.some(call=>call.path==='/users/login')) await new Promise(resolve=>setImmediate(resolve));
+ const closing=f.transport.logout();
+ await new Promise(resolve=>setImmediate(resolve));
+ release();
+ await handled;assert.equal(await closing,true);
+ assert.equal(f.jar.has(SESSION),false,'late login cookie resurrects session');
+ assert.equal(await f.transport.hydrate(),null);
+ assert.ok(f.revoked.has(fakeSession));
+});
+
+test('logout blocks new login and hydration while draining one outstanding login, duplicate logout shares result',async()=>{
+ const f=fixture();let release;f.state.loginGate=new Promise(resolve=>{release=resolve;});
+ const attempt=login(f.transport);
+ while(!f.calls.some(call=>call.path==='/users/login')) await new Promise(resolve=>setImmediate(resolve));
+ await assert.rejects(login(f.transport),{status:409});
+ const first=f.transport.logout();const again=f.transport.logout();assert.equal(first,again);
+ await assert.rejects(login(f.transport),{status:409});assert.equal(await f.transport.hydrate(),null);
+ release();await attempt;assert.equal(await first,true);
+ assert.equal(f.calls.filter(call=>call.path==='/users/login').length,1);
+ assert.equal(f.calls.filter(call=>call.path==='/users/logout').length,1);
+ assert.equal(f.jar.has(SESSION),false);
+});
+test('logout waits for late registration before revoking the issued session',async()=>{
+ const f=fixture();let release;f.state.registerGate=new Promise(resolve=>{release=resolve;});
+ const attempt=f.transport.request('POST','/users/register',{body:{role:'client',email:'fixture@example.invalid',password:'fixture-pass'}});
+ while(!f.calls.some(call=>call.path==='/users/register')) await new Promise(resolve=>setImmediate(resolve));
+ const closing=f.transport.logout();release();await attempt;assert.equal(await closing,true);
+ assert.equal(await f.transport.hydrate(),null);assert.ok(f.revoked.has(fakeSession));
+});
+test('logout waits for a late MFA response before revoking the admin session',async()=>{
+ const f=fixture({origin:ADMIN});
+ const challenge=await f.transport.request('POST','/users/login',{body:{role:'admin',email:'fixture@example.invalid',password:'fixture-pass'}});
+ let release;f.state.mfaGate=new Promise(resolve=>{release=resolve;});
+ const attempt=f.transport.request('POST','/users/login/2fa',{body:{challengeToken:challenge.challengeToken,code:'123456'}});
+ while(!f.calls.some(call=>call.path==='/users/login/2fa')) await new Promise(resolve=>setImmediate(resolve));
+ const closing=f.transport.logout();release();await attempt;assert.equal(await closing,true);
+ assert.ok(f.revoked.has(fakeAdmin));assert.equal(f.jar.has(CHALLENGE),false);assert.equal(await f.transport.hydrate(),null);
 });

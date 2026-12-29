@@ -8,7 +8,7 @@ const GATEWAY='/api/web-session';
 const CHALLENGE='web-mfa-pending'; // UI-state marker only; actual challenge is HttpOnly.
 const invalid=()=>Object.assign(new Error('Réponse de session invalide.'),{code:'API_INVALID_RESPONSE'});
 function createTransport({fetcher=globalThis.fetch,randomUUID=()=>globalThis.crypto.randomUUID()}={}) {
-  let csrf=null, capability=null, unauthorized=null, generation=0, boot=null;
+  let csrf=null, capability=null, unauthorized=null, generation=0, boot=null, authFlight=null, logoutFlight=null;
   const reset = () => { generation++; csrf=null; capability=null; boot=null; };
   const token = () => capability;
   const setUnauthorizedHandler=handler=>{unauthorized=typeof handler==='function'?handler:null;};
@@ -96,6 +96,7 @@ function createTransport({fetcher=globalThis.fetch,randomUUID=()=>globalThis.cry
     await boot;
   };
   const hydrate=async()=>{
+    if(logoutFlight) return null;
     reset();
     const started=generation;
     await bootstrap();
@@ -109,7 +110,7 @@ function createTransport({fetcher=globalThis.fetch,randomUUID=()=>globalThis.cry
       return {user:profile.user,token:capability};
     } catch(error) { if(started===generation) reset(); if(error.status===401) return null; throw error; }
   };
-  const request=async(method,endpoint,opts={})=>{
+  const performRequest=async(method,endpoint,opts={})=>{
     if(method!=='GET'&&!opts.token&&endpoint!=='/users/login/2fa') await bootstrap();
     if(endpoint==='/users/login/2fa') {
       if(opts.body?.challengeToken!==CHALLENGE) throw new Error('Défi web expiré.');
@@ -117,16 +118,32 @@ function createTransport({fetcher=globalThis.fetch,randomUUID=()=>globalThis.cry
     }
     return call(method,endpoint,opts);
   };
-  const logout=async()=>{
-    // Invalidate local authority first, retain only CSRF long enough for one
-    // explicit server revocation attempt. Do not silently bootstrap a stale tab.
-    const before=csrf;
-    reset();
-    if(!before) return false;
-    csrf=before;
-    try { const result=await call('POST','/users/logout',{body:{}}); return result.status===204; }
-    catch { return false; }
-    finally { reset(); }
+  const request=(method,endpoint,opts={})=>{
+    if(logoutFlight) return Promise.reject(Object.assign(new Error('Déconnexion en cours.'),{status:409}));
+    const authenticating=method==='POST'&&['/users/login','/users/register','/users/login/2fa'].includes(endpoint);
+    if(!authenticating) return performRequest(method,endpoint,opts);
+    if(authFlight) return Promise.reject(Object.assign(new Error('Connexion en cours.'),{status:409}));
+    const pending=performRequest(method,endpoint,opts).finally(()=>{if(authFlight===pending) authFlight=null;});
+    authFlight=pending;
+    return pending;
+  };
+  const logout=()=>{
+    if(logoutFlight) return logoutFlight;
+    const pending=(async()=>{
+      // A login/register/MFA response may still set an HttpOnly session cookie.
+      // Wait for that bounded operation before revoking the resulting session.
+      // The React caller has already invalidated its visible identity/epoch.
+      if(authFlight) await authFlight.catch(()=>{});
+      const before=csrf;
+      reset();
+      if(!before) return false;
+      csrf=before;
+      try { const result=await call('POST','/users/logout',{body:{}}); return result.status===204; }
+      catch { return false; }
+      finally { reset(); }
+    })().finally(()=>{if(logoutFlight===pending) logoutFlight=null;});
+    logoutFlight=pending;
+    return pending;
   };
   return {request,hydrate,logout,reset,token,setUnauthorizedHandler};
 }
