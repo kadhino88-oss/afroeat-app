@@ -28,7 +28,7 @@ function validateURL(raw){
  if(u.protocol!=='https:'||u.username||u.password||u.port||u.hash)fail('ARTIFACT_URL_FORMAT');
  const host=u.hostname.toLowerCase();
  if(!(host==='expo.dev'&&u.pathname.startsWith('/artifacts/eas/'))&&
-    !(host==='storage.googleapis.com'||host.endsWith('.storage.googleapis.com')||
+    !(host==='api.expo.dev'||host==='storage.googleapis.com'||host.endsWith('.storage.googleapis.com')||
       host==='artifacts.eascdn.net'||host.endsWith('.eascdn.net')||host==='production-artifacts.expo.dev'))fail('ARTIFACT_HOST_DENIED');
  return u;
 }
