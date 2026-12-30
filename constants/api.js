@@ -154,7 +154,6 @@ export const API_ENDPOINTS = {
     register:       '/users/register',
     me:             '/users/me',
     refreshToken:   '/users/refresh-token',
-    logout:         '/users/logout',
     forgotPassword: '/users/forgot-password',
     resetPassword:  '/users/reset-password',
     verifyIdentity: '/users/verify-identity',
