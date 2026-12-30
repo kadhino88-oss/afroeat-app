@@ -1,69 +1,102 @@
-name: Construire l'appli mobile (EAS)
-
-# Bouton manuel (onglet « Actions » → « Run workflow »).
-# Lance une construction sur les serveurs Expo (EAS) et rend la main tout de suite :
-# le lien de suivi apparaît dans le journal et sur https://expo.dev.
-# Secret requis : EXPO_TOKEN (jeton créé sur expo.dev → Settings → Access tokens).
-# Variables d'environnement de l'appli (EXPO_PUBLIC_API_URL, EXPO_PUBLIC_STRIPE_KEY…) :
-# à définir sur expo.dev → projet → Environment variables (environnement « preview » / « production »).
+name: AfroEat APK signed private source (manual, no submit)
 on:
   workflow_dispatch:
     inputs:
       platform:
-        description: "Plateforme (iOS demande d'abord la connexion au compte Apple, voir docs/PUBLICATION_MAGASINS.md)"
         type: choice
         options: [android, ios, all]
         default: android
       profile:
-        description: "Profil de construction"
         type: choice
         options: [preview, production]
-        default: preview
+        default: production
       submit:
-        description: "Envoyer automatiquement au magasin après la construction (profil production uniquement)"
         type: boolean
         default: false
-
 permissions:
   contents: read
-
+concurrency:
+  group: afroeat-private-apk-556d5059-20261230
+  cancel-in-progress: false
 jobs:
-  eas-build:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
+  production-apk:
+    if: github.ref == 'refs/heads/recette/android-prod-apk-556d5059-20261230' && inputs.platform == 'android' && inputs.profile == 'production' && !inputs.submit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CI: 'true'
+      EXPO_NO_TELEMETRY: '1'
+      EXPO_NO_DOTENV: '1'
+      NPM_CONFIG_LEGACY_PEER_DEPS: 'true'
     steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-      - name: Vérifier le secret
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '22'
+      - name: Verify build-only wrapper and commerce lock
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = 556d5059ef59086009b29c943e57e69e8046cbd2
+          test "$(git rev-parse HEAD^^{tree})" = 0d398111c30405d4322a7712361330538a423527
+          test -z "$(git status --porcelain)"
+          test "$(git diff --name-only HEAD^ HEAD | sort)" = "$(printf '%s\n' .github/workflows/eas-build.yml eas.json package.json scripts/check-eas-prod-apk-config.cjs scripts/eas-production-apk-guard.cjs vercel.json | sort)"
+          curl -fsS --max-time 25 https://afroeat-api-staging.vercel.app/api/restaurants/commerce-status | jq -e '.marketplaceCommerceEnabled == false and .marketplaceTestCommerceEnabled == false and .marketplaceOrderSafetyReady == true' >/dev/null
+          npm ci --legacy-peer-deps --no-audit --no-fund
+      - name: Apply exact approved private source and verify both trees
+        env:
+          NATIVE_PATCH_B64: ${{ secrets.AFROEAT_NATIVE_PATCH_20261230_556D5059 }}
+        run: |
+          set -euo pipefail
+          umask 077
+          patchfile="$(mktemp "$RUNNER_TEMP/afroeat-patch.XXXXXX")"
+          source_check="$(mktemp -d "$RUNNER_TEMP/afroeat-source.XXXXXX")"
+          trap 'rm -f "$patchfile"; git worktree remove --force "$source_check" >/dev/null 2>&1 || true' EXIT
+          test -n "$NATIVE_PATCH_B64"
+          printf '%s' "$NATIVE_PATCH_B64" | base64 -d > "$patchfile"
+          unset NATIVE_PATCH_B64
+          test "$(sha256sum "$patchfile" | cut -d' ' -f1)" = f2349d5234b85bbca8c9a8bf6d432ad90fb88ba08a7cdb4cff685c94ff22322f
+          git worktree add --quiet --detach "$source_check" HEAD^
+          git -C "$source_check" apply --index "$patchfile" 2>/dev/null
+          test "$(git -C "$source_check" write-tree)" = 6a15a1179a60ffeef09ed6ce4653cb120fe81222
+          ln -s "$PWD/node_modules" "$source_check/node_modules"
+          (cd "$source_check"; env -u EXPO_PUBLIC_APP_ENV -u EXPO_PUBLIC_API_URL node --test --test-reporter=tap scripts/*.test.cjs scripts/check-locales.cjs > "$RUNNER_TEMP/afroeat-tests.log" 2>&1) || { echo 'PRIVATE_SOURCE_TESTS_FAILED'; exit 1; }
+          grep -E '^# (tests|pass|fail) ' "$RUNNER_TEMP/afroeat-tests.log"
+          grep -qx '# tests 501' "$RUNNER_TEMP/afroeat-tests.log"
+          grep -qx '# pass 501' "$RUNNER_TEMP/afroeat-tests.log"
+          grep -qx '# fail 0' "$RUNNER_TEMP/afroeat-tests.log"
+          rm -f "$RUNNER_TEMP/afroeat-tests.log"
+          git apply --index "$patchfile" 2>/dev/null
+          test "$(git diff --cached --name-only | sort)" = "$(printf '%s\n' app/profile/payment.js scripts/legal-pages.test.cjs scripts/profile-card-routing.test.cjs scripts/profile-native-card.test.cjs | sort)"
+          for f in app/profile/payment.js scripts/legal-pages.test.cjs scripts/profile-card-routing.test.cjs scripts/profile-native-card.test.cjs; do
+            test "$(git rev-parse ":$f")" = "$(git -C "$source_check" rev-parse ":$f")"
+          done
+          git -c user.name='AfroEat Build' -c user.email='build@users.noreply.github.com' commit --quiet -m 'Apply approved native fixes for private EAS build'
+          test -z "$(git status --porcelain)"
+          echo "PRIVATE_BUILD_COMMIT=$(git rev-parse HEAD)"
+          echo "PRIVATE_BUILD_TREE=$(git rev-parse HEAD^{tree})"
+      - name: Validate EAS resolved config (no values logged)
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: |
-          if [ -z "$EXPO_TOKEN" ]; then
-            echo "::error::Le secret EXPO_TOKEN est absent (expo.dev → Settings → Access tokens)."
-            exit 1
+          set -euo pipefail
+          test -n "$EXPO_TOKEN"
+          set +e
+          npm exec --yes --package eas-cli@28.5.0 -- eas config -p android -e production --json --non-interactive 2>/dev/null | node scripts/check-eas-prod-apk-config.cjs
+          codes=("${PIPESTATUS[@]}")
+          set -e
+          test "${codes[0]}" -eq 0 && test "${codes[1]}" -eq 0
+          if ! npm exec --yes --package eas-cli@28.5.0 -- eas env:exec production 'node scripts/check-eas-prod-apk-config.cjs --private-env' --non-interactive 2>/dev/null; then
+            echo 'EAS_PREFLIGHT_PRIVATE_ENV_FAILED'; exit 1
           fi
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: npm
-      - name: Setup EAS
-        uses: expo/expo-github-action@v9
-        with:
-          eas-version: latest
-          token: ${{ secrets.EXPO_TOKEN }}
-      - name: Install dependencies
-        run: npm ci --legacy-peer-deps
-      - name: Lancer la construction
+      - name: Start exact remote-signed APK without submit
         env:
-          NPM_CONFIG_LEGACY_PEER_DEPS: "true"
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: |
-          SUBMIT=""
-          if [ "${{ inputs.submit }}" = "true" ]; then
-            if [ "${{ inputs.profile }}" != "production" ]; then
-              echo "::error::L'envoi au magasin n'est possible qu'avec le profil production."
-              exit 1
-            fi
-            SUBMIT="--auto-submit"
-          fi
-          eas build --platform ${{ inputs.platform }} --profile ${{ inputs.profile }} --non-interactive --no-wait $SUBMIT
+          set -euo pipefail
+          test -n "$EXPO_TOKEN"
+          test -z "$(git status --porcelain)"
+          curl -fsS --max-time 25 https://afroeat-api-staging.vercel.app/api/restaurants/commerce-status | jq -e '.marketplaceCommerceEnabled == false and .marketplaceTestCommerceEnabled == false and .marketplaceOrderSafetyReady == true' >/dev/null
+          npm exec --yes --package eas-cli@28.5.0 -- eas build --platform android --profile production --non-interactive --freeze-credentials --no-wait --json --message 'AfroEat current native corrected APK private, no submission' 2>/dev/null | node -e 'let o=JSON.parse(require("fs").readFileSync(0,"utf8"));let x=Array.isArray(o)?o[0]:o;if(!x?.id||! /^[0-9a-f-]{36}$/i.test(x.id))process.exit(1);console.log("EAS_BUILD_ID="+x.id)'
