@@ -49,5 +49,10 @@ test('assistance publique sans formulaire, contact public et tickets privés', (
   assert.match(legalPage, /href="\/legal\/support"/);
   assert.match(support, /showSupportLink=\{false\}/);
   assert.match(docs, /\| Assistance \| https:\/\/afroeat-app\.vercel\.app\/legal\/support \|/);
-  assert.match(profileLayout, /if \(!isAuthenticated\) \{\s*return <Redirect href="\/auth\/role"/);
+  // Anonymous profiles must redirect before rendering private routes. The only
+  // alternate destination is fixed client login for a hosted card return.
+  assert.match(profileLayout, /if \(!isAuthenticated\) \{\s*return <Redirect href=\{webCardReturn\s*\? \{ pathname: '\/auth\/login', params: \{ role: 'client', intent: 'saved-card-return', cardSetup: webCardReturn \} \}\s*:\s*'\/auth\/role'\} \/>/);
+  assert.match(profileLayout, /Platform\.OS === 'web' && pathname === '\/profile\/payment' &&\s*\['success', 'cancel'\]\.includes\(params\?\.cardSetup\) \? params.cardSetup : null/);
+  assert.ok(profileLayout.indexOf('if (!isAuthenticated)') < profileLayout.indexOf('<Stack'));
+  assert.match(profileLayout, /roleWorkspace\.accountRedirect\(auth,\s*\{guestAllowed:false\}\)/);
 });
