@@ -1,0 +1,26 @@
+{
+  "id": "/",
+  "name": "AfroEat",
+  "short_name": "AfroEat",
+  "description": "Découvrez les restaurants, épiceries et boutiques africaines près de chez vous.",
+  "lang": "fr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#FBF6EC",
+  "theme_color": "#084424",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

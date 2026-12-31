@@ -3,8 +3,10 @@ const assert = require('node:assert/strict');
 const { createServer } = require('node:http');
 const { readFileSync } = require('node:fs');
 const path = require('node:path');
+const { pathToFileURL } = require('node:url');
 
 const clientSource = readFileSync(path.join(__dirname,'../services/apiClient.js'),'utf8');
+const recoverySource = readFileSync(path.join(__dirname,'../services/orderRecovery.cjs'),'utf8');
 const orderSource = readFileSync(path.join(__dirname,'../services/orderService.js'),'utf8');
 const authSource = readFileSync(path.join(__dirname,'../services/apiAuthPolicy.js'),'utf8');
 // Only the local fixture deadline is enlarged; production timeouts are unchanged.
@@ -23,6 +25,7 @@ async function fixture(t, routes) {
   const source = clientSource
     .replace("import { API_BASE_URL, API_CONFIG } from '../constants/api';",
       'const API_BASE_URL = ' + JSON.stringify(origin) + '; const API_CONFIG = {};')
+    .replace("from './requestAbortScope.cjs'", 'from ' + JSON.stringify(pathToFileURL(path.join(__dirname,'../services/requestAbortScope.cjs')).href))
     .replace("from './apiAuthPolicy'", 'from ' + JSON.stringify(asData(authSource.replace('module.exports =', 'export'))));
   const clientModule = asData(source);
   const client = await import(clientModule);
@@ -132,22 +135,30 @@ test('double clic et réponse perdue : la reprise retrouve un seul enregistremen
   const orderModule = await import(asData(orderSource
     .replace("'@react-native-async-storage/async-storage'",JSON.stringify(storage))
     .replace("'./apiClient'",JSON.stringify(clientModule))
+    .replace("'./orderRecovery.cjs'",JSON.stringify(asData('const module={exports:{}};\n'+recoverySource+'\nexport default module.exports;')))
     .replace("import { API_ENDPOINTS } from '../constants/api';",
       "const API_ENDPOINTS = { orders: { create: '/recette/commandes' } };")));
   const payload = {
     restaurant:'b'.repeat(24), fulfillment:'pickup', items:[{menuItem:'c'.repeat(24),quantity:1}],
   };
   const first = await Promise.allSettled([
-    orderModule.createOrder(payload,'jeton-factice'),
-    orderModule.createOrder(payload,'jeton-factice'),
+    orderModule.createOrder(payload,'jeton-factice','a'.repeat(24)),
+    orderModule.createOrder(payload,'jeton-factice','a'.repeat(24)),
   ]);
   assert.deepEqual(first.map(outcome=>outcome.status),['rejected','rejected']);
   assert.equal(calls.length,1);
   assert.equal(fakeOrders.size,1);
-  const retry = await orderModule.createOrder(payload,'jeton-factice');
+  const retry = await orderModule.createOrder(payload,'jeton-factice','a'.repeat(24));
   assert.equal(retry.order._id,id);
   assert.equal(calls.length,2);
   assert.equal(fakeOrders.size,1);
   assert.ok(keys[0]);
   assert.equal(keys[0],keys[1]);
+});
+
+test('erreur 5xx ne révèle ni message interne ni données techniques',async t=>{
+  const {client}=await fixture(t,(_q,r)=>asJson(r,500,{message:'FIXTURE_PRIVATE_STACK_SENTINEL',details:'FIXTURE_PRIVATE_DATA_SENTINEL'}));
+  await assert.rejects(client.apiGet('/recette/erreur',null,{retries:0}),e=>{
+    assert.equal(e.status,500);assert.equal(e.message,'Erreur interne du serveur.');assert.equal(e.data,null);return true;
+  });
 });

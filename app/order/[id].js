@@ -1,3 +1,5 @@
+import roleWorkspace from '../../services/roleWorkspace.cjs';
+import historyPresentation from '../../services/orderPresentation.cjs';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
   View,
@@ -40,32 +42,6 @@ const normalizeNumber = (value, fallback = 0) => {
 };
 
 const LIVE_REFRESH_INTERVAL_MS = 15000;
-
-const normalizeRole = (value) => {
-  const role = normalizeText(value, 'client').toLowerCase();
-
-  if (role === 'restaurant' || role === 'resto') return 'restaurant';
-
-  if (
-    role === 'livreur' ||
-    role === 'driver' ||
-    role === 'delivery' ||
-    role === 'courier'
-  ) {
-    return 'livreur';
-  }
-
-  if (
-    role === 'admin' ||
-    role === 'administrator' ||
-    role === 'superadmin' ||
-    role === 'super-admin'
-  ) {
-    return 'admin';
-  }
-
-  return 'client';
-};
 
 const normalizeStatus = (value) => {
   const status = normalizeText(value).toLowerCase();
@@ -120,7 +96,7 @@ const normalizeStatus = (value) => {
     return 'cancelled';
   }
 
-  return 'pending';
+  return 'unknown';
 };
 
 const getStatusLabel = (status) => {
@@ -136,8 +112,9 @@ const getStatusLabel = (status) => {
     case 'cancelled':
       return 'Annulée';
     case 'pending':
-    default:
       return 'En attente';
+    default:
+      return 'Statut à confirmer';
   }
 };
 
@@ -150,7 +127,7 @@ const getStatusStep = (status) => {
   if (safeStatus === 'on_the_way') return 4;
   if (safeStatus === 'delivered') return 5;
 
-  return 1;
+  return 0;
 };
 
 const getStatusColor = (status) => {
@@ -189,23 +166,7 @@ const getStatusIcon = (status) => {
   }
 };
 
-const formatPrice = (value, currency = 'EUR', locale = 'fr') => {
-  const amount = normalizeNumber(value, 0);
-  const normalizedCurrency = normalizeText(currency, 'EUR').toUpperCase();
-
-  try {
-    return new Intl.NumberFormat(locale, {
-      style: 'currency',
-      currency: normalizedCurrency,
-    }).format(amount);
-  } catch {
-    const formattedAmount = new Intl.NumberFormat(locale, {
-      maximumFractionDigits: 2,
-    }).format(amount);
-
-    return `${formattedAmount} ${normalizedCurrency}`;
-  }
-};
+const formatPrice = historyPresentation.priceText;
 
 const formatDate = (value, locale = 'fr') => {
   if (!value) return '—';
@@ -290,19 +251,14 @@ const normalizeOrder = (order) => {
     status: normalizeStatus(order?.status),
     statusLabel: getStatusLabel(order?.status),
     createdAt: order?.createdAt || order?.created_at || null,
-    currency: normalizeText(order?.currency, 'EUR'),
-    totalPrice: normalizeNumber(order?.totalPrice, 0),
+    currency: historyPresentation.currencyOf(order),
+    totalPrice: historyPresentation.totalOf(order),
     restaurantName: normalizeText(
       order?.restaurantName || order?.restaurant?.name,
       'Restaurant AFROEAT'
     ),
-    deliveryAddress: normalizeText(
-      order?.deliveryAddress ||
-        order?.address ||
-        order?.shippingAddress ||
-        order?.customerAddress
-    ),
-    paymentStatus: normalizeText(order?.paymentStatus, 'Non payé'),
+    deliveryAddress: historyPresentation.historicalAddress(order),
+    paymentStatus: normalizeText(order?.paymentStatus),
     items: Array.isArray(order?.items) ? order.items : [],
   };
 };
@@ -341,10 +297,10 @@ export default function OrderDetailScreen() {
   const loadedOrderIdRef = useRef(null);
 
   const currentRole = useMemo(() => {
-    return normalizeRole(role || user?.role || 'client');
-  }, [role, user]);
+    return roleWorkspace.workspaceRole({isAuthenticated,user,role});
+  }, [role, user, isAuthenticated]);
 
-  const isLoggedIn = Boolean(isAuthenticated && token && user?._id);
+  const isLoggedIn = Boolean(currentRole==='client' && token && user?._id);
 
   /**
    * =========================================================
@@ -455,18 +411,7 @@ export default function OrderDetailScreen() {
     return Array.isArray(order?.items) ? order.items : [];
   }, [order]);
 
-  const total = useMemo(() => {
-    if (order?.totalPrice) {
-      return normalizeNumber(order.totalPrice, 0);
-    }
-
-    return items.reduce((sum, item) => {
-      return (
-        sum +
-        normalizeNumber(item?.price, 0) * normalizeNumber(item?.quantity, 0)
-      );
-    }, 0);
-  }, [items, order]);
+  const total = historyPresentation.totalOf(order);
 
   const step = getStatusStep(order?.status);
   const isTerminal =
@@ -521,23 +466,8 @@ export default function OrderDetailScreen() {
    * =========================================================
    */
 
-  if (!authLoading && !isAuthenticated) {
-    return <Redirect href="/auth/role" />;
-  }
-
-  if (!authLoading && isAuthenticated && currentRole !== 'client') {
-    if (currentRole === 'restaurant') {
-      return <Redirect href="/restaurant/RestaurantDashboard" />;
-    }
-
-    if (currentRole === 'livreur') {
-      return <Redirect href="/livraison" />;
-    }
-
-    if (currentRole === 'admin') {
-      return <Redirect href="/admin" />;
-    }
-  }
+  const redirectPath=roleWorkspace.accountRedirect({isAuthenticated,user,role,loading:authLoading},{guestAllowed:false});
+  if(redirectPath)return <Redirect href={redirectPath}/>;
 
   /**
    * =========================================================
@@ -667,12 +597,10 @@ export default function OrderDetailScreen() {
             </View>
           ) : null}
 
-          {!!order?.deliveryAddress && (
-            <View style={styles.addressRow}>
-              <Ionicons name="location-outline" size={15} color="#606D5D" />
-              <Text style={styles.addressText}>{order.deliveryAddress}</Text>
-            </View>
-          )}
+          <View style={styles.addressRow}>
+            <Ionicons name={historyPresentation.isPickup(order)?'bag-handle-outline':'location-outline'} size={15} color="#606D5D" />
+            <Text style={styles.addressText}>{historyPresentation.isPickup(order)?t('order.pickupLabel'):t('order.deliveryAddressLabel')+': '+(order.deliveryAddress||t('order.unavailable'))}</Text>
+          </View>
 
           <View style={styles.metaRow}>
             <View style={styles.metaBadge}>
@@ -690,10 +618,14 @@ export default function OrderDetailScreen() {
             <View style={styles.metaBadge}>
               <Ionicons name="card-outline" size={14} color="#084424" />
               <Text style={styles.metaBadgeText}>
-                {order?.paymentStatus || t('order.unpaid')}
+                {order?.paymentStatus || t('order.paymentStateUnknown')}
               </Text>
             </View>
           </View>
+          <Text style={styles.historyNote}>{order?.currency?t('order.historicalCurrency',{currency:order.currency}):t('order.currencyUnknown')}</Text>
+          {order?.status==='pending'&&historyPresentation.isUnpaid(order.paymentStatus)?(
+            <View style={styles.pendingPaymentNote}><Ionicons name="information-circle-outline" size={18} color="#815000"/><Text style={styles.pendingPaymentText}>{t('order.pendingPaymentNote')}</Text></View>
+          ):null}
         </View>
 
         {isOnTheWay && (
@@ -974,6 +906,9 @@ const styles = StyleSheet.create({
     marginTop: 6,
   },
 
+  historyNote:{fontSize:12,color:'#526152',marginTop:8},
+  pendingPaymentNote:{flexDirection:'row',gap:8,alignItems:'flex-start',padding:12,borderRadius:12,backgroundColor:'#FFF3D8',marginTop:12},
+  pendingPaymentText:{flex:1,fontSize:13,lineHeight:19,color:'#815000'},
   statusCard: {
     backgroundColor: '#FFFFFF',
     borderRadius: 22,

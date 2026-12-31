@@ -27,5 +27,5 @@ test('tout 401 authentifié déconnecte, sauf routes d\'identifiants', () => {
 test('une session refusée déconnecte automatiquement', () => {
   const src = read('context', 'AuthContext.js');
   assert.match(src, /import \{ setUnauthorizedHandler \} from '\.\.\/services\/apiClient';/);
-  assert.match(src, /setUnauthorizedHandler\(\(\) => \{\s+logout\(\);/);
+  assert.match(src, /setUnauthorizedHandler\(\(rejectedToken\) => \{\s+if \(tokenRef.current === rejectedToken\) logout\(\{serverRejected: true\}\);/);
 });

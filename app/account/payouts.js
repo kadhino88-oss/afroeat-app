@@ -1,6 +1,7 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AppState,
+  Platform,
   ActivityIndicator,
   Alert,
   Pressable,
@@ -13,6 +14,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Redirect, router, useFocusEffect } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { isAllowedPaymentUrl } from '../../services/inputGuards';
+import payoutNavigation from '../../services/payoutNavigation.cjs';
 import * as WebBrowser from 'expo-web-browser';
 
 import { useAuth } from '../../context/AuthContext';
@@ -22,7 +24,7 @@ import {
   getStripeConnectStatus,
 } from '../../services/stripeConnectService';
 
-/** Pays où les versements sont ouverts (pilote : Genève, Annemasse, Annecy). */
+/** Pays proposés au pilote, sous réserve des contrôles Stripe et de la plateforme. */
 const PAYOUT_COUNTRIES = [
   { code: 'CH', labelKey: 'payouts.countrySwitzerland' },
   { code: 'FR', labelKey: 'payouts.countryFrance' },
@@ -37,23 +39,37 @@ export default function PayoutsScreen() {
   const [status, setStatus] = useState(null);
   const [loading, setLoading] = useState(true);
   const [opening, setOpening] = useState(false);
+  const [statusError, setStatusError] = useState(false);
+  const [actionError, setActionError] = useState(false);
+  const requestGeneration = useRef(0);
+  const actionInProgress = useRef(false);
+  const eligibleRole = ['restaurant', 'livreur'].includes(String(auth.role || auth.user?.role || '').toLowerCase());
 
   const loadStatus = useCallback(async () => {
-    if (!auth.token) return;
+    if (!auth.token || !eligibleRole) return;
+    const generation = ++requestGeneration.current;
+    setLoading(true);
+    setStatusError(false);
     try {
       const result = await getStripeConnectStatus(auth.token);
+      if (generation !== requestGeneration.current) return;
+      if (result?.success !== true || typeof result.hasAccount !== 'boolean') throw new Error('Invalid payout status');
       setStatus(result);
       if (result?.countryCode) setCountryCode(String(result.countryCode).toUpperCase());
-    } catch (error) {
-      Alert.alert(t('common.error'), error?.message || t('payouts.statusError'));
+    } catch {
+      if (generation === requestGeneration.current) {
+        setStatus(null);
+        setStatusError(true);
+      }
     } finally {
-      setLoading(false);
+      if (generation === requestGeneration.current) setLoading(false);
     }
-  }, [auth.token, t]);
+  }, [auth.token, eligibleRole]);
 
   useFocusEffect(
     useCallback(() => {
       loadStatus();
+      return () => { requestGeneration.current += 1; };
     }, [loadStatus])
   );
 
@@ -68,47 +84,63 @@ export default function PayoutsScreen() {
     return <View style={styles.center}><ActivityIndicator size="large" color="#084424" /></View>;
   }
   if (!auth.isAuthenticated || !auth.token) return <Redirect href="/auth/role" />;
-  if (!['restaurant', 'livreur'].includes(String(auth.role || auth.user?.role || '').toLowerCase())) {
+  if (!eligibleRole) {
     return <Redirect href="/(tabs)" />;
   }
 
+  const openSecureLink = async (url) => {
+    if (!payoutNavigation.isConnectUrl(url)) throw new Error(t('payouts.statusError'));
+    return payoutNavigation.openConnectUrl(url, {
+      web: Platform.OS === 'web',
+      navigate: target => globalThis.location.assign(target),
+      openBrowser: target => WebBrowser.openBrowserAsync(target),
+    });
+  };
   const startOnboarding = async () => {
+    if (actionInProgress.current || loading || statusError || !status) return;
     const normalizedCountry = countryCode.trim().toUpperCase();
-    if (!/^[A-Z]{2}$/.test(normalizedCountry)) {
+    if (!PAYOUT_COUNTRIES.some(country => country.code === normalizedCountry)) {
       Alert.alert(t('common.error'), t('payouts.countryCodeError'));
       return;
     }
     try {
+      actionInProgress.current = true;
       setOpening(true);
+      setActionError(false);
       const result = await createStripeConnectOnboardingLink(normalizedCountry, auth.token);
       if (!result?.url || !isAllowedPaymentUrl(result.url)) throw new Error(t('payouts.statusError'));
-      await WebBrowser.openBrowserAsync(result.url);
-      await loadStatus();
-    } catch (error) {
-      Alert.alert(t('common.error'), error?.message || t('payouts.statusError'));
+      await openSecureLink(result.url);
+      if (Platform.OS !== 'web') await loadStatus();
+    } catch {
+      setActionError(true);
     } finally {
+      actionInProgress.current = false;
       setOpening(false);
     }
   };
 
   const openStripeDashboard = async () => {
+    if (actionInProgress.current || loading || statusError || !status?.accountReady) return;
     try {
+      actionInProgress.current = true;
       setOpening(true);
+      setActionError(false);
       const result = await createStripeConnectDashboardLink(auth.token);
       if (!result?.url || !isAllowedPaymentUrl(result.url)) throw new Error(t('payouts.statusError'));
-      await WebBrowser.openBrowserAsync(result.url);
-      await loadStatus();
-    } catch (error) {
-      Alert.alert(t('common.error'), error?.message || t('payouts.statusError'));
+      await openSecureLink(result.url);
+      if (Platform.OS !== 'web') await loadStatus();
+    } catch {
+      setActionError(true);
     } finally {
+      actionInProgress.current = false;
       setOpening(false);
     }
   };
 
   // « Prêt » = le partenaire a terminé son dossier Stripe, même si la plateforme n'a pas encore ouvert les
   // versements (sinon l'écran affichait « vérification en cours » pour toujours).
-  const isReady = Boolean(status?.connected || status?.accountReady);
-  const statusLabel = status?.connected
+  const isReady = status?.connected === true || status?.accountReady === true;
+  const statusLabel = statusError ? t('payouts.statusError') : status?.connected
     ? t('payouts.statusConnected')
     : status?.accountReady
       ? t('payouts.statusPlatformPaused')
@@ -125,6 +157,8 @@ export default function PayoutsScreen() {
       <Text style={styles.eyebrow}>AFROEAT</Text>
       <Text style={styles.title}>{t('payouts.title')}</Text>
       <Text style={styles.body}>{t('payouts.intro')}</Text>
+      <Text style={styles.bodySmall}>{t('payouts.noSeparateAccount')}</Text>
+      <Text style={styles.bodySmall}>{t('payouts.identityHelp')}</Text>
 
       <View style={styles.statusCard}>
         {loading ? (
@@ -148,7 +182,7 @@ export default function PayoutsScreen() {
         )}
       </View>
 
-      {!isReady && (
+      {!statusError && !isReady && status && (
         <View style={styles.formCard}>
           <Text style={styles.label}>{t('payouts.countryLabel')}</Text>
           <View style={styles.countryRow}>
@@ -158,9 +192,9 @@ export default function PayoutsScreen() {
                 <Pressable
                   key={country.code}
                   accessibilityRole="radio"
-                  accessibilityState={{ selected }}
+                  accessibilityState={{ selected, checked: selected, disabled: opening || loading || status?.hasAccount === true }}
                   accessibilityLabel={t(country.labelKey)}
-                  disabled={opening}
+                  disabled={opening || loading || status?.hasAccount === true}
                   onPress={() => setCountryCode(country.code)}
                   style={[styles.countryChip, selected && styles.countryChipSelected]}
                 >
@@ -171,15 +205,15 @@ export default function PayoutsScreen() {
               );
             })}
           </View>
-          <Text style={styles.bodySmall}>{t('payouts.countryHelp')}</Text>
+          <Text style={styles.bodySmall}>{t(status?.hasAccount ? 'payouts.countryLocked' : 'payouts.countryHelp')}</Text>
         </View>
       )}
 
       <Pressable
         accessibilityRole="button"
-        disabled={loading || opening || Boolean(isReady)}
+        disabled={loading || opening || Boolean(isReady) || statusError || !status || !PAYOUT_COUNTRIES.some(country => country.code === countryCode)}
         onPress={startOnboarding}
-        style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed, (loading || opening || isReady) && styles.disabled]}
+        style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed, (loading || opening || isReady || statusError || !status || !PAYOUT_COUNTRIES.some(country => country.code === countryCode)) && styles.disabled]}
       >
         {opening ? <ActivityIndicator color="#FFFFFF" /> : <Ionicons name="wallet-outline" size={19} color="#FFFFFF" />}
         <Text style={styles.primaryButtonText}>
@@ -188,12 +222,13 @@ export default function PayoutsScreen() {
       </Pressable>
 
       {isReady && (
-        <Pressable accessibilityRole="link" disabled={opening} onPress={openStripeDashboard} style={styles.refreshButton}>
+        <Pressable accessibilityRole="link" disabled={loading || opening || statusError} onPress={openStripeDashboard} style={styles.refreshButton}>
           <Ionicons name="open-outline" size={18} color="#084424" />
           <Text style={styles.refreshText}>{t('payouts.manageButton')}</Text>
         </Pressable>
       )}
 
+      {actionError && <Text accessibilityRole="alert" style={styles.bodySmall}>{t('payouts.actionError')}</Text>}
       <Pressable accessibilityRole="button" disabled={loading || opening} onPress={loadStatus} style={styles.refreshButton}>
         <Ionicons name="refresh-outline" size={18} color="#084424" />
         <Text style={styles.refreshText}>{t('payouts.refreshButton')}</Text>

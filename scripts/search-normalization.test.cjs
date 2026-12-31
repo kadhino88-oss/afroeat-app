@@ -33,3 +33,16 @@ test('la recherche annuaire reconnaît les ligatures et garde les exclusions', a
   assert.equal(matchesAfricanPlaceSearch(place, 'boeuf pizza'), false);
   assert.equal(matchesAfricanPlaceSearch(place, 'poulet'), false);
 });
+
+test('recherche annuaire : apostrophes typographiques et écriture compacte', async () => {
+  const { matchesAfricanPlaceSearch } = await import('../services/placeSearch.js');
+  const place = { name: "O'saveurs d'Afrique", cuisine: 'Cuisine ivoirienne', description: 'Bœuf braisé, cæsar', category: 'restaurant' };
+  for (const query of ["O’Saveurs", "O'Saveurs", 'O Saveurs', 'osaveurs', 'OʼSaveurs', 'O‘Saveurs', 'saveurs', 'O Saveurs d Afrique', 'BOEUF', 'CAESAR ivoirienne']) {
+    assert.equal(matchesAfricanPlaceSearch(place, query), true, query);
+  }
+  for (const query of ['boeuf pizza', 'poulet', 'MALIBU']) {
+    assert.equal(matchesAfricanPlaceSearch(place, query), false, query);
+  }
+  assert.equal(normalizeCatalogSearch('Afrique de l’est'), "afrique de l'est");
+  assert.equal(normalizeCatalogSearch('D’IVOIRE'), "d'ivoire");
+});

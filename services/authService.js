@@ -1,35 +1,15 @@
 import { apiGet, apiPost, apiPut } from './apiClient';
 import { API_ENDPOINTS } from '../constants/api';
+import serverRolePolicy from './serverRolePolicy.cjs';
 
 const normalizeText = (value, fallback = '') => {
   const normalized = String(value ?? '').trim();
   return normalized || fallback;
 };
 
-const normalizeRole = (value) => {
-  const role = normalizeText(value, 'client').toLowerCase();
-
-  if (role === 'restaurant' || role === 'resto') return 'restaurant';
-
-  if (
-    role === 'livreur' ||
-    role === 'driver' ||
-    role === 'delivery' ||
-    role === 'courier'
-  ) {
-    return 'livreur';
-  }
-
-  if (role === 'admin' || role === 'administrator' || role === 'superadmin') {
-    return 'admin';
-  }
-
-  return 'client';
-};
-
 const normalizeAccountStatus = (value, role = 'client') => {
   const status = normalizeText(value).toLowerCase();
-  const normalizedRole = normalizeRole(role);
+  const normalizedRole = serverRolePolicy.serverRole(role);
 
   if (
     status === 'approved' ||
@@ -160,9 +140,9 @@ const extractToken = (response) => {
 };
 
 const normalizeUserShape = (user) => {
-  if (!user || typeof user !== 'object') return null;
+  if (!user || typeof user !== 'object') throw serverRolePolicy.invalidServerRole();
 
-  const role = normalizeRole(user?.role);
+  const role = serverRolePolicy.requireServerRole(user);
 
   return {
     ...user,
@@ -222,10 +202,12 @@ const ensureStrongPassword = (password) => {
 };
 
 export const loginUser = async ({ email, password, role = 'client' }) => {
+  const selected=serverRolePolicy.selectedRole(role);
+  if(!selected)throw serverRolePolicy.invalidServerRole();
   const payload = {
     email: ensureValidEmail(email),
     password: ensureValidPassword(password),
-    role: normalizeRole(role),
+    role: selected,
   };
 
   const response = await apiPost(API_ENDPOINTS.auth.login, payload);
@@ -243,7 +225,7 @@ export const loginUser = async ({ email, password, role = 'client' }) => {
     throw new Error('Réponse de connexion invalide.');
   }
 
-  const backendRole = normalizeRole(user?.role);
+  const backendRole = serverRolePolicy.requireServerRole(user);
 
   if (payload.role !== 'admin' && backendRole !== payload.role) {
     throw new Error('Le compte utilisé ne correspond pas au rôle sélectionné.');
@@ -268,7 +250,7 @@ export const completeTwoFactorLogin = async ({ challengeToken, code }) => {
   });
   const user = normalizeUserShape(extractUser(response));
   const token = extractToken(response);
-  if (!user?._id || !token || normalizeRole(user?.role) !== 'admin') {
+  if (!user?._id || !token || serverRolePolicy.serverRole(user?.role) !== 'admin') {
     throw new Error('Réponse de connexion invalide.');
   }
   return { ...normalizeObject(response), user, token };
@@ -359,4 +341,12 @@ export const updateMyProfile = async (payload = {}, token) => {
     ...normalizeObject(response),
     user,
   };
+};
+
+
+// Native Bearer logout contract: 204 (including repeated revocation), not
+// a JSON success message. The API client never implicitly retries a mutation.
+export const revokeNativeSession = async (token) => {
+  const response = await apiPost(API_ENDPOINTS.auth.logout, {}, token, {timeout: 5000, retries: 0});
+  return response?.status === 204;
 };

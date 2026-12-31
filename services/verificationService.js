@@ -38,12 +38,12 @@ const compress = async (uri) => {
 export const getMyVerification = async (token) => apiGet(API_ENDPOINTS.verification.me, token);
 
 /**
- * Choisit une photo (galerie ou appareil), la réduit et l'envoie chiffrée au serveur.
+ * Choisit une photo dans la galerie, la réduit et l'envoie chiffrée au serveur.
  * `consent` doit être vrai : le partenaire a accepté le traitement de sa pièce.
  * Renvoie null si la personne annule.
  */
 export const pickAndUploadDocument = async (token, kind, consent) => {
-  if (Platform.OS !== 'web') {
+  if (Platform.OS === 'ios') {
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!permission?.granted) throw new VerificationUploadError('PERMISSION');
   }
@@ -69,7 +69,7 @@ export const deleteMyDocument = async (id, token) =>
 /* ADMIN */
 export const listVerificationDocuments = async (status, token) => {
   const response = await apiGet(API_ENDPOINTS.verification.adminList(status), token);
-  return Array.isArray(response?.items) ? response.items : [];
+  return {items:Array.isArray(response?.items)?response.items:[],extraRequestsEnabled:response?.extraRequestsEnabled===true};
 };
 
 export const getVerificationFile = async (id, token) => {
@@ -79,3 +79,8 @@ export const getVerificationFile = async (id, token) => {
 
 export const reviewVerificationDocument = async (id, decision, reason, token) =>
   apiPatch(API_ENDPOINTS.verification.adminReview(id), { decision, reason }, token);
+
+export const createExtraVerificationRequest=(request,token)=>apiPost(API_ENDPOINTS.verification.adminExtraRequest,request,token);
+
+export const listExtraVerificationRequests=(userId,token)=>apiGet(API_ENDPOINTS.verification.adminExtraList(userId),token);
+export const revokeExtraVerificationRequest=(request,token)=>apiPost(API_ENDPOINTS.verification.adminExtraRevoke,request,token);

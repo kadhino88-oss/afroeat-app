@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import { Image } from 'expo-image';
 import MerchantLogo from './MerchantLogo';
+import ownMedia from '../services/ownMedia.cjs';
 
 /**
  * Visuel d'un commerce répertorié : sa vraie image de présentation (reprise de son site) si elle existe,
@@ -23,27 +24,43 @@ const tintFor = (name) => {
 
 // Same logo treatment for public listings, official profiles and headers.
 export function PlaceLogo({ place, size = 84 }) {
-  return <MerchantLogo uri={place?.logoUrl} size={size} category={place?.category} />;
+  return <MerchantLogo source={ownMedia.merchantLogoSource(place, place?.logoUrl)} uri={place?.logoUrl} size={size} category={place?.category} />;
 }
 
-export default function PlaceCover({ place, style, markSize = 84 }) {
+export default function PlaceCover({ place, style, markSize = 84, source, badge = false }) {
+  const uri = String(place?.imageUrl || '').trim();
+  const selected = source === undefined ? ownMedia.merchantCoverSource(place, uri) : source;
+  const key = typeof selected === 'number' ? String(selected) : String(selected?.uri || 'none');
+  return <CoverContent key={key} place={place} style={style} markSize={markSize} source={selected} badge={badge} />;
+}
+function CoverContent({ place, style, markSize, source, badge }) {
   const [imageFailed, setImageFailed] = useState(false);
-  const imageUrl = String(place?.imageUrl || '').trim();
+  const [imageLoaded, setImageLoaded] = useState(false);
+  const web = Platform.OS === 'web';
   const [base, accent] = tintFor(place?.name);
 
-  if (imageUrl && !imageFailed) {
+  if (source && !imageFailed) {
     return (
-      <Image
-        source={{ uri: imageUrl }}
-        style={[styles.fill, style]}
-        contentFit="cover"
-        cachePolicy="memory-disk"
-        transition={180}
-        onError={() => setImageFailed(true)}
-      />
+      <View style={[styles.fill, style, { overflow: 'hidden', backgroundColor: base }]}>
+        {web && !imageLoaded ? <FallbackVisual place={place} markSize={markSize} base={base} accent={accent} style={StyleSheet.absoluteFillObject} /> : null}
+        <Image
+          source={source}
+          style={styles.fill}
+          contentFit="cover"
+          cachePolicy="memory-disk"
+          transition={web ? 0 : 180}
+          onLoad={() => setImageLoaded(true)}
+          onError={() => setImageFailed(true)}
+        />
+        {badge && (!web || imageLoaded) ? <View style={styles.imageBadge}><PlaceLogo place={place} size={48} /></View> : null}
+      </View>
     );
   }
 
+  return <FallbackVisual place={place} markSize={markSize} base={base} accent={accent} style={style} />;
+}
+
+function FallbackVisual({ place, markSize, base, accent, style }) {
   return (
     <View style={[styles.fill, styles.panel, { backgroundColor: base }, style]}>
       <View style={[styles.circle, styles.circleTop, { backgroundColor: accent }]} />
@@ -61,6 +78,7 @@ const styles = StyleSheet.create({
   circle: { position: 'absolute', width: 220, height: 220, borderRadius: 110, opacity: 0.55 },
   circleTop: { top: -120, right: -60 },
   circleBottom: { bottom: -140, left: -70 },
+  imageBadge: { position: 'absolute', bottom: 10, left: 10 },
   markShadow: {
     borderRadius: 24,
     shadowColor: '#0D1C11',

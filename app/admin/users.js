@@ -445,7 +445,7 @@ export default function AdminUsersScreen() {
           limit: normalized.limit,
         });
       } catch (error) {
-        console.log('Erreur admin users :', error);
+        console.log('Erreur admin users :');
 
         const message =
           error?.message || t('admin.users.fetchErrorFallback');
@@ -560,7 +560,7 @@ export default function AdminUsersScreen() {
 
         Alert.alert(t('common.success'), successMessage);
       } catch (error) {
-        console.log('Erreur update user status :', error);
+        console.log('Erreur update user status :');
         Alert.alert(
           t('common.error'),
           error?.message || t('admin.users.updateAccountErrorFallback')

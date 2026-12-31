@@ -1,3 +1,4 @@
+import ListingCommerceBand from '../../components/ListingCommerceBand';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
   View,
@@ -14,17 +15,20 @@ import {
   Platform,
 } from 'react-native';
 import { Image } from 'expo-image';
+import OwnImage from '../../components/OwnImage';
+import ownMedia from '../../services/ownMedia.cjs';
 import RestaurantReviews from '../../components/RestaurantReviews';
 import MerchantLogo from '../../components/MerchantLogo';
 import { restaurantLogo } from '../../services/merchantBrand';
 import menuSearchTools from '../../services/menuSearch.cjs';
-import { canOrderAtRestaurant, readMarketplaceCommerceStatus } from '../../services/marketplaceCommerce';
+import { canOrderAtRestaurant, canPrepareRestaurantCart, readMarketplaceCommerceStatus, restaurantCommerceStatusEndpoint } from '../../services/marketplaceCommerce';
 import { useLocalSearchParams, useFocusEffect, router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { apiGet } from '../../services/apiClient';
 import { API_ENDPOINTS } from '../../constants/api';
 import { useCart } from '../../context/CartContext';
 import { useAuth } from '../../context/AuthContext';
+import roleWorkspace from '../../services/roleWorkspace.cjs';
 import { useTranslation } from 'react-i18next';
 import {
   addFavoriteRestaurant,
@@ -40,7 +44,6 @@ import i18n from '../../i18n';
  */
 
 const LOGO_IMAGE = require('../../assets/images/icon.png');
-const FALLBACK_RESTAURANT_IMAGE = require('../../assets/images/icon.png');
 
 /**
  * =========================================================
@@ -202,7 +205,7 @@ const normalizeRestaurant = (data) => {
     address: normalizeText(
       data?.address || data?.location?.address || data?.fullAddress
     ),
-    isOpen: normalizeBoolean(data?.isOpen, false),
+    isOpen: typeof data?.isOpen === 'boolean' ? data.isOpen : null,
     city: normalizeText(data?.city || data?.location?.city),
     country: normalizeText(data?.country || data?.location?.country),
     deliveryFee: normalizeNumber(
@@ -246,6 +249,8 @@ const normalizeMenuItem = (item, restaurant, index = 0) => {
 
   return {
     ...item,
+    // Verify the original server record before normalization fills defaults.
+    cartSourceVerified: canPrepareRestaurantCart(restaurant, item),
     _id: id,
     id,
     name: normalizeText(item?.name || item?.title || item?.label, i18n.t('restaurant.menuScreen.dishFallback')),
@@ -350,33 +355,8 @@ const getItemKey = (item, index) => {
   return String(item?.id || item?._id || `row-${index}`);
 };
 
-const getRestaurantImageSource = (restaurant) => {
-  const imageUri = normalizeText(restaurant?.coverImage || restaurant?.image);
-
-  if (imageUri) {
-    return { uri: imageUri };
-  }
-
-  return FALLBACK_RESTAURANT_IMAGE;
-};
-
-const getMenuItemImageSource = (item, restaurant) => {
-  const imageUri = normalizeText(item?.image);
-
-  if (imageUri) {
-    return { uri: imageUri };
-  }
-
-  const restaurantUri = normalizeText(
-    restaurant?.coverImage || restaurant?.image
-  );
-
-  if (restaurantUri) {
-    return { uri: restaurantUri };
-  }
-
-  return FALLBACK_RESTAURANT_IMAGE;
-};
+const getRestaurantImageSource = (restaurant) => ownMedia.merchantCoverSource(restaurant);
+const getMenuItemImageSource = (item, restaurant) => ownMedia.dishPhotoSource(item, restaurant);
 
 /**
  * =========================================================
@@ -401,7 +381,8 @@ export default function RestaurantScreen() {
 
   const [restaurant, setRestaurant] = useState(null);
   const [commerceStatus, setCommerceStatus] = useState('checking');
-  const canOrderHere = canOrderAtRestaurant(commerceStatus, restaurant);
+  const canUseConsumerCart = auth.loading !== true && roleWorkspace.isConsumer(roleWorkspace.workspaceRole(auth));
+  const canOrderHere = canUseConsumerCart && canOrderAtRestaurant(commerceStatus, restaurant);
   const [menu, setMenu] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -527,7 +508,9 @@ export default function RestaurantScreen() {
       let active = true;
       setCommerceStatus('checking');
       // The catalogue stays usable while the independent ordering check loads.
-      apiGet(API_ENDPOINTS.restaurants.commerceStatus)
+      const endpoint = restaurantCommerceStatusEndpoint(API_ENDPOINTS.restaurants.commerceStatus, id);
+      if (!endpoint) { setCommerceStatus('unavailable'); return undefined; }
+      apiGet(endpoint)
         .then((payload) => {
           if (active) setCommerceStatus(readMarketplaceCommerceStatus(payload));
         })
@@ -634,9 +617,7 @@ export default function RestaurantScreen() {
         return;
       }
 
-      if (commerceStatus !== 'open') return;
-
-      if (!canOrderHere) {
+      if (!canUseConsumerCart || item?.cartSourceVerified !== true || !canPrepareRestaurantCart(restaurant, item)) {
         Alert.alert(
           t('restaurant.closedTitle'),
           t('restaurant.closedBody')
@@ -683,7 +664,7 @@ export default function RestaurantScreen() {
         setAddingId(null);
       }
     },
-    [addToCart, restaurant, addingId, canOrderHere, commerceStatus, t]
+    [addToCart, restaurant, addingId, canUseConsumerCart, t]
   );
 
   /**
@@ -778,18 +759,10 @@ export default function RestaurantScreen() {
         <View style={[styles.card, IS_WEB && styles.webCard]}>
           <View style={styles.cardContent}>
             <View style={[styles.itemImageWrap, IS_WEB && styles.webItemImageWrap]}>
-              <Image
+              <OwnImage
                 source={itemImageSource}
                 style={[styles.itemImage, IS_WEB && styles.webItemImage, styles.itemImageInWrap]}
-                contentFit="cover"
-                cachePolicy="memory-disk"
-                transition={160}
               />
-              {item.imageIsIllustration ? (
-                <Text style={styles.illustrationLabel} numberOfLines={1}>
-                  {t('menu.illustrationPhoto')}
-                </Text>
-              ) : null}
             </View>
 
             <View style={styles.textContent}>
@@ -839,7 +812,7 @@ export default function RestaurantScreen() {
               </View>
             </View>
 
-            {canOrderHere && <Pressable
+            {canUseConsumerCart && item.cartSourceVerified === true && canPrepareRestaurantCart(restaurant, item) && <Pressable
               style={({ pressed }) => [
                 styles.addBtn,
                 (pressed || isAdding || item?.available === false) &&
@@ -869,7 +842,7 @@ export default function RestaurantScreen() {
         </View>
       );
     },
-    [canOrderHere, restaurant, addingId, justAddedId, handleAddToCart, t]
+    [canUseConsumerCart, restaurant, addingId, justAddedId, handleAddToCart, t]
   );
 
   /**
@@ -914,13 +887,7 @@ export default function RestaurantScreen() {
       <StatusBar barStyle="light-content" />
 
       <View style={[styles.heroWrapper, IS_WEB && styles.webHero]}>
-        <Image
-          source={heroImageSource}
-          style={styles.cover}
-          contentFit="cover"
-          cachePolicy="memory-disk"
-          transition={180}
-        />
+        <OwnImage source={heroImageSource} style={styles.cover} iconSize={48} />
 
         <View style={styles.overlay} />
         <View style={styles.overlaySoft} />
@@ -1002,7 +969,7 @@ export default function RestaurantScreen() {
           ) : null}
 
           <View style={styles.heroTitleRow}>
-            <MerchantLogo uri={restaurant.logo} size={60} testID="restaurant-brand-logo" />
+            <MerchantLogo uri={restaurant.logo} source={ownMedia.merchantLogoSource(restaurant, restaurant.logo)} size={72} testID="restaurant-brand-logo" />
             <Text style={[styles.heroTitle, styles.heroTitleFlex]}>{restaurant.name}</Text>
           </View>
 
@@ -1073,13 +1040,14 @@ export default function RestaurantScreen() {
             </View>
             )}
 
+            <ListingCommerceBand status={commerceStatus} place={restaurant} />
             <View style={styles.infoCard}>
               <View style={styles.metaRow}>
                 <Ionicons name="restaurant-outline" size={16} color="#C8331A" />
                 <Text style={styles.metaText}>
                   {restaurant.cuisine}
                   {restaurant.city ? ` • ${restaurant.city}` : ''}
-                  {` • ${t(restaurant.isOpen ? 'restaurant.onPremisesOpen' : 'restaurant.onPremisesClosed')}`}
+                  {typeof restaurant.isOpen === 'boolean' ? ` • ${t(restaurant.isOpen ? 'restaurant.onPremisesOpen' : 'restaurant.onPremisesClosed')}` : ''}
                 </Text>
               </View>
 
@@ -1097,16 +1065,22 @@ export default function RestaurantScreen() {
                     {t('restaurant.deliveryFee', { amount: formatPrice(restaurant.deliveryFee, restaurant.currency) })}
                   </Text>
                 </View>
-              ) : commerceStatus !== 'open' ? (
+              ) : commerceStatus !== 'open' || restaurant.onlineOrderingEligible !== true ? (
                 <View style={styles.metaRow}>
                   <Ionicons name="information-circle-outline" size={16} color="#606D5D" />
                   <Text style={styles.metaText} accessibilityLiveRegion="polite">
                     {t(commerceStatus === 'checking' ? 'restaurant.onlineOrderChecking' :
-                      commerceStatus === 'not-yet' ? 'restaurant.onlineOrderComingSoon' :
-                        'restaurant.onlineOrderUnavailable')}
+                      'restaurant.onlineOrderUnavailable')}
                   </Text>
                 </View>
               ) : null}
+
+              {!canOrderHere && canUseConsumerCart && menu.some(item => item.cartSourceVerified === true && canPrepareRestaurantCart(restaurant, item)) && (
+                <View style={styles.metaRow}>
+                  <Ionicons name="bag-handle-outline" size={16} color="#606D5D" />
+                  <Text style={styles.metaText}>{t('restaurant.cartDraftNotice')}</Text>
+                </View>
+              )}
 
               {!!restaurant.description && (
                 <Text style={styles.descriptionBlock}>
@@ -1118,6 +1092,11 @@ export default function RestaurantScreen() {
             <RestaurantReviews restaurantId={restaurant._id} />
 
             <Text style={styles.menuSectionTitle}>{t('restaurant.menu')}</Text>
+            {filteredMenu.some(item => item?.imageIsIllustration === true) ? (
+              <Text style={styles.menuIllustrationNotice}>
+                {t('menu.illustrationNotice')}
+              </Text>
+            ) : null}
 
             <View style={styles.menuSearchBox}>
               <Ionicons name="search-outline" size={18} color="#606D5D" />
@@ -1498,6 +1477,13 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
 
+  menuIllustrationNotice: {
+    color: '#475647',
+    fontSize: 12,
+    lineHeight: 18,
+    marginBottom: 8,
+  },
+
   menuSearchBox: {
     minHeight: 48,
     flexDirection: 'row',
@@ -1596,20 +1582,6 @@ const styles = StyleSheet.create({
   itemImageWrap: { position: 'relative', alignSelf: 'flex-start', marginRight: 12 },
   webItemImageWrap: { marginRight: 16 },
   itemImageInWrap: { marginRight: 0 },
-  illustrationLabel: {
-    position: 'absolute',
-    left: 4,
-    right: 4,
-    bottom: 4,
-    paddingHorizontal: 4,
-    paddingVertical: 2,
-    borderRadius: 6,
-    backgroundColor: 'rgba(13, 28, 17, 0.62)',
-    color: '#FFFFFF',
-    fontSize: 9,
-    fontWeight: '700',
-    textAlign: 'center',
-  },
   itemImage: {
     width: 78,
     height: 78,

@@ -39,8 +39,8 @@ test('Accueil et Explorer privilégient le catalogue, la vitrine publique évite
   const explore = fs.readFileSync('app/(tabs)/explore.js', 'utf8');
   const landing = fs.readFileSync('app/index.web.js', 'utf8');
   assert.equal((home.match(/mergeCatalogPlaces\(partners, publicPlaces\)/g) || []).length, 2);
-  assert.match(explore, /mergeCatalogPlaces\(categoryRestaurants \?\? restaurants, publicPlaces\)/);
-  assert.match(landing, /setNearby\(uniqueDirectoryPlaces\(places\)\)/);
+  assert.match(explore, /mergeCatalogPlaces\(restaurants, publicPlaces\)/);
+  assert.match(landing, /places:\s*uniqueDirectoryPlaces\(places\)/);
 });
 
 test('frais et délais de livraison masqués pendant la vérification, la fermeture ou une erreur API', async () => {
@@ -51,7 +51,8 @@ test('frais et délais de livraison masqués pendant la vérification, la fermet
   }
   assert.equal(canOrderAtRestaurant('checking', { isOpen: true }), false);
   assert.equal(canOrderAtRestaurant('open', { isOpen: false }), false);
-  assert.equal(canOrderAtRestaurant('open', { isOpen: true }), true);
+  assert.equal(canOrderAtRestaurant('open', { isOpen: true, onlineOrderingEligible:true }), true);
+  assert.equal(canOrderAtRestaurant('open', { isOpen: true }), false);
   assert.match(s, /useFocusEffect\([\s\S]*?refreshCommerceStatus\(\)/);
   assert.match(s, /apiGet\(API_ENDPOINTS.restaurants.commerceStatus\)/);
   assert.match(s, /showDelivery = !isPublicListing && canOrderAtRestaurant\(commerceStatus, item\)/);

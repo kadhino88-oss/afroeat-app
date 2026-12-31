@@ -13,16 +13,17 @@ import {
   TextInput,
 } from 'react-native';
 import OwnImage from '../components/OwnImage';
-import { router, useFocusEffect } from 'expo-router';
+import { router, Redirect, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import SchedulePicker from '../components/SchedulePicker';
 import FadeInView from '../components/FadeInView';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
+import roleWorkspace from '../services/roleWorkspace.cjs';
 import { API_ENDPOINTS } from '../constants/api';
 import { apiGet } from '../services/apiClient';
-import { readMarketplaceCommerceStatus } from '../services/marketplaceCommerce';
-import { createOrder, getOrderQuote } from '../services/orderService';
+import { readMarketplaceCommerceStatus, restaurantCommerceStatusEndpoint } from '../services/marketplaceCommerce';
+import { createOrder, getOrderQuote, retirePendingOrder } from '../services/orderService';
 import { getMinimumOrderShortfall } from '../services/minimumOrder';
 import { useTranslation } from 'react-i18next';
 import { listMyAddresses, saveMyAddress, removeMyAddress } from '../services/userService';
@@ -146,6 +147,7 @@ export default function CheckoutScreen() {
   const { t } = useTranslation();
   const cart = useCart() || {};
   const auth = useAuth() || {};
+  const workspaceRedirect = roleWorkspace.accountRedirect(auth);
 
   const cartItems = cart.cartItems;
   const totals = cart.totals || EMPTY_TOTALS;
@@ -153,10 +155,12 @@ export default function CheckoutScreen() {
   const getRestaurantId = cart.getRestaurantId;
 
   const user = auth.user ?? null;
+  const clientId = user?._id;
   const token = auth.token;
   const isAuthenticated = Boolean(auth.isAuthenticated);
   const role = normalizeRole(auth.role || user?.role);
 
+  const commerceRestaurantId = normalizeText(typeof getRestaurantId === 'function' ? getRestaurantId() : cartItems?.[0]?.restaurantId || cartItems?.[0]?.restaurant?._id || cartItems?.[0]?.restaurant);
   const [commerceStatus, setCommerceStatus] = useState('checking');
   const orderingOpen = commerceStatus === 'open';
 
@@ -164,7 +168,9 @@ export default function CheckoutScreen() {
     useCallback(() => {
       let active = true;
       setCommerceStatus('checking');
-      apiGet(API_ENDPOINTS.restaurants.commerceStatus)
+      const endpoint = restaurantCommerceStatusEndpoint(API_ENDPOINTS.restaurants.commerceStatus, commerceRestaurantId);
+      if (!endpoint) { setCommerceStatus('unavailable'); return undefined; }
+      apiGet(endpoint)
         .then((payload) => {
           if (active) setCommerceStatus(readMarketplaceCommerceStatus(payload));
         })
@@ -175,7 +181,7 @@ export default function CheckoutScreen() {
         active = false;
         setCommerceStatus('checking');
       };
-    }, [])
+    }, [commerceRestaurantId])
   );
 
   const [loading, setLoading] = useState(false);
@@ -195,7 +201,7 @@ export default function CheckoutScreen() {
   const isPickup = fulfillment === 'pickup';
   const [promoError, setPromoError] = useState('');
 
-  const isLoggedIn = Boolean(isAuthenticated && token && user?._id);
+  const isLoggedIn = Boolean(isAuthenticated && token && clientId);
   const isClient = role === 'client';
 
   const safeCartItems = useMemo(() => {
@@ -566,7 +572,7 @@ export default function CheckoutScreen() {
         notes: '',
       };
 
-      const response = await createOrder(payload, token);
+      const response = await createOrder(payload, token, clientId);
       const createdOrder = response?.order || response?.data?.order || response?.data || response;
       const orderId = getOrderIdFromResponse(response);
 
@@ -574,6 +580,12 @@ export default function CheckoutScreen() {
         throw new Error(
           'La commande a été créée, mais son identifiant est introuvable. Vérifie tes commandes avant de réessayer.'
         );
+      }
+
+      if (response?.duplicate === true && (createdOrder?.status !== 'En attente' || createdOrder?.paymentStatus !== 'Non payé')) {
+        await retirePendingOrder(orderId, clientId, token);
+        router.replace(`/order/${orderId}`);
+        return;
       }
 
       const serverAmount = Number(
@@ -607,6 +619,15 @@ export default function CheckoutScreen() {
 
       return;
     } catch (error) {
+      if (error?.data?.code === 'IDEMPOTENCY_KEY_REUSED' || error?.code === 'ORDER_INTENT_IN_FLIGHT' || error?.code === 'ORDER_RECOVERY_STORAGE_UNAVAILABLE') {
+        const existingId = String(error?.data?.existingOrderId || '');
+        const path = /^[a-f0-9]{24}$/i.test(existingId) ? '/order/' + existingId : '/(tabs)/orders';
+        Alert.alert(t('checkout.alertOrderFailedTitle'), error.message, [
+          { text: t('common.cancel', { defaultValue: 'Fermer' }), style: 'cancel' },
+          { text: t('order.viewMyOrders'), onPress: () => router.push(path) },
+        ]);
+        return;
+      }
       if (error?.data?.code === 'QUOTE_CHANGED') {
         try {
           const refreshedQuote = await getOrderQuote(
@@ -684,7 +705,11 @@ export default function CheckoutScreen() {
     restaurantId,
     t,
     token,
+    clientId,
   ]);
+
+  if (auth.loading) return <View style={{flex:1,backgroundColor:'#FBF6EC'}} />;
+  if (workspaceRedirect) return <Redirect href={workspaceRedirect} />;
 
   if (!orderingOpen) {
     return (

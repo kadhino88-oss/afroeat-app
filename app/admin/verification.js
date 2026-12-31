@@ -14,6 +14,7 @@ import { Redirect, useFocusEffect } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 
 import { useAuth } from '../../context/AuthContext';
+import ExtraVerificationRequest from '../../components/ExtraVerificationRequest';
 import {
   getVerificationFile,
   listVerificationDocuments,
@@ -29,6 +30,7 @@ export default function AdminVerificationScreen() {
 
   const [status, setStatus] = useState('pending');
   const [items, setItems] = useState([]);
+  const [extraRequestsEnabled,setExtraRequestsEnabled]=useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [images, setImages] = useState({});
@@ -40,7 +42,9 @@ export default function AdminVerificationScreen() {
     try {
       setLoading(true);
       setError('');
-      setItems(await listVerificationDocuments(status, token));
+      const result=await listVerificationDocuments(status, token);
+      setItems(result.items);
+      setExtraRequestsEnabled(result.extraRequestsEnabled);
     } catch (e) {
       setError(e?.message || t('admin.verification.loadError'));
     } finally {
@@ -51,6 +55,7 @@ export default function AdminVerificationScreen() {
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
   if (!auth.isAuthenticated) return <Redirect href="/auth/login?role=admin" />;
+  if(String(auth.role||auth.user?.role||'').toLowerCase()!=='admin') return <Redirect href="/(tabs)" />;
 
   const view = async (id) => {
     try {
@@ -118,7 +123,7 @@ export default function AdminVerificationScreen() {
         </View>
       ) : null}
 
-      {items.map((item) => (
+      {items.map((item,index) => (
         <View key={item.id} style={styles.card}>
           <Text style={styles.cardTitle}>{t(`verification.kind.${item.kind}`)}</Text>
           <Text style={styles.owner}>
@@ -128,6 +133,8 @@ export default function AdminVerificationScreen() {
           <Text style={styles.meta}>
             {t('admin.verification.sentOn', { date: new Date(item.createdAt).toLocaleDateString() })}
           </Text>
+          {extraRequestsEnabled && item.user?.id && items.findIndex(row=>row.user?.id===item.user.id)===index
+            ? <ExtraVerificationRequest user={item.user} token={token} /> : null}
           {item.status === 'rejected' && item.rejectionReason ? (
             <Text style={styles.meta}>{t('verification.rejectedReason', { reason: item.rejectionReason })}</Text>
           ) : null}

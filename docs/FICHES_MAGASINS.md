@@ -1,6 +1,6 @@
 # Fiches App Store et Google Play — textes prêts à copier
 
-Toutes les adresses ci-dessous sont publiques et répondent déjà. Quand le nom de domaine sera acheté,
+Vérifier les adresses publiques ci-dessous sur la version effectivement publiée avant la soumission. Quand le nom de domaine sera acheté,
 remplacer `afroeat-app.vercel.app` et `afroeat-api-staging.vercel.app` par le domaine définitif.
 
 ## Informations générales
@@ -15,7 +15,7 @@ remplacer `afroeat-app.vercel.app` et `afroeat-api-staging.vercel.app` par le do
 | Politique de confidentialité | https://afroeat-app.vercel.app/legal/privacy |
 | Conditions d'utilisation | https://afroeat-app.vercel.app/legal/terms |
 | Suppression du compte (Google, obligatoire) | https://afroeat-api-staging.vercel.app/api/users/account-deletion |
-| Assistance | https://afroeat-app.vercel.app/profile/help |
+| Assistance | https://afroeat-app.vercel.app/legal/support |
 | Site web | https://afroeat-app.vercel.app |
 | Pays de diffusion (lancement) | Suisse, France |
 

@@ -5,7 +5,7 @@ const test = require('node:test');
 const source = fs.readFileSync('app/cart.js', 'utf8');
 
 test('a saved basket checks ordering availability on focus and only explicit true unlocks the CTA', () => {
-  assert.match(source, /useFocusEffect\([\s\S]+?apiGet\(API_ENDPOINTS.restaurants.commerceStatus\)/);
+  assert.match(source, /useFocusEffect\([\s\S]+?restaurantCommerceStatusEndpoint\(API_ENDPOINTS.restaurants.commerceStatus, commerceRestaurantId\)/);
   assert.match(source, /readMarketplaceCommerceStatus\(payload\)/);
   assert.match(source, /canStartCheckout = commerceStatus === 'open'/);
   assert.match(source, /handleCheckout = useCallback\(\(\) => \{\s*if \(!canStartCheckout/);

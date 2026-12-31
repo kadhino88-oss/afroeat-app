@@ -6,6 +6,10 @@
   "cleanUrls": true,
   "rewrites": [
     {
+      "source": "/assets/node_modules/:asset*",
+      "destination": "/assets/vendor/:asset*"
+    },
+    {
       "source": "/admin/audit-log-details/:id",
       "destination": "/admin/audit-log-details/__id"
     },
@@ -80,5 +84,18 @@
         }
       ]
     }
-  ]
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "livraison/afroeat-idempotence-live-20261228": false,
+      "livraison/afroeat-ux-final-20261228": false,
+      "livraison/afroeat-pwa-20261228": false,
+      "livraison/afroeat-menu-propre-20261228": false,
+      "recette/afroeat-web-session-race-20261229": false,
+      "recette/afroeat-webkit-a11y-20261229": false,
+      "livraison/afroeat-menu-gateway-20261229": false,
+      "livraison/afroeat-activation-support-20261229": false,
+      "livraison/afroeat-retour-carte-web-20261229": false
+    }
+  }
 }

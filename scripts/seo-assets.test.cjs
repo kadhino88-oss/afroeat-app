@@ -131,11 +131,11 @@ test('page d\'accueil : un seul titre de niveau 1, des sous-titres, FAQ structur
   // Une page en français : les nouveaux textes restent en français (pas de mélange de langues).
   assert.match(landing, /t\(key, \{ lng: 'fr' \}\)/);
   assert.doesNotMatch(landing, /\{t\('landing\./);
-  // La vidéo est sous l'ombrage du texte (le texte reste lisible) et au-dessus de l'image de secours.
-  // La vidéo recouvre l'image de secours et son panneau décoratif (sinon un rectangle vert se dessine sur la vidéo) ;
-  // c'est son propre voile qui garde le texte lisible.
-  assert.ok(landing.indexOf('<HeroVideo compact={compact} />') > landing.indexOf('styles.heroShade'));
-  assert.ok(landing.indexOf('<HeroVideo compact={compact} />') < landing.indexOf('styles.heroCopy'));
+  // L'accueil utilise une illustration de plat attribuée et un visuel distinct du texte.
+  assert.doesNotMatch(landing, /<HeroVideo compact=/);
+  assert.match(landing, /<img src=\{Asset\.fromModule\(HERO_IMAGE\)\.uri\}/);
+  assert.match(landing, /Illustration de mafé · O’Saveurs d’Afrique/);
+  assert.match(landing, /heroVisualCompact/);
 });
 
 test('régions d\'Afrique : cartes colorées avec motif, pays et plats, texte blanc lisible (contraste ≥ 4,5:1)', () => {

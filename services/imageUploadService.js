@@ -39,7 +39,7 @@ const compress = async (uri) => {
  * Renvoie null si l'utilisateur annule.
  */
 export const pickAndUploadImage = async (token, { aspect = [4, 3] } = {}) => {
-  if (Platform.OS !== 'web') {
+  if (Platform.OS === 'ios') {
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!permission?.granted) throw new ImageUploadError('PERMISSION');
   }

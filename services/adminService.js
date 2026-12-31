@@ -1,5 +1,6 @@
 import { apiGet, apiPatch, apiPost, apiPut } from './apiClient';
 import { API_ENDPOINTS } from '../constants/api';
+import commercialActivationUI from './commercialActivationUI.cjs';
 
 const DEFAULT_PAGE = 1;
 const DEFAULT_LIMIT = 20;
@@ -432,6 +433,14 @@ export const getAdminRestaurantById = async (restaurantId, token) => {
   }
 
   return restaurant;
+};
+
+export const activateAdminRestaurantCommercially = async (restaurantId, code, token) => {
+  ensureToken(token);
+  if (!/^[a-f0-9]{24}$/i.test(String(restaurantId || ''))) throw new Error('Restaurant invalide.');
+  if (!String(token).startsWith('web-ui:')) throw new Error('Session Web administrateur requise.');
+  return apiPost(API_ENDPOINTS.admin.restaurantCommercialActivation(restaurantId),
+    commercialActivationUI.activationPayload(code), token);
 };
 
 export const getAdminDrivers = async (token, options = {}) => {

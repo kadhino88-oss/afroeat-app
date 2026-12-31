@@ -20,15 +20,10 @@ test('catalog search sends businessType and uses the backend isOpen parameter', 
   assert.ok(!search.includes('open: normalizeBoolean(isOpen, null)'), 'use the backend isOpen parameter name');
 });
 
-test('Explore loads grocery, drinks and shops through server-side business type filters', () => {
-  const screen = fs.readFileSync(
-    path.join(__dirname, '..', 'app', '(tabs)', 'explore.js'),
-    'utf8',
-  );
-  assert.ok(screen.includes('getAllRestaurants, searchRestaurants'));
-  assert.ok(screen.includes("'Épicerie': 'grocery'"));
-  assert.ok(screen.includes("'Boissons': 'drinks'"));
-  assert.ok(screen.includes("'Boutique': 'shop'"));
-  assert.ok(screen.includes('searchRestaurants({ businessType, token: tokenRef.current })'));
-  assert.ok(screen.includes('}, [activeFilter]);'));
+test('Explore uses authoritative businessType from the radius-scoped API and never loads a global category list', () => {
+  const screen = fs.readFileSync(path.join(__dirname, '..', 'app', '(tabs)', 'explore.js'), 'utf8');
+  assert.match(screen,/getNearbyRestaurants\(\{[\s\S]*?maxDistance: radiusKm/);
+  assert.match(screen,/merchantBusinessType = \{ epicerie: 'grocery', boissons: 'drinks', boutique: 'shop' \}/);
+  assert.match(screen,/businessType === merchantBusinessType/);
+  assert.doesNotMatch(screen,/getAllRestaurants|searchRestaurants|categoryRestaurants/);
 });

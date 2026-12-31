@@ -234,7 +234,7 @@ export default function RoleSelectionScreen() {
           await setSelectedRole(role);
         }
       } catch (error) {
-        console.log('Erreur handleLogin role:', error);
+        console.log('Erreur handleLogin role:');
       } finally {
         router.push({
           pathname: '/auth/login',
@@ -252,7 +252,7 @@ export default function RoleSelectionScreen() {
           await setSelectedRole(role);
         }
       } catch (error) {
-        console.log('Erreur handleRegister role:', error);
+        console.log('Erreur handleRegister role:');
       }
 
       if (role === 'client') {
@@ -335,6 +335,12 @@ export default function RoleSelectionScreen() {
           <Text style={styles.title}>{headline.title}</Text>
           <Text style={styles.subtitle}>{headline.subtitle}</Text>
           <Text style={styles.description}>{headline.description}</Text>
+          <Pressable accessibilityRole="button" onPress={() => router.push('/(tabs)/explore')} style={({ pressed }) => [styles.guestButton, pressed && styles.buttonPressed]}>
+            <Ionicons name="compass-outline" size={20} color="#FFFFFF" />
+            <Text style={styles.guestButtonText}>{t('auth.role.exploreAsGuest')}</Text>
+            <Ionicons name="arrow-forward" size={18} color="#FFFFFF" />
+          </Pressable>
+          <Text style={styles.guestHint}>{t('auth.role.exploreAsGuestHint')}</Text>
 
         </View>
 
@@ -575,6 +581,9 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(31,111,67,0.08)',
   },
 
+  guestButton: { marginTop: 20, minHeight: 48, alignSelf: 'stretch', paddingHorizontal: 18, borderRadius: 14, backgroundColor: '#084424', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
+  guestButtonText: { color: '#FFFFFF', fontSize: 15, fontWeight: '800', flexShrink: 1, textAlign: 'center' },
+  guestHint: { marginTop: 8, textAlign: 'center', fontSize: 12, color: '#606D5D', lineHeight: 18 },
   heroCard: {
     backgroundColor: '#FFFFFF',
     borderRadius: 28,

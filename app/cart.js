@@ -10,16 +10,18 @@ import {
   Platform,
 } from 'react-native';
 import OwnImage from '../components/OwnImage';
+import ownMedia from '../services/ownMedia.cjs';
 import MerchantLogo from '../components/MerchantLogo';
 import { normalizeMerchantLogo } from '../services/merchantBrand';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
-import { router, useFocusEffect } from 'expo-router';
+import roleWorkspace from '../services/roleWorkspace.cjs';
+import { router, Redirect, useFocusEffect } from 'expo-router';
 import CartIcon from '../components/CartIcon';
 import FadeInView from '../components/FadeInView';
 import { API_ENDPOINTS } from '../constants/api';
 import { apiGet } from '../services/apiClient';
-import { readMarketplaceCommerceStatus } from '../services/marketplaceCommerce';
+import { readMarketplaceCommerceStatus, restaurantCommerceStatusEndpoint } from '../services/marketplaceCommerce';
 import { useTranslation } from 'react-i18next';
 
 /**
@@ -108,6 +110,7 @@ export default function CartScreen() {
   const { t } = useTranslation();
   const cart = useCart() || {};
   const auth = useAuth() || {};
+  const workspaceRedirect = roleWorkspace.accountRedirect(auth);
 
   const cartItems = cart.cartItems;
   const totals = cart.totals || {};
@@ -152,6 +155,7 @@ export default function CartScreen() {
       .filter((item) => item?._id);
   }, [cartItems]);
 
+  const commerceRestaurantId = normalizeText(typeof getRestaurantId === 'function' ? getRestaurantId() : safeCartItems[0]?.restaurantId);
   const [commerceStatus, setCommerceStatus] = useState('checking');
   const canStartCheckout = commerceStatus === 'open';
   const hasCartItems = safeCartItems.length > 0;
@@ -161,7 +165,9 @@ export default function CartScreen() {
       if (!hasCartItems) return undefined;
       let active = true;
       setCommerceStatus('checking');
-      apiGet(API_ENDPOINTS.restaurants.commerceStatus)
+      const endpoint = restaurantCommerceStatusEndpoint(API_ENDPOINTS.restaurants.commerceStatus, commerceRestaurantId);
+      if (!endpoint) { setCommerceStatus('unavailable'); return undefined; }
+      apiGet(endpoint)
         .then((payload) => {
           if (active) setCommerceStatus(readMarketplaceCommerceStatus(payload));
         })
@@ -172,7 +178,7 @@ export default function CartScreen() {
         active = false;
         setCommerceStatus('checking');
       };
-    }, [hasCartItems])
+    }, [hasCartItems, commerceRestaurantId])
   );
 
   const cartCurrency = useMemo(() => {
@@ -379,7 +385,7 @@ export default function CartScreen() {
         <View style={styles.card}>
           <View style={styles.cardTopRow}>
             <View style={styles.itemImageWrap}>
-              <OwnImage uri={item?.image} style={styles.itemImage} />
+              <OwnImage source={ownMedia.dishPhotoSource(item)} style={styles.itemImage} />
               {item?.imageIsIllustration === true ? (
                 <View pointerEvents="none" style={styles.illustrationBadge}>
                   <Text style={styles.illustrationBadgeText} numberOfLines={2}>
@@ -462,6 +468,9 @@ export default function CartScreen() {
    * RENDER
    * =========================================================
    */
+
+  if (auth.loading) return <View style={{flex:1,backgroundColor:'#FBF6EC'}} />;
+  if (workspaceRedirect) return <Redirect href={workspaceRedirect} />;
 
   return (
     <FadeInView style={[styles.container, WEB_COLUMN]}>
@@ -651,7 +660,7 @@ export default function CartScreen() {
           <Text accessibilityLiveRegion="polite" role="status" style={styles.footerHelperText}>
             {t(commerceStatus === 'checking' ? 'restaurant.onlineOrderChecking' :
               commerceStatus === 'not-yet' ? 'restaurant.onlineOrderComingSoon' :
-              'restaurant.onlineOrderUnavailable')}
+              'restaurant.onlineOrderUnavailable')}{'\n'}{t('restaurant.cartDraftNotice')}
           </Text>
         )}
       </View>}

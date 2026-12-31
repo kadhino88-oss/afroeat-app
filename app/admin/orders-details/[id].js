@@ -419,7 +419,7 @@ export default function AdminOrderDetailsScreen() {
         setOrder(safeOrder);
         setLastLiveRefresh(new Date().toISOString());
       } catch (error) {
-        console.log('Erreur admin order details :', error);
+        console.log('Erreur admin order details :');
 
         const message =
           error?.message || t('admin.orderDetails.fetchErrorFallback');

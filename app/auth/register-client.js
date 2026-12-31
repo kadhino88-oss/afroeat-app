@@ -12,12 +12,13 @@ import {
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import FadeInView from '../../components/FadeInView';
 import LegalLinks from '../../components/LegalLinks';
 import { registerClient } from '../../services/authService';
 import { useAuth } from '../../context/AuthContext';
+import { useCart } from '../../context/CartContext';
 import { useTranslation } from 'react-i18next';
 
 /**
@@ -62,6 +63,10 @@ export default function RegisterClientScreen() {
   const auth = useAuth() || {};
   const setSelectedRole = auth.setSelectedRole;
   const login = auth.login;
+  const params = useLocalSearchParams();
+  const resumeCheckout = params?.intent === 'checkout';
+  const { cartItems } = useCart() || {};
+  const hasCartItems = Array.isArray(cartItems) && cartItems.length > 0;
 
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
@@ -175,11 +180,18 @@ export default function RegisterClientScreen() {
               onPress: () =>
                 router.replace({
                   pathname: '/auth/login',
-                  params: { role: 'client' },
+                  params: { role: 'client', ...(resumeCheckout ? { intent: 'checkout' } : {}) },
                 }),
             },
           ]
         );
+        return;
+      }
+
+      // A client who came from the checkout should continue with the existing basket,
+      // rather than being interrupted by the optional saved-card wizard.
+      if (resumeCheckout && hasCartItems) {
+        router.replace('/checkout');
         return;
       }
 
@@ -189,7 +201,8 @@ export default function RegisterClientScreen() {
         [
           {
             text: t('profile.payment.signupSkipButton'),
-            onPress: () => router.replace('/(tabs)/explore'),
+            style: 'cancel',
+            onPress: () => router.replace(hasCartItems ? '/cart' : '/(tabs)/explore'),
           },
           {
             text: t('profile.payment.signupAddNowButton'),
@@ -202,7 +215,7 @@ export default function RegisterClientScreen() {
         ]
       );
     } catch (error) {
-      console.log('Erreur register client :', error);
+      console.log('Erreur register client :');
       Alert.alert(
         t('auth.registerClient.failedTitle'),
         error?.message || t('auth.registerClient.failedFallback')
@@ -221,6 +234,8 @@ export default function RegisterClientScreen() {
     password,
     setSelectedRole,
     login,
+    resumeCheckout,
+    hasCartItems,
     t,
   ]);
 

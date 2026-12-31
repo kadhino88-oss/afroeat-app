@@ -1,58 +1,14 @@
 import React from 'react';
-import { Stack, Redirect } from 'expo-router';
-import { View, ActivityIndicator, StyleSheet } from 'react-native';
+import { Stack, Redirect, usePathname, useGlobalSearchParams } from 'expo-router';
+import { View, ActivityIndicator, StyleSheet, Platform } from 'react-native';
 import { useAuth } from '../../context/AuthContext';
+import roleWorkspace from '../../services/roleWorkspace.cjs';
 
 /**
  * =========================================================
  * HELPERS
  * =========================================================
  */
-
-const normalizeRole = (role) => {
-  const normalized = String(role ?? 'client').trim().toLowerCase();
-
-  if (normalized === 'restaurant' || normalized === 'resto') {
-    return 'restaurant';
-  }
-
-  if (
-    normalized === 'livreur' ||
-    normalized === 'driver' ||
-    normalized === 'delivery' ||
-    normalized === 'courier'
-  ) {
-    return 'livreur';
-  }
-
-  if (
-    normalized === 'admin' ||
-    normalized === 'administrator' ||
-    normalized === 'superadmin'
-  ) {
-    return 'admin';
-  }
-
-  return 'client';
-};
-
-const getRoleRedirect = (role) => {
-  const normalized = normalizeRole(role);
-
-  if (normalized === 'restaurant') {
-    return '/restaurant/RestaurantDashboard';
-  }
-
-  if (normalized === 'livreur') {
-    return '/livraison';
-  }
-
-  if (normalized === 'admin') {
-    return '/admin';
-  }
-
-  return null;
-};
 
 /**
  * =========================================================
@@ -73,11 +29,15 @@ const getRoleRedirect = (role) => {
 
 export default function ProfileLayout() {
   const auth = useAuth() || {};
+  const pathname = usePathname();
+  const params = useGlobalSearchParams();
+  // The profile parent guards before its child renders. Keep only this fixed
+  // Hosted card return intent; do not accept arbitrary routes or query arrays.
+  const webCardReturn = Platform.OS === 'web' && pathname === '/profile/payment' &&
+    ['success', 'cancel'].includes(params?.cardSetup) ? params.cardSetup : null;
 
   const loading = Boolean(auth.loading);
   const isAuthenticated = Boolean(auth.isAuthenticated);
-  const user = auth.user ?? null;
-  const role = normalizeRole(auth.role || user?.role);
 
   if (loading) {
     return (
@@ -88,10 +48,12 @@ export default function ProfileLayout() {
   }
 
   if (!isAuthenticated) {
-    return <Redirect href="/auth/role" />;
+    return <Redirect href={webCardReturn
+      ? { pathname: '/auth/login', params: { role: 'client', intent: 'saved-card-return', cardSetup: webCardReturn } }
+      : '/auth/role'} />;
   }
 
-  const roleRedirect = getRoleRedirect(role);
+  const roleRedirect = roleWorkspace.accountRedirect(auth,{guestAllowed:false});
 
   if (roleRedirect) {
     return <Redirect href={roleRedirect} />;

@@ -3,6 +3,7 @@ import { Stack, Redirect, useSegments } from 'expo-router';
 import { View, ActivityIndicator, StyleSheet } from 'react-native';
 import { useAuth } from '../../context/AuthContext';
 import RestaurantOrderAlerts from '../../components/RestaurantOrderAlerts';
+import roleWorkspace from '../../services/roleWorkspace.cjs';
 import { getRestaurantAreaRedirect } from '../../services/routeGuards';
 
 /**
@@ -16,7 +17,6 @@ const normalizeText = (value, fallback = '') => {
   return normalized || fallback;
 };
 
-const normalizeRole = (value) => normalizeText(value).toLowerCase();
 
 const normalizeStatus = (value) => normalizeText(value).toLowerCase();
 
@@ -71,14 +71,14 @@ export default function RestaurantLayout() {
   const isAuthenticated = Boolean(auth.isAuthenticated);
 
   const currentRole = useMemo(() => {
-    return normalizeRole(role || user?.role);
-  }, [role, user]);
+    return roleWorkspace.workspaceRole({isAuthenticated,user,role});
+  }, [role, user,isAuthenticated]);
 
   const currentStatus = useMemo(() => {
     return getRestaurantStatus(user);
   }, [user]);
 
-  const hasValidSession = Boolean(isAuthenticated && token);
+  const hasValidSession = Boolean(isAuthenticated && token && user?._id);
 
   if (loading) {
     return (
@@ -87,6 +87,8 @@ export default function RestaurantLayout() {
       </View>
     );
   }
+
+  if(currentRole==='invalid')return <Redirect href="/auth/role"/>;
 
   // Seule la fiche publique restaurant/[id] est accessible sans compte restaurant :
   // les écrans de gestion (delivery-settings, opening-hours, analytics…) sont protégés.
@@ -103,7 +105,7 @@ export default function RestaurantLayout() {
     );
   }
   if (guard === 'home') {
-    return <Redirect href="/(tabs)" />;
+    return <Redirect href={roleWorkspace.dashboardPath(currentRole,auth.accountStatus||user?.accountStatus)} />;
   }
   if (guard === 'admin') {
     return <Redirect href="/admin" />;
@@ -114,10 +116,6 @@ export default function RestaurantLayout() {
 
   // Les visiteurs non connectés peuvent voir la page restaurant/[id]
   if (!hasValidSession) {
-    const isViewingRestaurantDetail =
-      typeof window !== 'undefined'
-        ? false
-        : false; // expo-router gère ça via le Stack ci-dessous
 
     // Si pas de session ET rôle restaurant demandé → login
     if (currentRole === 'restaurant') {

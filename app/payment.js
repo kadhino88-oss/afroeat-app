@@ -25,7 +25,7 @@ import { apiPost, apiGet } from '../services/apiClient';
 import { API_ENDPOINTS } from '../constants/api';
 import { useAfroeatPayment } from '../services/stripeService';
 import WalletPayButton from '../components/WalletPayButton';
-import { clearPendingOrderKeys } from '../services/orderService';
+import { retirePendingOrder } from '../services/orderService';
 import { useTranslation } from 'react-i18next';
 
 const normalizeText = (value, fallback = '') =>
@@ -120,6 +120,7 @@ export default function PaymentScreen() {
   const cart = useCart() || {};
 
   const token = auth.token ?? null;
+  const clientId = auth.user?._id;
   const clearCart = cart.clearCart;
 
   const orderId = normalizeText(params?.orderId);
@@ -181,14 +182,14 @@ export default function PaymentScreen() {
   const clearCartAfterSuccess = useCallback(async () => {
     try {
       if (typeof clearCart === 'function') await Promise.resolve(clearCart());
-      await clearPendingOrderKeys();
+      await retirePendingOrder(orderId, clientId, token);
     } catch (error) {
       console.warn(
         'AFROEAT : impossible de vider le panier après confirmation.',
         error
       );
     }
-  }, [clearCart]);
+  }, [clearCart, orderId, clientId, token]);
 
   /**
    * Récupération des moyens de paiement autorisés

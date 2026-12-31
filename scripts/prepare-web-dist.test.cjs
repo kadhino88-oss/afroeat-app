@@ -11,13 +11,13 @@ test('chaque réécriture de route dynamique vise une copie sans crochets, produ
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'afroeat-dist-'));
   try {
     // Dossier d'export simulé : un gabarit [id].html par route dynamique déclarée dans vercel.json.
-    for (const rewrite of vercel.rewrites) {
+    for (const rewrite of vercel.rewrites.filter(r => r.source.endsWith('/:id'))) {
       const dir = path.join(root, path.dirname(rewrite.destination));
       fs.mkdirSync(dir, { recursive: true });
       fs.writeFileSync(path.join(dir, '[id].html'), `<html>${rewrite.source}</html>`);
     }
     prepareDist(root);
-    for (const rewrite of vercel.rewrites) {
+    for (const rewrite of vercel.rewrites.filter(r => r.source.endsWith('/:id'))) {
       // Sur Vercel, les crochets d'une destination ne correspondent pas au fichier : 404 (constaté en production).
       assert.doesNotMatch(rewrite.destination, /[[\]]/, `${rewrite.source} : crochets interdits dans la destination`);
       assert.doesNotMatch(rewrite.destination, /\.html$/, `${rewrite.source} : destination sans extension (cleanUrls)`);
@@ -41,4 +41,26 @@ test('le build Vercel prépare les copies avant de copier la page 404', () => {
   const notFound = steps.findIndex((s) => s.includes('404.html'));
   const exportStep = steps.findIndex((s) => s.startsWith('npx expo export'));
   assert.ok(exportStep >= 0 && prepare > exportStep && notFound > prepare);
+});
+
+
+test('copie les assets Metro et trois polices web exactement, sans toucher aux sources', () => {
+  const { prepareWebAssets, WEB_FONTS } = require('./prepare-web-dist.cjs');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'afroeat-web-assets-'));
+  try {
+    const from = path.join(root,'assets','node_modules','@expo','font-test.ttf');
+    fs.mkdirSync(path.dirname(from),{recursive:true});
+    const bytes = Buffer.from([0,1,2,3,100,255]);
+    fs.writeFileSync(from,bytes);
+    prepareWebAssets(root);
+    assert.deepEqual(fs.readFileSync(path.join(root,'assets','vendor','@expo','font-test.ttf')),bytes);
+    assert.deepEqual(fs.readFileSync(from),bytes);
+    for (const [name,pkg] of Object.entries(WEB_FONTS)) {
+      assert.deepEqual(fs.readFileSync(path.join(root,'fonts',name)),fs.readFileSync(require.resolve(pkg)));
+    }
+    const config = JSON.parse(fs.readFileSync(path.join(__dirname,'..','vercel.json'),'utf8'));
+    assert.deepEqual(config.rewrites[0],{source:'/assets/node_modules/:asset*',destination:'/assets/vendor/:asset*'});
+  } finally {
+    fs.rmSync(root,{recursive:true,force:true});
+  }
 });

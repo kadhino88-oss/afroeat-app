@@ -17,6 +17,7 @@ import { useLocalSearchParams, useFocusEffect, router, Redirect } from 'expo-rou
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 
 import FadeInView from '../../../components/FadeInView';
+import CommercialActivationCard from '../../../components/admin/CommercialActivationCard';
 import { useAuth } from '../../../context/AuthContext';
 import {
   getAdminRestaurantById,
@@ -496,8 +497,9 @@ export default function AdminRestaurantDetailsScreen() {
 
         setRestaurant(safeRestaurant);
         setLastLiveRefresh(new Date().toISOString());
+        return safeRestaurant;
       } catch (error) {
-        console.log('Erreur détail restaurant admin :', error);
+        console.log('Erreur détail restaurant admin :');
 
         const message =
           error?.message || t('admin.restaurantDetails.fetchErrorFallback');
@@ -724,7 +726,7 @@ export default function AdminRestaurantDetailsScreen() {
                 response?.message || t('admin.restaurantDetails.ownerStatusUpdatedFallback')
               );
             } catch (error) {
-              console.log('Erreur update owner restaurant :', error);
+              console.log('Erreur update owner restaurant :');
               Alert.alert(
                 t('common.error'),
                 error?.message || t('admin.restaurantDetails.ownerUpdateErrorFallback')
@@ -1109,6 +1111,15 @@ export default function AdminRestaurantDetailsScreen() {
             valueStyle={{ color: ownerWorkStyle.text, fontWeight: '900' }}
           />
         </InfoCard>
+
+        <CommercialActivationCard restaurant={restaurant} restaurantId={restaurantId} adminUser={currentUser}
+          isAuthenticated={isAuthenticated} token={token}
+          onActivated={(commercialActivatedAt) => {
+            setRestaurant((current) => current && String(current._id)===String(restaurantId)
+              ? {...current,commercialActivatedAt,commercialActivationState:'activated'} : current);
+            fetchRestaurant(false,true);
+          }}
+          onReload={()=>fetchRestaurant(true,false)}/>
 
         <View style={styles.visibilityCard}>
           <View style={{ flex: 1 }}>

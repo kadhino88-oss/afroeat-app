@@ -25,6 +25,7 @@ import { getNearbyRestaurants } from '../../services/restaurantService';
 import { getNearbyPlaces } from '../../services/placeService';
 import { matchesAfricanPlaceSearch } from '../../services/placeSearch';
 import searchNormalization from '../../services/searchNormalization.cjs';
+import africanCatalogEligibility from '../../services/africanCatalogEligibility.cjs';
 import {
   DEFAULT_NEARBY_CENTER,
   DEFAULT_NEARBY_RADIUS,
@@ -33,10 +34,12 @@ import {
 import { getAllMenuItems } from '../../services/menuService';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../context/AuthContext';
-import { PlaceLogo } from '../../components/PlaceCover';
+import PlaceCover from '../../components/PlaceCover';
+import ListingCommerceBand from '../../components/ListingCommerceBand';
+import ownMedia from '../../services/ownMedia.cjs';
 import { restaurantLogo } from '../../services/merchantBrand';
 import { mergeCatalogPlaces } from '../../services/catalogIdentity';
-import { canOrderAtRestaurant, readMarketplaceCommerceStatus } from '../../services/marketplaceCommerce';
+import { canOrderAtRestaurant, getListingCommerce, readMarketplaceCommerceStatus } from '../../services/marketplaceCommerce';
 import { apiGet } from '../../services/apiClient';
 import { API_ENDPOINTS } from '../../constants/api';
 import OwnImage from '../../components/OwnImage';
@@ -239,10 +242,7 @@ const normalizeRestaurant = (item = {}) => {
     image: normalizeText(item?.image || item?.imageUrl),
     coverImage: normalizeText(item?.coverImage || item?.image || item?.imageUrl),
     logo: isPublicListing ? '' : normalizeText(item?.logo),
-    isOpen:
-      isPublicListing && item?.isOpen == null
-        ? null
-        : normalizeBoolean(item?.isOpen, true),
+    isOpen: typeof item?.isOpen === 'boolean' ? item.isOpen : null,
     isFeatured: normalizeBoolean(item?.isFeatured, false),
     rating: normalizeNumber(item?.ratingAverage ?? item?.rating, 0),
     ratingCount: normalizeNumber(item?.ratingCount, 0),
@@ -545,7 +545,7 @@ export default function HomeScreen() {
         .then((data) => {
           const partners = extractRestaurantsPayload(data)
             .map(normalizeRestaurant)
-            .filter((item) => item?._id && !isPublicDirectoryPlace(item));
+            .filter((item) => item?._id && !isPublicDirectoryPlace(item) && africanCatalogEligibility.isAfricanPlace(item));
           if (requestId !== restaurantsRequestId.current) return;
 
           setRestaurants((current) => {
@@ -756,6 +756,8 @@ export default function HomeScreen() {
     });
 
     return filtered.sort((a, b) => {
+      const orderDifference = Number(canOrderAtRestaurant(commerceStatus, b)) - Number(canOrderAtRestaurant(commerceStatus, a));
+      if (orderDifference) return orderDifference;
       const aOpen = a?.isOpen ? 1 : 0;
       const bOpen = b?.isOpen ? 1 : 0;
 
@@ -783,7 +785,7 @@ export default function HomeScreen() {
 
       return normalizeNumber(b?.rating, 0) - normalizeNumber(a?.rating, 0);
     });
-  }, [restaurants, search, t]);
+  }, [restaurants, search, commerceStatus, t]);
 
   const handleCuisinePress = useCallback((value) => {
     setSearch(value);
@@ -830,7 +832,8 @@ export default function HomeScreen() {
   const renderRestaurant = useCallback(
     ({ item }) => {
       const isPublicListing = isPublicDirectoryPlace(item);
-      const compactCard = columns === 1 || isPublicListing;
+      const coverSource = ownMedia.merchantCoverSource(item, isPublicListing ? item?.imageUrl : (item?.coverImage || item?.image));
+      const placeWithLogo = isPublicListing ? item : { ...item, logoUrl: restaurantLogo(item) };
       const isOpen = item?.isOpen === true;
       const hasOpeningStatus = typeof item?.isOpen === 'boolean';
       const hasRating = normalizeNumber(item?.ratingCount, 0) > 0;
@@ -860,32 +863,15 @@ export default function HomeScreen() {
       return (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`Ouvrir ${item?.name}`}
+          accessibilityLabel={`Ouvrir ${item?.name}, ${t(getListingCommerce(commerceStatus, item, isPublicListing).actionKey)}`}
           style={({ pressed }) => [
             styles.restaurantCard,
-            compactCard && styles.restaurantCardRow,
             pressed && styles.restaurantCardPressed,
           ]}
           onPress={() => handleOpenRestaurant(item)}
         >
-          {compactCard ? (
-            // Même gabarit pour l’annuaire et les restaurants AfroEat sur petit écran.
-            <View style={styles.publicLogoWrap}>
-              <PlaceLogo place={isPublicListing ? item : { ...item, logoUrl: restaurantLogo(item) }} size={76} />
-            </View>
-          ) : (
           <View style={styles.restaurantImageWrapper}>
-            <OwnImage
-              uri={item?.image || item?.coverImage}
-              style={styles.restaurantImage}
-              icon="restaurant-outline"
-              iconSize={40}
-            />
-
-            <View style={styles.cardLogo}>
-              <PlaceLogo place={{ ...item, logoUrl: restaurantLogo(item) }} size={52} />
-            </View>
-
+            <PlaceCover place={placeWithLogo} source={coverSource} style={styles.restaurantImage} markSize={96} badge />
             {hasRating && (
               <View style={styles.badge}>
                 <Ionicons name="star" size={13} color="#EAB02F" />
@@ -893,7 +879,7 @@ export default function HomeScreen() {
               </View>
             )}
 
-            {hasOpeningStatus ? (
+            {!isPublicListing && hasOpeningStatus ? (
               <View
                 style={[
                   styles.statusBadge,
@@ -908,12 +894,12 @@ export default function HomeScreen() {
                       : styles.statusBadgeTextClosed,
                   ]}
                 >
-                  {isOpen ? t('home.open') : t('home.closed')}
+                  {t(isOpen ? 'restaurant.onPremisesOpen' : 'restaurant.onPremisesClosed')}
                 </Text>
               </View>
             ) : null}
 
-            {!!item?.isFeatured && (
+            {!isPublicListing && !!item?.isFeatured && (
               <View style={styles.featuredBadge}>
                 <Ionicons name="flash-outline" size={12} color="#0D1C11" />
                 <Text style={styles.featuredBadgeText}>{t('home.featured')}</Text>
@@ -921,9 +907,8 @@ export default function HomeScreen() {
             )}
           </View>
 
-          )}
-
-          <View style={[styles.restaurantContent, compactCard && styles.restaurantContentRow]}>
+          <ListingCommerceBand status={commerceStatus} place={item} directory={isPublicListing} />
+          <View style={styles.restaurantContent}>
             <View style={styles.restaurantHeaderRow}>
               <Text style={styles.restaurantName} numberOfLines={1}>
                 {item?.name}
@@ -942,24 +927,8 @@ export default function HomeScreen() {
               </Text>
             </View>
 
-            {!!deliveryFee || !!distanceText || (compactCard && !isPublicListing && (hasOpeningStatus || hasRating || item?.isFeatured)) ? (
+            {!!deliveryFee || !!distanceText ? (
               <View style={styles.restaurantFooterRow}>
-                {compactCard && !isPublicListing && hasOpeningStatus && (
-                  <View style={[styles.statusBadge, styles.statusBadgeInline, isOpen ? styles.statusBadgeOpen : styles.statusBadgeClosed]}>
-                    <Text style={[styles.statusBadgeText, isOpen ? styles.statusBadgeTextOpen : styles.statusBadgeTextClosed]}>
-                      {isOpen ? t('home.open') : t('home.closed')}
-                    </Text>
-                  </View>
-                )}
-                {compactCard && !isPublicListing && hasRating && (
-                  <View style={[styles.badge, styles.badgeInline]}>
-                    <Ionicons name="star" size={12} color="#EAB02F" />
-                    <Text style={styles.badgeText}>{rating}</Text>
-                  </View>
-                )}
-                {compactCard && !isPublicListing && !!item?.isFeatured && (
-                  <Text style={styles.featuredBadgeText}>{t('home.featured')}</Text>
-                )}
                 {!!deliveryFee && (
                   <View style={styles.deliveryFeeBadge}>
                     <Ionicons name="bicycle-outline" size={14} color="#084424" />
@@ -1118,7 +1087,8 @@ export default function HomeScreen() {
                       ]}
                       onPress={() => handleMoodDishPress(dish)}
                     >
-                      <OwnImage uri={dish.image} style={styles.searchDishImage} />
+                      <OwnImage source={ownMedia.dishPhotoSource(dish)} style={styles.searchDishImage} />
+                      {dish.imageIsIllustration === true ? <Text style={styles.dishMediaCredit} numberOfLines={1}>{t('menu.illustrationPhoto')}</Text> : null}
                       <Text style={styles.searchDishName} numberOfLines={1}>
                         {dish.name}
                       </Text>
@@ -1190,7 +1160,8 @@ export default function HomeScreen() {
                           ]}
                           onPress={() => handleMoodDishPress(dish)}
                         >
-                          <OwnImage uri={dish.image} style={styles.moodDishImage} />
+                          <OwnImage source={ownMedia.dishPhotoSource(dish)} style={styles.moodDishImage} />
+                          {dish.imageIsIllustration === true ? <Text style={styles.dishMediaCredit} numberOfLines={1}>{t('menu.illustrationPhoto')}</Text> : null}
                           <Text style={styles.moodDishName} numberOfLines={1}>
                             {dish.name}
                           </Text>
@@ -1525,6 +1496,7 @@ const styles = StyleSheet.create({
     transform: [{ scale: 0.98 }],
   },
 
+  dishMediaCredit: {color: '#606D5D', fontSize: 10, paddingHorizontal: 7, paddingVertical: 3},
   searchDishImage: {
     width: '100%',
     height: 94,
@@ -1731,7 +1703,7 @@ const styles = StyleSheet.create({
   },
 
   restaurantImageWrapper: {
-    position: 'relative',
+    position: 'relative', width: '100%', aspectRatio: 1.6, overflow:'hidden',
   },
   cardLogo: {
     position: 'absolute',
@@ -1741,7 +1713,7 @@ const styles = StyleSheet.create({
 
   restaurantImage: {
     width: '100%',
-    height: 190,
+    height: '100%',
     backgroundColor: '#F2ECE0',
   },
 
@@ -1791,7 +1763,7 @@ const styles = StyleSheet.create({
 
   statusBadge: {
     position: 'absolute',
-    left: 14,
+    right: 14,
     bottom: 14,
     paddingHorizontal: 10,
     paddingVertical: 6,

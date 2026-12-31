@@ -33,8 +33,8 @@ test('même visuel partout : plus de violet, de bleu d\'interface ni de Georgia'
 
 test('page d\'accueil du site : palette de la marque (vert forêt, crème)', () => {
   const src = read('app', 'index.web.js');
-  assert.match(src, /cocoa: '#084424'/);
-  assert.match(src, /paper: '#FBF6EC'/);
+  assert.match(src, /cocoa: '#142B24'/);
+  assert.match(src, /paper: '#FCF9F1'/);
 });
 
 test('dépendances : @react-navigation/* est géré par Expo, exclu des mises à jour automatiques', () => {

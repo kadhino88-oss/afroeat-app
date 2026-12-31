@@ -78,6 +78,15 @@ module.exports = ({ config }) => {
   }
 
   const plugins = [...(config.plugins || [])];
+  // The app-wide Android private backup plugin excludes every app domain
+  // (including the SecureStore shared-pref name explicitly). Keep Expo's
+  // built-in backup rule generator disabled so it cannot replace our rules.
+  const secureStoreIndex = plugins.findIndex(plugin =>
+    (Array.isArray(plugin) ? plugin[0] : plugin) === 'expo-secure-store');
+  const secureStoreConfig = ['expo-secure-store', { configureAndroidBackup: false, faceIDPermission: false }];
+  if (secureStoreIndex < 0) plugins.push(secureStoreConfig);
+  else plugins[secureStoreIndex] = secureStoreConfig;
+
   const requiredPlugins = ['expo-font', 'expo-router', 'expo-web-browser'];
 
   for (const requiredPlugin of requiredPlugins) {

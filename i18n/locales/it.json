@@ -1,4 +1,12 @@
 {
+    "listingCommerce": {
+      "partnerTitle": "Partner AfroEat",
+      "orderAction": "Ordini online disponibili",
+      "referenceTitle": "Attività in elenco",
+      "referenceAction": "Ordini online non disponibili",
+      "testTitle": "Partner di test",
+      "testAction": "Ordini di test disponibili"
+    },
   "common": {
     "retry": "Riprova",
     "seeAll": "Vedi tutto",
@@ -220,6 +228,7 @@
     "onPremisesClosed": "Chiuso in sede",
     "onlineOrderChecking": "Verifica degli ordini online…",
     "onlineOrderComingSoon": "Ordini online disponibili a breve",
+    "cartDraftNotice": "Puoi preparare il carrello. Al momento non verrà inviato alcun ordine.",
     "onlineOrderUnavailable": "Ordini online al momento non disponibili",
     "preparationTimeMinutes": "{{count}} min di preparazione",
     "preparationTimeUnavailable": "Tempo di preparazione non indicato",
@@ -502,7 +511,7 @@
       "heroTextFallback": "Gestisci il tuo catalogo, migliora la tua vetrina e mantieni il controllo della tua attività.",
       "statDishesLabel": "Piatti",
       "statInProgressLabel": "In corso",
-      "statRevenueLabel": "Ricavi lordi",
+      "statRevenueLabel": "Totale ordini pagati",
       "viewOrdersButton": "Vedi gli ordini",
       "myMenuSectionTitle": "Il mio menu",
       "dashboardLoadingText": "Caricamento della dashboard...",
@@ -512,7 +521,8 @@
       "emptyMenuText": "Inizia aggiungendo i tuoi primi piatti per completare il tuo menu.",
       "addFirstDishButton": "Aggiungi un primo piatto",
       "dishesCount_one": "{{count}} piatto",
-      "dishesCount_other": "{{count}} piatti"
+      "dishesCount_other": "{{count}} piatti",
+      "statRevenueIncomplete": "Totale parziale: dati da verificare"
     },
     "deliverySettings": {
       "title": "Consegna",
@@ -699,10 +709,10 @@
     },
     "info": {
       "notProvided": "Non specificato",
-      "roleClient": "👤 Cliente",
-      "roleRestaurant": "🍽️ Ristoratore",
-      "roleLivreur": "🚴 Fattorino",
-      "roleAdmin": "🛡️ Amministratore",
+      "roleClient": "Cliente",
+      "roleRestaurant": "Ristorante",
+      "roleLivreur": "Corriere",
+      "roleAdmin": "Amministratore",
       "permissionRequiredTitle": "Autorizzazione richiesta",
       "permissionRequiredBody": "Afroeat ha bisogno di accedere alla tua galleria per modificare la tua foto profilo.",
       "cancel": "Annulla",
@@ -730,7 +740,18 @@
       "fullNameLabel": "Nome completo",
       "accountTypeLabel": "Tipo di account",
       "memberSinceLabel": "Membro dal",
-      "contactHint": "Per modificare il tuo nome, email o telefono, contatta il supporto da Assistenza e Supporto."
+      "contactHint": "Per cambiare e-mail è necessario verificare il nuovo indirizzo.",
+      "editPhoto": "Modifica foto",
+      "removePhoto": "Rimuovi",
+      "editDetails": "Dati personali",
+      "nameInvalid": "Inserisci un nome da 2 a 120 caratteri.",
+      "phoneInvalid": "Inserisci un telefono valido (7–15 cifre, + facoltativo).",
+      "profileSaved": "I tuoi dati sono stati salvati.",
+      "profileSaveError": "Impossibile salvare i dati. Riprova.",
+      "savedRefreshNeeded": "Salvato sul server. Aggiorna il profilo per vedere le modifiche.",
+      "emailVerificationHint": "Per cambiare e-mail è necessario verificare il nuovo indirizzo.",
+      "manageAddresses": "Gestisci i miei indirizzi",
+      "saveChangesHint": "Foto, nome e telefono vengono salvati insieme."
     },
     "payment": {
       "loaderText": "Caricamento metodo di pagamento...",
@@ -766,6 +787,11 @@
       "stripeReadyTitle": "I dati della carta restano protetti",
       "stripeReadyText1": "Inserisci tutti i dati della carta nell’interfaccia sicura di Stripe. AFROEAT non li conserva.",
       "stripeReadyText2": "Afroeat non richiede né conserva il numero completo o il codice di sicurezza della carta.",
+      "cardsUnavailableTitle": "Carte temporaneamente non disponibili",
+      "cardsUnavailableText": "Non possiamo verificare le tue carte al momento. Aggiorna la lista o contatta il supporto AfroEat.",
+      "cardRelinkTitle": "Registra nuovamente una carta",
+      "cardRelinkText": "Il riferimento precedente non è disponibile nel servizio di pagamento attuale. Con il tuo consenso puoi salvare una nuova carta senza effettuare pagamenti.",
+      "setupReturnStatus": "Ritorno da Stripe. Controlla le carte salvate.",
       "savedCardsTitle": "Le mie carte salvate",
       "loadingCards": "Caricamento delle carte…",
       "loadError": "Impossibile caricare le carte. Controlla la connessione e riprova.",
@@ -796,8 +822,8 @@
       "signupContinueButton": "Continua al mio account",
       "paymentOptionsTitle": "Metodi di pagamento",
       "paymentOptionsText": "Al pagamento, Stripe mostrerà le opzioni compatibili con dispositivo, paese e valuta. Apple Pay e Google Pay appariranno se disponibili.",
-      "partnerPayoutTitle": "Pagamenti per partner",
-      "partnerPayoutText": "I dati bancari per ricevere i guadagni si configurano separatamente tramite Stripe Connect."
+      "partnerPayoutTitle": "Coordinate bancarie professionali",
+      "partnerPayoutText": "Aggiungi il tuo conto bancario per ricevere i ricavi AfroEat."
     },
     "home": {
       "loaderText": "Caricamento account...",
@@ -886,13 +912,13 @@
     "quickFilters": "Filtri rapidi",
     "openNow": "Aperto ora",
     "partnersOnly": "Schede AfroEat",
-    "partnersOnlyHint": "Sono mostrati solo i partner. Disattiva il filtro per consultare anche l'elenco.",
+    "partnersOnlyHint": "Sono mostrate solo le schede integrate in AfroEat. Disattiva il filtro per consultare anche il catalogo.",
     "partnerBadge": "Partner AFROEAT",
     "filterBy": "Filtra per {{item}}",
     "resultsSubtitle_one": "{{count}} attività trovata",
     "resultsSubtitle_other": "{{count}} attività trovate",
-    "resultsCount_one": "{{count}} trovato",
-    "resultsCount_other": "{{count}} trovati",
+    "resultsCount_one": "{{count}} attività corrispondente",
+    "resultsCount_other": "{{count}} attività corrispondenti",
     "openRestaurant": "Apri {{name}}",
     "loadingResults": "Caricamento risultati...",
     "noResultsTitle": "Nessun risultato trovato",
@@ -900,6 +926,12 @@
     "noResultsText": "Prova un'altra parola chiave o cambia filtro.",
     "noRestaurantsText": "Nessun partner ancora disponibile. Ricarica la lista o controlla il backend.",
     "publicSearchLoading": "Ricerca di attività africane nelle vicinanze…",
+    "directoryPartialTitle": "Risultati incompleti",
+    "directoryPartialText": "Una parte dell’elenco non è disponibile. I risultati potrebbero essere incompleti.",
+    "directoryUnavailableTitle": "Elenco temporaneamente non disponibile",
+    "directoryUnavailableText": "Riprova tra poco per trovare le attività vicine.",
+    "radiusUpdating": "Aggiornamento del raggio…",
+    "radiusUpdatingPrevious": "Aggiornamento… Risultati della ricerca precedente ({{km}} km).",
     "zoneExpanded": "Pochi risultati: area ampliata a {{km}} km",
     "distance": "Distanza",
     "distanceOption": "Cerca entro {{distance}} km",
@@ -1068,6 +1100,12 @@
     "itemsCount_one": "{{count}} articolo",
     "itemsCount_other": "{{count}} articoli",
     "unpaid": "Non pagato",
+    "pickupLabel": "Ritiro",
+    "deliveryAddressLabel": "Indirizzo di consegna",
+    "paymentStateUnknown": "Stato pagamento sconosciuto",
+    "historicalCurrency": "Valuta dell’ordine: {{currency}}",
+    "currencyUnknown": "Valuta non indicata",
+    "pendingPaymentNote": "Pagamento non confermato. L’ordine è in attesa; la preparazione non è confermata.",
     "realtime": "Tempo reale",
     "trackingStatus": "Stato tracciamento",
     "active": "Attivo",
@@ -1088,7 +1126,8 @@
       "on_the_way": "In consegna",
       "delivered": "Consegnato",
       "cancelled": "Annullato",
-      "pending": "In attesa"
+      "pending": "In attesa",
+      "unknown": "Stato da confermare"
     },
     "steps": {
       "received": "Ordine ricevuto",
@@ -1223,6 +1262,8 @@
       },
       "chooseSpace": "Scegli un'area",
       "chooseSpaceSubtitle": "Accedi o registrati nell'area corrispondente alla tua attività.",
+      "exploreAsGuest": "Esplora senza account",
+      "exploreAsGuestHint": "Scopri le attività africane. Per ordinare servirà un account.",
       "register": "Registrati",
       "premiumEntryTitle": "Esperienza di accesso premium",
       "premiumEntryText1": "Questa pagina è il punto di accesso principale dell'app prima di qualsiasi navigazione interna.",
@@ -1430,7 +1471,8 @@
       "cancel": "Annulla",
       "invalid": "Codice errato.",
       "expired": "Accesso scaduto, ricomincia."
-    }
+    },
+    "invalidServerRole": "Impossibile verificare il ruolo del conto. Accedi di nuovo."
   },
   "livraison": {
     "restaurantFallback": "Ristorante",
@@ -2215,24 +2257,25 @@
     }
   },
   "payouts": {
-    "title": "Pagamenti",
-    "intro": "Configura il conto sicuro che riceverà i pagamenti dei tuoi ordini Afroeat.",
-    "statusError": "Lo stato Stripe non è momentaneamente disponibile.",
+    "identityHelp": "Tutte le nazionalità sono benvenute. Prepara IBAN e carta d’identità o passaporto valido. Il paese di accredito (Svizzera o Francia), i documenti dell’attività e, se necessario, l’autorizzazione al lavoro restano soggetti a verifica.",
+    "title": "Coordinate bancarie",
+    "intro": "Ricevi i ricavi AfroEat su un conto bancario a tuo nome (IBAN). Una carta di pagamento del cliente non è un conto di accredito.",
+    "statusError": "Stato degli accrediti non disponibile. Aggiorna lo stato.",
     "statusConnected": "Conto pagamenti attivo",
     "statusPlatformPaused": "Il conto è collegato, ma i pagamenti non sono ancora attivi per questa piattaforma o questo paese.",
     "statusReview": "Dati inviati, verifica in corso",
     "statusIncomplete": "Configurazione da completare",
     "requirementsDue": "Informazioni ancora richieste: {{count}}",
-    "countryCodeError": "Inserisci il codice paese ISO di due lettere, ad esempio FR o CI.",
+    "countryCodeError": "Seleziona il paese del conto di accredito: Svizzera o Francia.",
     "countryLabel": "Paese del conto pagamenti",
     "countryPlaceholder": "Codice ISO2, ad esempio FR",
     "countryHelp": "Scegli il paese in cui si trova il tuo conto bancario.",
-    "continueButton": "Continua configurazione Stripe",
-    "connectButton": "Configura i pagamenti con Stripe",
+    "continueButton": "Completa le mie coordinate bancarie",
+    "connectButton": "Aggiungi le mie coordinate bancarie",
     "refreshButton": "Aggiorna stato",
-    "secureNotice": "Stripe raccoglie direttamente i dati personali e bancari. Afroeat non conserva i tuoi dati bancari.",
-    "profileLink": "I miei pagamenti",
-    "manageButton": "Gestisci account Stripe",
+    "secureNotice": "Inserisci identità e dati bancari direttamente presso Stripe, il nostro fornitore sicuro. AfroEat non conserva IBAN o numero di carta.",
+    "profileLink": "Le mie coordinate bancarie",
+    "manageButton": "Gestisci il mio conto di accredito",
     "reconciliationTitle": "Riconciliazione pagamenti",
     "reconciliationSubtitle": "Ordini consegnati con trasferimenti Stripe da riprovare o verificare.",
     "reconciliationEmpty": "Nessun pagamento richiede la riconciliazione.",
@@ -2244,7 +2287,10 @@
     "resolutionNotePlaceholder": "Registra la riconciliazione eseguita fuori da Stripe…",
     "reconciliationResolve": "Chiudi dopo la riconciliazione manuale",
     "countrySwitzerland": "Svizzera",
-    "countryFrance": "Francia"
+    "countryFrance": "Francia",
+    "noSeparateAccount": "Non serve un account Stripe preesistente. Il nostro fornitore sicuro può verificare la tua identità e richiedere autenticazione.",
+    "countryLocked": "Non puoi modificare qui il paese di un conto di accredito esistente.",
+    "actionError": "Impossibile aprire la configurazione bancaria. Riprova o contatta il supporto."
   },
   "partnerApply": {
     "title": "Unisciti a AFROEAT",
@@ -2350,16 +2396,71 @@
     "action": "Torna alla home"
   },
   "verification": {
+    "extra": {
+      "activeTitle": "Richieste attive",
+      "refreshList": "Aggiorna richieste",
+      "listError": "Elenco delle richieste non disponibile. Riprova.",
+      "noneActive": "Nessuna richiesta attiva.",
+      "expires": "Scade il",
+      "revokeNotice": "La revoca impedisce nuovi caricamenti. I documenti già inviati o esaminati restano conservati secondo il periodo previsto.",
+      "confirmRevoke": "Conferma revoca",
+      "revokeButton": "Revoca richiesta",
+      "revoked": "Richiesta revocata. Nessun documento esistente è stato eliminato.",
+      "revokeError": "Revoca non effettuata: richiesta modificata, invio in corso o servizio non disponibile. Aggiorna.",
+      "requestTitle": "Richiedi documento aggiuntivo",
+      "requestHelp": "Richiesta caso per caso: scegli paese e status reali; non valida il diritto al lavoro né impone lavoro autonomo.",
+      "activityCountry": "Paese di attività",
+      "activityStatus": "Status dell’attività",
+      "business": "Impresa",
+      "employee": "Dipendente",
+      "independent": "Autonomo autorizzato",
+      "confirm": "Confermo che il documento è necessario.",
+      "requestButton": "Richiedi questo documento",
+      "sent": "Richiesta creata. Comparirà nel dossier del partner.",
+      "error": "Richiesta rifiutata o non disponibile. Verifica documento e richieste esistenti.",
+      "requested": "Documento aggiuntivo richiesto dal team.",
+      "notRequested": "Nessuna richiesta attiva: nuovo caricamento non disponibile."
+    },
+    "checklist": {
+      "title": "Prepara il dossier",
+      "inclusive": "Tutte le nazionalità sono benvenute: carta d’identità o passaporto valido di qualsiasi paese emittente. L’idoneità viene verificata.",
+      "restaurant": "Ristorante: identità e prova ufficiale dell’attività commerciale.",
+      "driver": "Corriere: identità e prova del diritto al lavoro o all’attività secondo il tuo status.",
+      "required": "Carica solo i documenti indicati sotto per la verifica umana.",
+      "bank": "Inserisci il mio IBAN nel conto di accredito sicuro",
+      "conditionalTitle": "Secondo la tua situazione",
+      "conditionalIntro": "I documenti aggiuntivi dipendono dal paese, dallo status e dall’attività.",
+      "ownership": "Prova del diritto di rappresentare o gestire l’attività, se necessaria.",
+      "address": "Prova di residenza o indirizzo professionale, se richiesta.",
+      "independent": "Registrazione e adempimenti sociali solo se il lavoro autonomo è autorizzato e applicabile.",
+      "vehicle": "Patente e documenti del veicolo solo se necessari per il mezzo utilizzato.",
+      "insurance": "Certificato assicurativo adeguato, ove richiesto.",
+      "noUnsolicitedUpload": "Non inviare documenti non richiesti. Il team preciserà cosa serve caso per caso."
+    },
     "title": "Verifica dell’identità",
     "subtitle": "Invia i documenti richiesti. Il team AFROEAT li verifica prima della tua prima attività.",
     "kind": {
+      "address_proof": "Prova indirizzo",
+      "business_ownership": "Prova rappresentanza commerciale",
+      "independent_registration": "Registrazione lavoro autonomo",
+      "social_compliance": "Prova obblighi sociali",
+      "activity_insurance": "Assicurazione attività",
+      "driving_licence": "Patente di guida",
+      "vehicle_registration": "Documenti del veicolo",
       "identity": "Documento d’identità",
-      "work_permit": "Permesso di lavoro",
+      "work_permit": "Prova del diritto di esercitare",
       "business_registration": "Estratto del registro delle imprese"
     },
     "kindHelp": {
+      "address_proof": "Prova indirizzo",
+      "business_ownership": "Prova rappresentanza commerciale",
+      "independent_registration": "Registrazione lavoro autonomo",
+      "social_compliance": "Prova obblighi sociali",
+      "activity_insurance": "Assicurazione attività",
+      "driving_licence": "Patente di guida",
+      "vehicle_registration": "Documenti del veicolo",
       "identity": "Passaporto o carta d’identità valida, foto nitida, documento interamente visibile.",
-      "work_permit": "Permesso di soggiorno o di lavoro valido per lavorare in Svizzera o Francia.",
+      "work_permit": "Prova del diritto al lavoro o all’attività nel paese interessato (permesso ove necessario o altra prova applicabile).",
       "business_registration": "Estratto recente che attesta la tua attività (registro delle imprese o equivalente)."
     },
     "status": {
@@ -2395,7 +2496,8 @@
     "noticeBody": "Verificate il documento d’identità del cliente alla consegna. Non consegnate alcol a minorenni o a persone in stato di ebbrezza."
   },
   "menu": {
-    "illustrationPhoto": "Foto illustrativa"
+    "illustrationPhoto": "Foto illustrativa",
+    "illustrationNotice": "Alcune immagini sono illustrative."
   },
   "review": {
     "title": "La vostra opinione conta",

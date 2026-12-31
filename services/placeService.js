@@ -1,6 +1,9 @@
 import { apiGet } from './apiClient';
+import africanCatalogEligibility from './africanCatalogEligibility.cjs';
 import { API_ENDPOINTS } from '../constants/api';
 import { NEARBY_RADIUS_OPTIONS } from './nearbySearchSettings';
+import requestAbortScope from './requestAbortScope.cjs';
+const {throwIfCancelled}=requestAbortScope;
 
 export const MAX_NEARBY_PLACES = 2000;
 
@@ -20,7 +23,8 @@ const validateParams = ({ latitude, longitude, radius = 10 }) => {
   return { lat, lng, distance };
 };
 
-const request = (endpointName, { latitude, longitude, radius = 10, token = null }) => {
+const request = (endpointName, { latitude, longitude, radius = 10, token = null, signal }) => {
+  throwIfCancelled(signal);
   const { lat, lng, distance } = validateParams({ latitude, longitude, radius });
   const endpoint = API_ENDPOINTS?.places?.[endpointName];
   if (typeof endpoint !== 'function') {
@@ -30,21 +34,23 @@ const request = (endpointName, { latitude, longitude, radius = 10, token = null 
   return apiGet(
     endpoint({ lat, lng, radius: distance, limit: MAX_NEARBY_PLACES }),
     token,
-    { timeout: 27000, retries: 0 }
+    { timeout: 27000, retries: 0, signal }
   );
 };
 
-const list = (value) => (Array.isArray(value) ? value : []);
+const list = (value) => (Array.isArray(value) ? value : []).filter(place => !africanCatalogEligibility.isQuarantinedDirectoryPlace(place));
 
 // Restaurants, fast-foods ET épiceries/commerces africains autour de soi, quel que soit le rayon.
 export const getNearbyPlaces = async (params) => {
   validateParams(params);
+  throwIfCancelled(params.signal);
 
   const [placesResult, groceriesResult] = await Promise.allSettled([
     request('nearby', params),
     request('groceriesNearby', params),
   ]);
 
+  throwIfCancelled(params.signal);
   if (placesResult.status === 'rejected' && groceriesResult.status === 'rejected') {
     throw placesResult.reason;
   }
@@ -62,6 +68,7 @@ export const getNearbyPlaces = async (params) => {
     businesses: [...list(places?.businesses), ...list(groceries?.businesses)],
     total: Number(places?.total || 0) + Number(groceries?.total || 0),
     hasMore: Boolean(places?.hasMore || groceries?.hasMore),
+    directoryPartial: placesResult.status === 'rejected' || groceriesResult.status === 'rejected',
   };
 };
 
@@ -89,9 +96,11 @@ export const getNearbyPlacesAdaptive = async (params, minResults = MIN_ADAPTIVE_
   let usedRadius = radii[0];
 
   for (const radius of radii) {
+    throwIfCancelled(params.signal);
     payload = await getNearbyPlaces({ ...params, radius });
+    throwIfCancelled(params.signal);
     usedRadius = radius;
-    if (countPlaces(payload) >= minResults) break;
+    if (payload.directoryPartial || countPlaces(payload) >= minResults) break;
   }
 
   return { ...payload, effectiveRadius: usedRadius, expanded: usedRadius > requested };

@@ -19,6 +19,8 @@ import { useAuth } from '../../context/AuthContext';
 import { apiDelete, apiGet } from '../../services/apiClient';
 import { API_ENDPOINTS } from '../../constants/api';
 import i18n from '../../i18n';
+import roleWorkspace from '../../services/roleWorkspace.cjs';
+import paidTotals from '../../services/restaurantPaidTotals.cjs';
 
 const normalizeText = (value, fallback = '') => {
   const normalized = String(value ?? '').trim();
@@ -142,7 +144,8 @@ const normalizeOrder = (order = {}) => {
     _id: order?._id || order?.id || '',
     id: order?.id || order?._id || '',
     status: normalizeText(order?.status, 'En attente'),
-    totalPrice: normalizeNumber(order?.totalPrice, 0),
+    // Keep the historic amount and payment status: no fabricated amount.
+    totalPrice: order?.totalPrice,
   };
 };
 
@@ -242,7 +245,7 @@ export default function RestaurantDashboard() {
           _id: safeRestaurant?._id || safeRestaurant?.id,
           id: safeRestaurant?.id || safeRestaurant?._id,
           name: normalizeText(safeRestaurant?.name, user?.name || t('restaurant.menuScreen.restaurantNameFallback')),
-          currency: normalizeText(safeRestaurant?.currency, 'EUR'),
+          currency: normalizeText(safeRestaurant?.currency),
           cuisine: normalizeText(safeRestaurant?.cuisine),
           address: normalizeText(safeRestaurant?.address),
           description: normalizeText(safeRestaurant?.description),
@@ -323,9 +326,7 @@ export default function RestaurantDashboard() {
       pendingStatuses.includes(normalizeStatus(order?.status))
     ).length;
 
-    const revenue = orders.reduce((sum, order) => {
-      return sum + normalizeNumber(order?.totalPrice, 0);
-    }, 0);
+    const revenue = paidTotals.sumPaidOrderTotals(orders);
 
     return {
       totalItems,
@@ -457,7 +458,7 @@ export default function RestaurantDashboard() {
       return <Redirect href="/livraison" />;
     }
 
-    return <Redirect href="/(tabs)/index" />;
+    return <Redirect href={roleWorkspace.dashboardPath(currentRole,auth.accountStatus||user?.accountStatus)} />;
   }
 
   if (isRestaurantPending(user)) {
@@ -590,13 +591,10 @@ export default function RestaurantDashboard() {
 
         <View style={styles.statCard}>
           <Text style={styles.statValue}>
-            {formatPrice(
-              dashboardStats.revenue,
-              restaurant?.currency || 'EUR',
-              translation.resolvedLanguage || translation.language
-            )}
+            {paidTotals.formatPaidOrderTotals(dashboardStats.revenue,restaurant?.currency,translation.resolvedLanguage||translation.language)}
           </Text>
           <Text style={styles.statLabel}>{t('restaurant.dashboard.statRevenueLabel')}</Text>
+          {dashboardStats.revenue.unverifiedCount>0?<Text style={styles.statLabel}>{t('restaurant.dashboard.statRevenueIncomplete')}</Text>:null}
         </View>
       </View>
 

@@ -208,7 +208,7 @@ export default function RegisterRestaurantScreen() {
         ]
       );
     } catch (error) {
-      console.log('Erreur register restaurant :', error);
+      console.log('Erreur register restaurant :');
       Alert.alert(
         t('auth.registerClient.failedTitle'),
         error?.message || t('auth.registerRestaurant.failedFallback')

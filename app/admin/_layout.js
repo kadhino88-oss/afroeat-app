@@ -4,6 +4,7 @@ import { View, ActivityIndicator, StyleSheet } from 'react-native';
 import NotFoundScreen from '../+not-found';
 import { isAdminAreaAllowed } from '../../services/adminHost';
 import { useAuth } from '../../context/AuthContext';
+import roleWorkspace from '../../services/roleWorkspace.cjs';
 
 /**
  * =========================================================
@@ -16,7 +17,6 @@ const normalizeText = (value, fallback = '') => {
   return normalized || fallback;
 };
 
-const normalizeRole = (value) => normalizeText(value).toLowerCase();
 
 const normalizeStatus = (value) => normalizeText(value).toLowerCase();
 
@@ -75,14 +75,14 @@ export default function AdminLayout() {
   const loading = Boolean(auth.loading);
 
   const currentRole = useMemo(() => {
-    return normalizeRole(role || user?.role);
-  }, [role, user]);
+    return roleWorkspace.workspaceRole({isAuthenticated,user,role});
+  }, [role, user,isAuthenticated]);
 
   const currentStatus = useMemo(() => {
     return getAccountStatus(user);
   }, [user]);
 
-  const hasValidSession = Boolean(isAuthenticated && token);
+  const hasValidSession = Boolean(isAuthenticated && token && user?._id);
 
   // Sur le site public, l'administration se comporte comme une page qui n'existe pas.
   if (!isAdminAreaAllowed()) {
@@ -114,7 +114,7 @@ export default function AdminLayout() {
       return <Redirect href="/livraison" />;
     }
 
-    return <Redirect href="/(tabs)" />;
+    return <Redirect href={roleWorkspace.dashboardPath(currentRole,auth.accountStatus||user?.accountStatus)} />;
   }
 
   if (

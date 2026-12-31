@@ -1,394 +1,138 @@
-/**
- * =========================================================
- * MES INFORMATIONS — AFROEAT
- * app/profile/info.js
- * Inclut : photo de profil, édition adresse, infos compte
- * =========================================================
- */
-
-import React, { useMemo, useCallback, useState } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  Pressable,
-  ScrollView,
-  StatusBar,
-  ActivityIndicator,
-  Image,
-  TextInput,
-  Alert,
-  Platform,
-} from 'react-native';
+import React, { useCallback, useState } from 'react';
+import { View, Text, StyleSheet, Pressable, ScrollView, StatusBar, ActivityIndicator, Image, TextInput, Alert, Platform } from 'react-native';
 import { router, Redirect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import * as ImagePicker from 'expo-image-picker';
 import { useTranslation } from 'react-i18next';
 import FadeInView from '../../components/FadeInView';
 import { useAuth } from '../../context/AuthContext';
-import { apiPut, apiUpload } from '../../services/apiClient';
-import { API_ENDPOINTS } from '../../constants/api';
-import i18n from '../../i18n';
+import { updateMyProfile } from '../../services/authService';
+import { pickPrivateAvatar } from '../../services/profileAvatarService';
+import profilePolicy from '../../services/profileEditPolicy.cjs';
+import roleWorkspace from '../../services/roleWorkspace.cjs';
 
-// ─── Helpers ──────────────────────────────────────────────
-const normalizeText = (v, f = '') => String(v ?? '').trim() || f;
+const DATE_LOCALE_MAP={fr:'fr-FR',en:'en-US',de:'de-DE',es:'es-ES',it:'it-IT',zh:'zh-CN'};
+const shortName=(name)=>String(name||'').trim().split(/\s+/).filter(Boolean).map(word=>word[0]).join('').slice(0,2).toUpperCase()||'?';
 
-const normalizeRole = (role) => {
-  const r = normalizeText(role, 'client').toLowerCase();
-  if (r === 'restaurant' || r === 'resto') return 'restaurant';
-  if (r === 'livreur' || r === 'driver' || r === 'delivery') return 'livreur';
-  if (r === 'admin' || r === 'administrator' || r === 'superadmin') return 'admin';
-  return 'client';
-};
-
-const getRoleRedirect = (role) => {
-  if (role === 'restaurant') return '/restaurant/RestaurantDashboard';
-  if (role === 'livreur')    return '/livraison';
-  if (role === 'admin')      return '/admin';
-  return null;
-};
-
-const getDisplayName = (user) =>
-  normalizeText(user?.name) ||
-  normalizeText(`${user?.firstName || ''} ${user?.lastName || ''}`.trim()) ||
-  normalizeText(user?.prenom) ||
-  i18n.t('profile.info.notProvided');
-
-const getDisplayRole = (role) => {
-  switch (normalizeRole(role)) {
-    case 'restaurant': return i18n.t('profile.info.roleRestaurant');
-    case 'livreur':    return i18n.t('profile.info.roleLivreur');
-    case 'admin':      return i18n.t('profile.info.roleAdmin');
-    default:           return i18n.t('profile.info.roleClient');
-  }
-};
-
-// ─── Avatar Component ─────────────────────────────────────
-const AvatarPicker = ({ user, onUploaded }) => {
-  const { t } = useTranslation();
-  const [loading,  setLoading]  = useState(false);
-  const [localUri, setLocalUri] = useState(null);
-
-  const avatarUri = localUri || normalizeText(user?.profileImage || user?.avatar || user?.image);
-  const initials  = useMemo(() => {
-    const hasName = Boolean(
-      normalizeText(user?.name) ||
-      normalizeText(`${user?.firstName || ''} ${user?.lastName || ''}`.trim()) ||
-      normalizeText(user?.prenom)
-    );
-    if (!hasName) return '?';
-    const name = getDisplayName(user);
-    return name.split(' ').map((w) => w[0]).join('').toUpperCase().slice(0, 2);
-  }, [user]);
-
-  const requestPermission = useCallback(async () => {
-    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (status !== 'granted') {
-      Alert.alert(
-        t('profile.info.permissionRequiredTitle'),
-        t('profile.info.permissionRequiredBody'),
-        [
-          { text: t('profile.info.cancel'), style: 'cancel' },
-          { text: t('profile.info.settingsButton'), onPress: () => ImagePicker.requestMediaLibraryPermissionsAsync() },
-        ]
-      );
-      return false;
-    }
-    return true;
-  }, [t]);
-
-  const uploadImage = useCallback(async (asset) => {
-    setLoading(true);
-    setLocalUri(asset.uri);
-    try {
-      const formData = new FormData();
-      const filename = asset.uri.split('/').pop();
-      const type     = asset.type === 'image' ? 'image/jpeg' : asset.mimeType || 'image/jpeg';
-
-      formData.append('image', {
-        uri:  Platform.OS === 'android' ? asset.uri : asset.uri.replace('file://', ''),
-        type,
-        name: filename,
-      });
-
-      const response = await apiUpload(API_ENDPOINTS.uploads.image, formData);
-      const imageUrl = response?.url || response?.imageUrl || response?.data?.url || response?.image;
-
-      if (imageUrl) {
-        if (typeof onUploaded === 'function') onUploaded(imageUrl);
-        Alert.alert(t('profile.info.photoUpdatedTitle'), t('profile.info.photoUpdatedBody'));
-      } else {
-        throw new Error(t('profile.info.missingImageUrlError'));
-      }
-    } catch (err) {
-      setLocalUri(null);
-      Alert.alert(
-        t('profile.info.uploadErrorTitle'),
-        err?.message || t('profile.info.uploadErrorFallback'),
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, [onUploaded, t]);
-
-  // Galerie uniquement : l'application ne déclare pas l'accès à la caméra (aucune autorisation « caméra » dans
-  // le binaire), donc proposer « Prendre une photo » échouerait sur iOS et ferait refuser l'application.
-  const handlePickImage = useCallback(async () => {
-    const hasPermission = await requestPermission();
-    if (!hasPermission) return;
-
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
-      allowsEditing: true,
-      aspect: [1, 1],
-      quality: 0.7,
-    });
-    if (!result.canceled && result.assets?.[0]) {
-      uploadImage(result.assets[0]);
-    }
-  }, [requestPermission, uploadImage]);
-
-  return (
-    <Pressable
-      style={({ pressed }) => [styles.avatarWrap, pressed && { opacity: 0.85 }]}
-      onPress={handlePickImage}
-      disabled={loading}
-    >
-      {avatarUri ? (
-        <Image source={{ uri: avatarUri }} style={styles.avatar} />
-      ) : (
-        <View style={styles.avatarFallback}>
-          <Text style={styles.avatarInitials}>{initials}</Text>
-        </View>
-      )}
-      <View style={styles.avatarBadge}>
-        {loading
-          ? <ActivityIndicator size="small" color="#FFF" />
-          : <Ionicons name="camera" size={16} color="#FFF" />
-        }
-      </View>
-    </Pressable>
-  );
-};
-
-// ─── Screen ───────────────────────────────────────────────
-export default function InfoScreen() {
-  const { t, i18n: i18nInstance } = useTranslation();
-  const auth        = useAuth() || {};
-  const user        = auth.user ?? null;
-  const token       = auth.token ?? null;
-  const isAuth      = Boolean(auth.isAuthenticated);
-  const loading     = Boolean(auth.loading);
-  const updateUser  = auth.updateUser;
-  const role        = normalizeRole(auth.role || user?.role);
-
-  const [editingAddress, setEditingAddress] = useState(false);
-  const [address,        setAddress]        = useState(
-    normalizeText(user?.address || user?.deliveryAddress || user?.adresse)
-  );
-  const [savingAddress,  setSavingAddress]  = useState(false);
-
-  const roleRedirect = getRoleRedirect(role);
-
-  const handleBack = useCallback(() => {
-    if (router.canGoBack()) { router.back(); return; }
-    router.replace('/(tabs)/profile');
-  }, []);
-
-  const handlePhotoUploaded = useCallback(async (imageUrl) => {
-    try {
-      await apiPut(API_ENDPOINTS.auth.updateProfile, { profileImage: imageUrl }, token);
-      if (typeof updateUser === 'function') {
-        updateUser({ ...user, profileImage: imageUrl });
-      }
-    } catch {
-      // Photo sauvée localement même si update échoue
-    }
-  }, [token, user, updateUser]);
-
-  const handleSaveAddress = useCallback(async () => {
-    const trimmed = normalizeText(address);
-    if (trimmed.length < 5) {
-      Alert.alert(t('profile.info.addressInvalidTitle'), t('profile.info.addressInvalidBody'));
-      return;
-    }
-    setSavingAddress(true);
-    try {
-      await apiPut(API_ENDPOINTS.auth.updateProfile, { address: trimmed }, token);
-      if (typeof updateUser === 'function') {
-        updateUser({ ...user, address: trimmed });
-      }
-      setEditingAddress(false);
-      Alert.alert(t('profile.info.addressUpdatedTitle'), t('profile.info.addressUpdatedBody'));
-    } catch (err) {
-      Alert.alert(t('common.error'), err?.message || t('profile.info.addressSaveErrorFallback'));
-    } finally {
-      setSavingAddress(false);
-    }
-  }, [address, token, user, updateUser, t, setEditingAddress, setSavingAddress]);
-
-  if (loading) {
-    return (
-      <View style={styles.loader}>
-        <StatusBar barStyle="dark-content" backgroundColor="#F2ECE0" />
-        <ActivityIndicator size="large" color="#EAB02F" />
-      </View>
-    );
-  }
-
-  if (!isAuth) return <Redirect href="/auth/login?role=client" />;
-  if (roleRedirect) return <Redirect href={roleRedirect} />;
-
-  const DATE_LOCALE_MAP = { fr: 'fr-FR', en: 'en-US', de: 'de-DE', es: 'es-ES', it: 'it-IT', zh: 'zh-CN' };
-  const dateLocale = DATE_LOCALE_MAP[i18nInstance.language] || 'en-US';
-
-  const userInfo = [
-    { key: 'name',   label: t('profile.info.fullNameLabel'),      value: getDisplayName(user),           icon: 'person-outline'   },
-    { key: 'email',  label: t('auth.fields.email'),             value: normalizeText(user?.email, t('profile.info.notProvided')),  icon: 'mail-outline'     },
-    { key: 'phone',  label: t('auth.fields.phone'),         value: normalizeText(user?.phone, t('profile.info.notProvided')),  icon: 'call-outline'     },
-    { key: 'role',   label: t('profile.info.accountTypeLabel'),    value: getDisplayRole(user?.role),     icon: 'shield-outline'   },
-    { key: 'since',  label: t('profile.info.memberSinceLabel'),     value: user?.createdAt ? new Date(user.createdAt).toLocaleDateString(dateLocale, { month: 'long', year: 'numeric' }) : t('profile.info.notProvided'), icon: 'calendar-outline' },
-  ];
-
-  return (
-    <FadeInView style={styles.container}>
-      <StatusBar barStyle="dark-content" backgroundColor="#F2ECE0" />
-
-      <View style={styles.topRow}>
-        <Pressable
-          style={({ pressed }) => [styles.backButton, pressed && { opacity: 0.7 }]}
-          onPress={handleBack}
-        >
-          <Ionicons name="arrow-back" size={22} color="#111" />
-        </Pressable>
-        <Text style={styles.pageTitle}>{t('profile.info.pageTitle')}</Text>
-        <View style={{ width: 44 }} />
-      </View>
-
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.content}
-        keyboardShouldPersistTaps="handled"
-      >
-        {/* ── Avatar ── */}
-        <View style={styles.avatarSection}>
-          <AvatarPicker user={user} onUploaded={handlePhotoUploaded} />
-          <Text style={styles.avatarName}>{getDisplayName(user)}</Text>
-          <Text style={styles.avatarRole}>{getDisplayRole(user?.role)}</Text>
-          <Text style={styles.avatarHint}>{t('profile.info.avatarHint')}</Text>
-        </View>
-
-        {/* ── Adresse (éditable) ── */}
-        <View style={styles.card}>
-          <View style={styles.cardTop}>
-            <View style={styles.iconWrap}>
-              <Ionicons name="location-outline" size={20} color="#C8331A" />
-            </View>
-            <View style={styles.cardContent}>
-              <Text style={styles.cardLabel}>{t('profile.info.deliveryAddressLabel')}</Text>
-              {editingAddress ? (
-                <TextInput
-                  style={styles.addressInput}
-                  value={address}
-                  onChangeText={setAddress}
-                  placeholder={t('profile.info.addressPlaceholder')}
-                  placeholderTextColor="#BBB"
-                  multiline
-                  autoFocus
-                />
-              ) : (
-                <Text style={styles.cardValue}>
-                  {normalizeText(
-                    user?.address || user?.deliveryAddress || user?.adresse,
-                    t('profile.info.addressNotProvided')
-                  )}
-                </Text>
-              )}
-            </View>
-            {!editingAddress && (
-              <Pressable
-                style={styles.editBtn}
-                onPress={() => { setEditingAddress(true); setAddress(normalizeText(user?.address || user?.deliveryAddress || user?.adresse)); }}
-              >
-                <Ionicons name="pencil" size={16} color="#EAB02F" />
-              </Pressable>
-            )}
-          </View>
-
-          {editingAddress && (
-            <View style={styles.editActions}>
-              <Pressable
-                style={styles.cancelBtn}
-                onPress={() => setEditingAddress(false)}
-                disabled={savingAddress}
-              >
-                <Text style={styles.cancelBtnText}>{t('profile.info.cancel')}</Text>
-              </Pressable>
-              <Pressable
-                style={[styles.saveBtn, savingAddress && { opacity: 0.6 }]}
-                onPress={handleSaveAddress}
-                disabled={savingAddress}
-              >
-                {savingAddress
-                  ? <ActivityIndicator size="small" color="#111" />
-                  : <Text style={styles.saveBtnText}>{t('profile.info.save')}</Text>}
-              </Pressable>
-            </View>
-          )}
-        </View>
-
-        {/* ── Infos fixes ── */}
-        {userInfo.map((item) => (
-          <View key={item.key} style={styles.card}>
-            <View style={styles.cardTop}>
-              <View style={styles.iconWrap}>
-                <Ionicons name={item.icon} size={20} color="#111" />
-              </View>
-              <View style={styles.cardContent}>
-                <Text style={styles.cardLabel}>{item.label}</Text>
-                <Text style={styles.cardValue}>{item.value}</Text>
-              </View>
-            </View>
-          </View>
-        ))}
-
-        <Text style={styles.hint}>{t('profile.info.contactHint')}</Text>
-      </ScrollView>
-    </FadeInView>
-  );
+export default function InfoScreen({clientOnly=true}={}){
+ const auth=useAuth()||{};
+ const user=auth.user||null;
+ const workspace=roleWorkspace.workspaceRole(auth);
+ const workspaceRedirect=clientOnly?roleWorkspace.accountRedirect(auth,{guestAllowed:false}):workspace==='guest'||workspace==='invalid'?'/auth/role':null;
+ if(auth.loading)return <View style={styles.loader}><ActivityIndicator size="large" color="#084424"/></View>;
+ if(workspaceRedirect)return <Redirect href={workspaceRedirect}/>;
+ const draft=profilePolicy.profileDraft(user);
+ return <InfoForm key={JSON.stringify([user?._id,draft.name,draft.phone,profilePolicy.avatarUri(user)])} auth={auth} workspace={workspace}/>;
 }
+function InfoForm({auth,workspace}){
+ const {t,i18n}=useTranslation();
+ const user=auth.user||null,token=auth.token,updateUser=auth.updateUser;
+ const backPath=workspace==='restaurant'?'/restaurant/restaurant-profile':workspace==='livreur'?'/livraison/profile':workspace==='admin'?'/admin':'/(tabs)/profile';
+ const name=profilePolicy.profileDraft(user).name, phone=profilePolicy.profileDraft(user).phone, avatar=profilePolicy.avatarUri(user);
+ const [draft,setDraft]=useState(()=>({name,phone,avatarDataUrl:undefined}));
+ const [saving,setSaving]=useState(false);
+ const [picking,setPicking]=useState(false);
+ const [failedUri,setFailedUri]=useState(null);
+ const [feedback,setFeedback]=useState('');
+ const userId=user?._id;
+ const pending = draft.name.trim()!==name || draft.phone.trim()!==phone || draft.avatarDataUrl!==undefined;
+ const shownAvatar=draft.avatarDataUrl!==undefined?draft.avatarDataUrl:avatar;
+ const since=profilePolicy.memberSince(user,DATE_LOCALE_MAP[i18n.language]||i18n.language);
+ const handleBack=()=>router.canGoBack()?router.back():router.replace(backPath);
+ const handlePick=useCallback(async()=>{
+   if(picking||saving)return;
+   setPicking(true);setFeedback('');
+   try{
+    const result=await pickPrivateAvatar();
+    if(result!==null){setDraft(old=>({...old,avatarDataUrl:result}));setFailedUri(null);}
+   }catch(err){Alert.alert(t('profile.info.uploadErrorTitle'),t(err?.code==='PERMISSION'?'profile.info.permissionRequiredBody':'profile.info.uploadErrorFallback'));}
+   finally{setPicking(false);}
+ },[picking,saving,t]);
+ const handleSave=useCallback(async()=>{
+   if(saving||picking||!token)return;
+   setFeedback('');
+   let changes;
+   try { changes=profilePolicy.buildProfileChanges(user,draft); }
+   catch(error){setFeedback(t(error?.code==='NAME_INVALID'?'profile.info.nameInvalid':error?.code==='PHONE_INVALID'?'profile.info.phoneInvalid':'profile.info.uploadErrorFallback'));return;}
+   if(!Object.keys(changes).length){setDraft(profilePolicy.profileDraft(user));return;}
+   setSaving(true);
+   try{
+    const result=await updateMyProfile(changes,token);
+    if(!result?.user?._id||String(result.user._id)!==String(userId))throw Error('Invalid profile');
+    const refreshed=await updateUser?.(result.user);
+    if(refreshed!==true){
+      // The server accepted the edit, but the active profile has not been
+      // refreshed; do not present a fabricated local success.
+      setFeedback(t('profile.info.savedRefreshNeeded'));return;
+    }
+    setDraft(profilePolicy.profileDraft(result.user));
+    setFailedUri(null);
+    Alert.alert(t('common.success'),t('profile.info.profileSaved'));
+   }catch{setFeedback(t('profile.info.profileSaveError'));}
+   finally{setSaving(false);}
+ },[saving,picking,token,user,draft,userId,updateUser,t]);
 
-const styles = StyleSheet.create({
-  container:       { flex: 1, backgroundColor: '#F2ECE0' },
-  loader:          { flex: 1, backgroundColor: '#F2ECE0', justifyContent: 'center', alignItems: 'center' },
-  topRow:          { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 54, paddingHorizontal: 16, paddingBottom: 12 },
-  backButton:      { width: 44, height: 44, borderRadius: 22, backgroundColor: '#FFF', justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderColor: '#F3E7CA' },
-  pageTitle:       { fontSize: 18, fontWeight: '900', color: '#111' },
-  content:         { paddingHorizontal: 16, paddingBottom: 48, paddingTop: 8 },
-
-  avatarSection:   { alignItems: 'center', marginBottom: 24, paddingTop: 8 },
-  avatarWrap:      { position: 'relative', marginBottom: 12 },
-  avatar:          { width: 100, height: 100, borderRadius: 50, borderWidth: 3, borderColor: '#EAB02F' },
-  avatarFallback:  { width: 100, height: 100, borderRadius: 50, backgroundColor: '#F3E7CA', justifyContent: 'center', alignItems: 'center', borderWidth: 3, borderColor: '#EAB02F' },
-  avatarInitials:  { fontSize: 34, fontWeight: '900', color: '#EAB02F' },
-  avatarBadge:     { position: 'absolute', bottom: 2, right: 2, width: 30, height: 30, borderRadius: 15, backgroundColor: '#111', justifyContent: 'center', alignItems: 'center', borderWidth: 2, borderColor: '#F2ECE0' },
-  avatarName:      { fontSize: 20, fontWeight: '900', color: '#111', marginBottom: 4 },
-  avatarRole:      { fontSize: 13, fontWeight: '700', color: '#888', marginBottom: 4 },
-  avatarHint:      { fontSize: 12, color: '#BBB', fontWeight: '600' },
-
-  card:            { backgroundColor: '#FFF', borderRadius: 18, padding: 16, marginBottom: 12, borderWidth: 1, borderColor: '#F3E7CA' },
-  cardTop:         { flexDirection: 'row', alignItems: 'flex-start' },
-  iconWrap:        { width: 38, height: 38, borderRadius: 19, backgroundColor: '#FBF6EC', justifyContent: 'center', alignItems: 'center', marginRight: 12, flexShrink: 0 },
-  cardContent:     { flex: 1 },
-  cardLabel:       { fontSize: 12, fontWeight: '800', color: '#AAA', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 4 },
-  cardValue:       { fontSize: 15, fontWeight: '700', color: '#111', lineHeight: 20 },
-  editBtn:         { width: 34, height: 34, borderRadius: 17, backgroundColor: '#F3E7CA', justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderColor: '#EAB02F', marginLeft: 8 },
-  addressInput:    { fontSize: 15, color: '#111', borderWidth: 1, borderColor: '#EAB02F', borderRadius: 10, padding: 10, minHeight: 60, marginTop: 4, fontWeight: '600', lineHeight: 20 },
-  editActions:     { flexDirection: 'row', gap: 10, marginTop: 14 },
-  cancelBtn:       { flex: 1, paddingVertical: 12, borderRadius: 12, borderWidth: 1, borderColor: '#DDD', alignItems: 'center' },
-  cancelBtnText:   { fontSize: 14, fontWeight: '700', color: '#888' },
-  saveBtn:         { flex: 2, paddingVertical: 12, borderRadius: 12, backgroundColor: '#EAB02F', alignItems: 'center' },
-  saveBtnText:     { fontSize: 14, fontWeight: '900', color: '#111' },
-
-  hint:            { fontSize: 12, color: '#BBB', textAlign: 'center', lineHeight: 18, marginTop: 8, paddingHorizontal: 16 },
+ return (
+  <FadeInView style={styles.container}>
+   <StatusBar barStyle="dark-content" backgroundColor="#FBF6EC" />
+   <View style={styles.header}>
+    <Pressable accessibilityRole="button" accessibilityLabel={t('nav.back')} onPress={handleBack} style={styles.back}><Ionicons name="arrow-back" size={22} color="#0D1C11"/></Pressable>
+    <Text accessibilityRole="header" style={styles.title}>{t('profile.info.pageTitle')}</Text><View style={styles.backSpace}/>
+   </View>
+   <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+    <View style={styles.avatarSection}>
+     <Pressable accessibilityRole="button" accessibilityLabel={t('profile.info.editPhoto')} style={styles.avatarWrap} onPress={handlePick} disabled={picking||saving}>
+      {shownAvatar&&shownAvatar!==failedUri?<Image source={{uri:shownAvatar}} style={styles.avatar} onError={()=>setFailedUri(shownAvatar)} />:<View style={styles.fallback}><Text style={styles.initials}>{shortName(name)}</Text></View>}
+      <View style={styles.badge}>{picking?<ActivityIndicator color="#FFF" size="small"/>:<Ionicons name="pencil" size={17} color="#FFF"/>}</View>
+     </Pressable>
+     <Text style={styles.accountName}>{name||t('profile.info.notProvided')}</Text>
+     <View style={styles.photoActions}>
+      <Pressable style={styles.secondary} accessibilityRole="button" onPress={handlePick} disabled={picking||saving}><Text style={styles.secondaryText}>{t('profile.info.editPhoto')}</Text></Pressable>
+      {!!shownAvatar&&<Pressable accessibilityRole="button" disabled={saving||picking} style={styles.secondary} onPress={()=>setDraft(old=>({...old,avatarDataUrl:''}))}><Text style={styles.removeText}>{t('profile.info.removePhoto')}</Text></Pressable>}
+     </View>
+    </View>
+    <View style={styles.card}>
+     <Text style={styles.sectionTitle}>{t('profile.info.editDetails')}</Text>
+     <Text style={styles.label}>{t('profile.info.fullNameLabel')}</Text>
+     <TextInput accessibilityLabel={t('profile.info.fullNameLabel')} style={styles.input} autoComplete="name" value={draft.name} maxLength={120} onChangeText={value=>setDraft(old=>({...old,name:value}))} editable={!saving} />
+     <Text style={styles.label}>{t('auth.fields.phone')}</Text>
+     <TextInput accessibilityLabel={t('auth.fields.phone')} style={styles.input} autoComplete="tel" keyboardType="phone-pad" placeholder={t('profile.info.notProvided')} value={draft.phone} maxLength={32} onChangeText={value=>setDraft(old=>({...old,phone:value}))} editable={!saving} />
+     <Text style={styles.saveHint}>{t('profile.info.saveChangesHint')}</Text>
+     {!!feedback&&<Text accessibilityRole="alert" style={styles.feedback}>{feedback}</Text>}
+     <Pressable accessibilityRole="button" accessibilityState={{disabled:!pending||saving||picking}} disabled={!pending||saving||picking} onPress={handleSave} style={[styles.save,(!pending||saving||picking)&&styles.disabled]}>
+      {saving?<ActivityIndicator color="#FFF"/>:<Text style={styles.saveText}>{t('profile.info.save')}</Text>}
+     </Pressable>
+    </View>
+    <View style={styles.card}>
+      <Text style={styles.label}>{t('auth.fields.email')}</Text><Text style={styles.value}>{user?.email||t('profile.info.notProvided')}</Text>
+      <Text style={styles.hint}>{t('profile.info.emailVerificationHint')}</Text>
+      <View style={styles.separator}/>
+      <Text style={styles.label}>{t('profile.info.accountTypeLabel')}</Text><Text style={styles.value}>{t(workspace==='restaurant'?'profile.info.roleRestaurant':workspace==='livreur'?'profile.info.roleLivreur':workspace==='admin'?'profile.info.roleAdmin':'profile.info.roleClient')}</Text>
+      <Text style={styles.label}>{t('profile.info.memberSinceLabel')}</Text><Text style={styles.value}>{since||t('profile.info.notProvided')}</Text>
+    </View>
+    {workspace==='client' ? (
+    <Pressable accessibilityRole="button" onPress={()=>router.push('/profile/address')} style={[styles.card,styles.addressCard]}>
+      <Ionicons name="location-outline" size={22} color="#084424"/>
+      <View style={styles.addressCopy}><Text style={styles.sectionTitle}>{t('profile.info.deliveryAddressLabel')}</Text><Text style={styles.hint}>{user?.address||t('profile.info.manageAddresses')}</Text></View>
+      <Ionicons name="chevron-forward" size={20} color="#084424"/>
+    </Pressable>
+    ) : null}
+   </ScrollView>
+  </FadeInView>
+ );
+}
+const styles=StyleSheet.create({
+ container:{flex:1,backgroundColor:'#FBF6EC'},loader:{flex:1,alignItems:'center',justifyContent:'center',backgroundColor:'#FBF6EC'},
+ header:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingHorizontal:16,paddingTop:Platform.OS==='web'?12:54,paddingBottom:12,borderBottomWidth:1,borderBottomColor:'#E6E0D3'},
+ back:{width:44,height:44,alignItems:'center',justifyContent:'center',borderRadius:22,backgroundColor:'#FFFFFF'},backSpace:{width:44},
+ title:{fontSize:20,fontWeight:'900',color:'#0D1C11',flexShrink:1,textAlign:'center'},
+ content:{paddingHorizontal:16,paddingTop:20,paddingBottom:36,width:'100%',maxWidth:720,alignSelf:'center'},
+ avatarSection:{alignItems:'center',paddingBottom:20},avatarWrap:{position:'relative',width:106,height:106,marginBottom:10},
+ avatar:{width:106,height:106,borderRadius:53,backgroundColor:'#E8E3D7',borderWidth:2,borderColor:'#D3A844'},
+ fallback:{width:106,height:106,borderRadius:53,backgroundColor:'#084424',alignItems:'center',justifyContent:'center'},
+ initials:{fontSize:35,fontWeight:'900',color:'#FFFFFF'},badge:{position:'absolute',right:0,bottom:0,width:34,height:34,borderRadius:17,alignItems:'center',justifyContent:'center',backgroundColor:'#084424',borderWidth:2,borderColor:'#FBF6EC'},
+ accountName:{fontSize:20,fontWeight:'800',color:'#0D1C11'},photoActions:{flexDirection:'row',flexWrap:'wrap',justifyContent:'center',gap:8,marginTop:10},secondary:{minHeight:44,paddingHorizontal:14,alignItems:'center',justifyContent:'center',borderRadius:12,borderWidth:1,borderColor:'#D9D6C8',backgroundColor:'#FFF'},secondaryText:{fontSize:13,fontWeight:'800',color:'#084424'},removeText:{fontSize:13,fontWeight:'800',color:'#B33A28'},
+ card:{backgroundColor:'#FFF',padding:18,borderRadius:18,borderWidth:1,borderColor:'#E6E0D3',marginBottom:14},
+ sectionTitle:{fontSize:17,fontWeight:'900',color:'#0D1C11',marginBottom:8},label:{fontSize:13,color:'#526152',fontWeight:'800',marginTop:12,marginBottom:6},input:{minHeight:50,borderWidth:1,borderColor:'#D9D6C8',borderRadius:12,paddingHorizontal:12,fontSize:16,color:'#0D1C11',backgroundColor:'#FBF6EC'},
+ value:{fontSize:16,fontWeight:'700',color:'#0D1C11',lineHeight:22},hint:{fontSize:13,color:'#526152',lineHeight:19,marginTop:6},saveHint:{fontSize:13,color:'#526152',lineHeight:19,marginTop:12},feedback:{fontSize:13,color:'#B33A28',fontWeight:'700',marginTop:10},save:{marginTop:16,minHeight:50,borderRadius:13,backgroundColor:'#084424',alignItems:'center',justifyContent:'center'},disabled:{opacity:0.48},saveText:{fontSize:16,fontWeight:'900',color:'#FFF'},separator:{height:1,backgroundColor:'#E6E0D3',marginTop:14},
+ addressCard:{flexDirection:'row',alignItems:'center',gap:12,minHeight:76},addressCopy:{flex:1,minWidth:0},
 });

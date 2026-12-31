@@ -18,15 +18,21 @@ import { router, Redirect, useLocalSearchParams } from 'expo-router';
 import * as Location from 'expo-location';
 import FadeInView from '../../components/FadeInView';
 import HomeHeader from '../../components/HomeHeader';
-import { PlaceLogo } from '../../components/PlaceCover';
+import PlaceCover from '../../components/PlaceCover';
+import ListingCommerceBand from '../../components/ListingCommerceBand';
+import useMarketplaceCommerce from '../../hooks/use-marketplace-commerce';
+import { canOrderAtRestaurant, getListingCommerce } from '../../services/marketplaceCommerce';
+import ownMedia from '../../services/ownMedia.cjs';
 import { restaurantLogo } from '../../services/merchantBrand';
 import OwnImage from '../../components/OwnImage';
 import { getAllMenuItems } from '../../services/menuService';
 import { getNearbyPlacesAdaptive } from '../../services/placeService';
+import nearbyRequestCoordinator from '../../services/nearbyRequestCoordinator.cjs';
 import { mergeCatalogPlaces } from '../../services/catalogIdentity';
 import { matchesAfricanPlaceSearch } from '../../services/placeSearch';
 import searchNormalization from '../../services/searchNormalization.cjs';
-import { getAllRestaurants, searchRestaurants, getNearbyRestaurants } from '../../services/restaurantService';
+import africanCatalogEligibility from '../../services/africanCatalogEligibility.cjs';
+import { getNearbyRestaurants } from '../../services/restaurantService';
 import {
   DEFAULT_NEARBY_CENTER,
   DEFAULT_NEARBY_RADIUS,
@@ -40,6 +46,7 @@ import { useTranslation } from 'react-i18next';
 import PageHead from '../../components/PageHead';
 import { BrandFonts } from '../../constants/brand';
 import useGridColumns, { MAX_CONTENT_WIDTH } from '../../hooks/use-grid-columns';
+const {createNearbyRequestCoordinator,createNearbyCoordinateCache}=nearbyRequestCoordinator;
 
 /**
  * =========================================================
@@ -192,7 +199,7 @@ const FILTER_SLUG_BY_LABEL = {
 };
 
 const isPublicDirectoryPlace = (item) =>
-  item?.source === 'openstreetmap' || item?.source === 'public-directory';
+  item?.isPublicListing === true || item?.source === 'openstreetmap' || item?.source === 'public-directory';
 
 const getPublicPlaceTypeLabel = (category, t) => {
   const keyByCategory = {
@@ -450,7 +457,7 @@ const normalizeRestaurant = (item = {}) => {
     image,
     coverImage,
     isFeatured: normalizeBoolean(item?.isFeatured, false),
-    isOpen: normalizeBoolean(item?.isOpen, false),
+    isOpen: typeof item?.isOpen === 'boolean' ? item.isOpen : null,
     rating: clampRating(item?.ratingAverage ?? item?.rating),
     ratingCount: normalizeNumber(item?.ratingCount, 0),
     deliveryTimeMinutes: normalizeDeliveryTimeValue(
@@ -564,9 +571,12 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
   const [allDishes, setAllDishes] = useState([]);
   const [loading, setLoading] = useState(true);
   const [publicPlacesLoading, setPublicPlacesLoading] = useState(false);
+  const [publicPlacesProblem, setPublicPlacesProblem] = useState('');
   const [needsLocationPermission, setNeedsLocationPermission] = useState(false);
   const [usingDefaultArea, setUsingDefaultArea] = useState(false);
   const [selectedDistance, setSelectedDistance] = useState(DEFAULT_NEARBY_RADIUS);
+  const [resultsRadius, setResultsRadius] = useState(null);
+  const [radiusUpdating, setRadiusUpdating] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
@@ -594,6 +604,7 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
 
     return null;
   }, [authLoading, isAuthenticated, currentRole]);
+  const commerceStatus = useMarketplaceCommerce(!redirectPath);
 
   /**
    * =========================================================
@@ -605,48 +616,25 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
   useEffect(() => { tokenRef.current = token; }, [token]);
   const restaurantsRequestId = useRef(0);
   const publicPlacesRequestId = useRef(0);
-  const searchCoordinatesRequest = useRef(null);
+  const selectedDistanceRef = useRef(selectedDistance);
+  const radiusWriteRef = useRef(Promise.resolve());
+  const resultsRadiusRef = useRef(null);
+  const nearbyCoordinator = useRef(null);
+  if (!nearbyCoordinator.current) nearbyCoordinator.current = createNearbyRequestCoordinator();
+  const coordinatesCache = useRef(null);
+  if (!coordinatesCache.current) coordinatesCache.current = createNearbyCoordinateCache(resolveNearbyCoordinates);
 
-  const getSearchCoordinates = useCallback(async () => {
-    if (!searchCoordinatesRequest.current) {
-      const pending = resolveNearbyCoordinates();
-      searchCoordinatesRequest.current = pending;
-      try {
-        return await pending;
-      } finally {
-        if (searchCoordinatesRequest.current === pending) {
-          searchCoordinatesRequest.current = null;
-        }
-      }
-    }
-
-    return searchCoordinatesRequest.current;
-  }, []);
-
-  const loadPublicPlaces = useCallback(async (radiusOverride = null) => {
+  const loadPublicPlaces = useCallback(async (radiusKm, searchContext, signal, deferCommit) => {
     const requestId = ++publicPlacesRequestId.current;
-    setPublicPlacesLoading(true);
-
+    const current = () => requestId === publicPlacesRequestId.current && !signal.aborted;
     try {
-      const radiusKm = normalizeNearbyRadius(
-        radiusOverride ?? await loadNearbyRadius()
-      );
-      if (requestId !== publicPlacesRequestId.current) return;
-      setSelectedDistance(radiusKm);
-
-      const searchContext = await getSearchCoordinates();
-      if (requestId !== publicPlacesRequestId.current) return;
-      setNeedsLocationPermission(!searchContext.permissionGranted);
-      setUsingDefaultArea(searchContext.usingDefaultArea);
-
       const payload = await getNearbyPlacesAdaptive({
         ...searchContext.coordinates,
         radius: radiusKm,
         token: tokenRef.current,
+        signal,
       });
-      if (requestId !== publicPlacesRequestId.current) return;
-      setExpandedRadius(payload?.expanded ? payload.effectiveRadius : null);
-
+      if (!current()) return null;
       const foundPlaces = [
         ...(Array.isArray(payload?.restaurants) ? payload.restaurants : []).map((item) =>
           normalizePublicPlace(item, 'restaurant')
@@ -661,120 +649,137 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
           normalizePublicPlace(item, 'african-business')
         ),
       ].filter(Boolean);
-
-      setPublicPlaces(foundPlaces);
-    } catch (error) {
-      console.log('Commerces africains publics indisponibles :', error);
-    } finally {
-      if (requestId === publicPlacesRequestId.current) {
+      const commit = () => {
+        if (!current()) return;
+        setExpandedRadius(payload?.expanded ? payload.effectiveRadius : null);
+        setPublicPlacesProblem(payload?.directoryPartial ? 'partial' : '');
+        setPublicPlaces(foundPlaces);
         setPublicPlacesLoading(false);
-      }
+      };
+      if (!deferCommit) commit();
+      return commit;
+    } catch (error) {
+      if (!current()) return null;
+      const commit = () => {
+        if (!current()) return;
+        setPublicPlaces([]);
+        setExpandedRadius(null);
+        setPublicPlacesProblem('unavailable');
+        setPublicPlacesLoading(false);
+        console.log('Commerces africains publics indisponibles :', error);
+      };
+      if (!deferCommit) commit();
+      return commit;
     }
-  }, [getSearchCoordinates]);
+  }, []);
 
-  const loadRestaurants = useCallback(async (isRefresh = false, radiusOverride = null) => {
+  const loadRestaurants = useCallback(async (radiusKm, searchContext, signal, deferCommit) => {
     const requestId = ++restaurantsRequestId.current;
-
+    const current = () => requestId === restaurantsRequestId.current && !signal.aborted;
     try {
-      const radiusKm = normalizeNearbyRadius(
-        radiusOverride ?? await loadNearbyRadius()
-      );
-      if (requestId !== restaurantsRequestId.current) return;
-      if (isRefresh) {
-        setRefreshing(true);
-      } else {
-        setLoading(true);
-      }
-      setErrorMessage('');
-      setSelectedDistance(radiusKm);
-
-      const searchContext = await getSearchCoordinates();
-      if (requestId !== restaurantsRequestId.current) return;
-      setNeedsLocationPermission(!searchContext.permissionGranted);
-      setUsingDefaultArea(searchContext.usingDefaultArea);
-
       const data = await getNearbyRestaurants({
         ...searchContext.coordinates,
         maxDistance: radiusKm,
         token: tokenRef.current,
+        signal,
       });
-      if (requestId !== restaurantsRequestId.current) return;
-
+      if (!current()) return null;
       const extracted = extractRestaurantsFromResponse(data);
-
       const safeRestaurants = extracted
         .map((item, index) => normalizeRestaurant(item, index))
-        .filter((item) => item?._id);
-
-      setRestaurants(safeRestaurants);
-    } catch (error) {
-      if (requestId !== restaurantsRequestId.current) return;
-      console.log('Erreur explore restaurants :', error);
-      setErrorMessage(
-        normalizeText(
-          error?.message,
-          'Impossible de charger les restaurants.'
-        )
-      );
-    } finally {
-      if (requestId === restaurantsRequestId.current) {
+        .filter((item) => item?._id && africanCatalogEligibility.isAfricanPlace(item));
+      const commit = () => {
+        if (!current()) return;
+        setRestaurants(safeRestaurants);
         setLoading(false);
-        setRefreshing(false);
-      }
-    }
-  }, [getSearchCoordinates]);
-
-  // Épiceries, boissons et boutiques : filtrées côté serveur (par type de commerce),
-  // avec repli sur la liste complète si le serveur ne sait pas filtrer.
-  const [categoryRestaurants, setCategoryRestaurants] = useState(null);
-  const loadCategoryRestaurants = useCallback(async () => {
-    const businessTypeByFilter = {
-      'Épicerie': 'grocery',
-      'Boissons': 'drinks',
-      'Boutique': 'shop',
-    };
-    const businessType = businessTypeByFilter[activeFilter];
-    if (!businessType) {
-      setCategoryRestaurants(null);
-      return;
-    }
-
-    try {
-      let data;
-      try {
-        data = await searchRestaurants({ businessType, token: tokenRef.current });
-      } catch {
-        data = await getAllRestaurants(tokenRef.current);
-      }
-      setCategoryRestaurants(
-        extractRestaurantsFromResponse(data)
-          .map((item) => normalizeRestaurant(item))
-          .filter((item) => item?._id)
-      );
+      };
+      if (!deferCommit) commit();
+      return commit;
     } catch (error) {
-      console.log('Erreur explore catégorie :', error);
-      setCategoryRestaurants(null);
+      if (!current()) return null;
+      const commit = () => {
+        if (!current()) return;
+        // No failed active request may reuse a previous radius or location.
+        setRestaurants([]);
+        setErrorMessage(normalizeText(error?.message, 'Impossible de charger les restaurants.'));
+        setLoading(false);
+      };
+      if (!deferCommit) commit();
+      return commit;
     }
-  }, [activeFilter]);
+  }, []);
+
+  const requestNearby = useCallback((radiusOverride = null, {
+    debounce = false, isRefresh = false, persist = false, reuseCoordinates = false,
+  } = {}) => {
+    // Cancellation is synchronous (before storage/GPS), not just stale UI filtering.
+    restaurantsRequestId.current++;
+    publicPlacesRequestId.current++;
+    setErrorMessage('');
+    setPublicPlacesProblem('');
+    if (debounce) {
+      setRadiusUpdating(true);
+      setRefreshing(false);
+      setPublicPlacesLoading(true);
+    }
+    return nearbyCoordinator.current.schedule(async ({signal,isCurrent}) => {
+      const radiusKm = normalizeNearbyRadius(radiusOverride ?? await loadNearbyRadius());
+      if (!isCurrent()) return;
+      selectedDistanceRef.current = radiusKm;
+      setSelectedDistance(radiusKm);
+      if (persist) {
+        // Only the settled radius is persisted; an older write cannot overwrite the latest.
+        radiusWriteRef.current = radiusWriteRef.current.then(() => saveNearbyRadius(radiusKm)).catch(() => {});
+      }
+      const previousRadius = resultsRadiusRef.current;
+      // A same-radius refresh may use a different GPS fix or the default area.
+      const deferCommit = previousRadius !== null;
+      if (deferCommit) setRadiusUpdating(true);
+      else if (previousRadius === null) {
+        // Initial results may appear independently; both queries use this same radius.
+        resultsRadiusRef.current=radiusKm;
+        setResultsRadius(radiusKm);
+      }
+      if (isRefresh) setRefreshing(true);
+      else if (previousRadius === null) setLoading(true);
+      setPublicPlacesLoading(true);
+      const searchContext=await coordinatesCache.current(reuseCoordinates);
+      if (!isCurrent()) return;
+      const commitSearchOrigin = () => {
+        setNeedsLocationPermission(!searchContext.permissionGranted);
+        setUsingDefaultArea(searchContext.usingDefaultArea);
+      };
+      if (!deferCommit) commitSearchOrigin();
+      const commits=await Promise.all([
+        loadRestaurants(radiusKm,searchContext,signal,deferCommit),
+        loadPublicPlaces(radiusKm,searchContext,signal,deferCommit),
+      ]);
+      if (!isCurrent()) return;
+      // Preserve the old radius AND origin label until both new results settle.
+      if (deferCommit) {
+        commits.forEach(commit=>commit?.());
+        commitSearchOrigin();
+      }
+      resultsRadiusRef.current=radiusKm;
+      setResultsRadius(radiusKm);
+      setRadiusUpdating(false);
+      setRefreshing(false);
+      setLoading(false);
+      setPublicPlacesLoading(false);
+    }, {immediate:!debounce});
+  }, [loadPublicPlaces,loadRestaurants]);
 
   useEffect(() => {
     if (redirectPath) return undefined;
-    const categoryTimer = setTimeout(() => {
-      loadCategoryRestaurants();
-    }, 0);
-    return () => clearTimeout(categoryTimer);
-  }, [loadCategoryRestaurants, redirectPath]);
 
-  useEffect(() => {
-    if (redirectPath) return undefined;
-
-    const startupTimer = setTimeout(() => {
-      loadRestaurants(false);
-      loadPublicPlaces();
-    }, 0);
-
-    return () => clearTimeout(startupTimer);
-  }, [loadRestaurants, loadPublicPlaces, redirectPath]);
+    const coordinator = nearbyCoordinator.current;
+    const startupTimer = setTimeout(() => { requestNearby(); }, 0);
+    return () => {
+      clearTimeout(startupTimer);
+      // The coordinator aborts the active signal; both loaders check it before commit.
+      coordinator.cancel();
+    };
+  }, [requestNearby, redirectPath]);
 
   useEffect(() => {
     if (redirectPath) return undefined;
@@ -806,11 +811,13 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
   );
 
   const directoryItems = useMemo(() => {
-    return mergeCatalogPlaces(categoryRestaurants ?? restaurants, publicPlaces);
-  }, [publicPlaces, restaurants, categoryRestaurants]);
+    return mergeCatalogPlaces(restaurants, publicPlaces);
+  }, [publicPlaces, restaurants]);
 
   const filteredRestaurants = useMemo(() => {
     const normalizedFilter = normalizeSearch(activeFilter);
+    // Exact business types are already returned by the radius-scoped public API.
+    const merchantBusinessType = { epicerie: 'grocery', boissons: 'drinks', boutique: 'shop' }[normalizedFilter];
 
     return directoryItems
       .filter((item) => {
@@ -821,7 +828,9 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
         const isRestaurantCategory = isPublicDirectoryPlace(item)
           ? ['restaurant', 'african-fast-food'].includes(item?.category)
           : businessType === '' || businessType === 'restaurant';
-        const matchesFilter = cuisineFilters.isCountryCuisineFilter(normalizedFilter)
+        const matchesFilter = merchantBusinessType && !isPublicDirectoryPlace(item) && businessType
+          ? businessType === merchantBusinessType
+          : cuisineFilters.isCountryCuisineFilter(normalizedFilter)
           ? cuisineFilters.matchesRestaurantCuisineCountry(normalizedFilter, item)
           : normalizedFilter === 'tous' ||
           (cuisine.includes(normalizedFilter) && (normalizedFilter !== 'africaine' || isRestaurantCategory)) ||
@@ -842,7 +851,11 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
         return matchesQuery && matchesFilter && matchesAvailability && matchesPartner;
       })
       .sort((a, b) => {
-        // Toujours afficher les véritables partenaires avant l'annuaire public.
+        // Priorité transactionnelle uniquement si confirmée par le serveur.
+        const aOrder = Number(canOrderAtRestaurant(commerceStatus, a));
+        const bOrder = Number(canOrderAtRestaurant(commerceStatus, b));
+        if (aOrder !== bOrder) return bOrder - aOrder;
+        // Les fiches de catalogue précèdent les références d'annuaire.
         const aDirectory = Number(isPublicDirectoryPlace(a));
         const bDirectory = Number(isPublicDirectoryPlace(b));
         if (aDirectory !== bDirectory) return aDirectory - bDirectory;
@@ -866,7 +879,7 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
         const bDistance = Number.isFinite(b?.distanceKm) ? b.distanceKm : Infinity;
         return aDistance - bDistance;
       });
-  }, [directoryItems, query, activeFilter, openOnly, partnersOnly, t]);
+  }, [directoryItems, query, activeFilter, openOnly, partnersOnly, commerceStatus, t]);
 
   const matchingDishes = useMemo(() => {
     const normalizedQuery = normalizeSearch(query);
@@ -884,6 +897,8 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
         const restaurantRef = dish?.restaurant;
         const restaurantId = getDishRestaurantId(dish);
         const restaurant = restaurantsById.get(String(restaurantId));
+        // A global menu row must belong to a qualified partner in the selected area.
+        if (!restaurant) return false;
         const restaurantIsOpen =
           restaurant?.isOpen === true || restaurantRef?.isOpen === true;
         if (openOnly && !restaurantIsOpen) return false;
@@ -1048,33 +1063,27 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
   }, []);
 
   const handleRetry = useCallback(() => {
-    loadRestaurants(false);
-    loadPublicPlaces();
-  }, [loadPublicPlaces, loadRestaurants]);
+    requestNearby(selectedDistanceRef.current, {persist:true});
+  }, [requestNearby]);
 
   const handleRefresh = useCallback(async () => {
-    await Promise.all([loadRestaurants(true), loadPublicPlaces()]);
-  }, [loadPublicPlaces, loadRestaurants]);
+    await requestNearby(selectedDistanceRef.current, {isRefresh:true,persist:true});
+  }, [requestNearby]);
 
-  const handleDistanceChange = useCallback(async (radiusKm) => {
-    if (radiusKm === selectedDistance) return;
-
+  const handleDistanceChange = useCallback((radiusKm) => {
     const safeRadius = normalizeNearbyRadius(radiusKm);
+    if (safeRadius === selectedDistanceRef.current) return;
+    selectedDistanceRef.current = safeRadius;
     setSelectedDistance(safeRadius);
-    setRestaurants([]);
-    setPublicPlaces([]);
-    await saveNearbyRadius(safeRadius);
-    await Promise.all([
-      loadRestaurants(true, safeRadius),
-      loadPublicPlaces(safeRadius),
-    ]);
-  }, [loadPublicPlaces, loadRestaurants, selectedDistance]);
+    // Old cards remain visibly labelled until the latest paired request settles.
+    return requestNearby(safeRadius,{debounce:true,isRefresh:false,persist:true,reuseCoordinates:true});
+  }, [requestNearby]);
 
   const handleEnableNearbySearch = useCallback(async () => {
     try {
       const permission = await Location.requestForegroundPermissionsAsync();
       if (permission?.status === 'granted') {
-        await Promise.all([loadRestaurants(true), loadPublicPlaces()]);
+        await requestNearby(selectedDistanceRef.current,{isRefresh:true,persist:true});
       } else {
         setNeedsLocationPermission(true);
       }
@@ -1082,13 +1091,50 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
       console.log('Autorisation de localisation indisponible :', error);
       setNeedsLocationPermission(true);
     }
-  }, [loadPublicPlaces, loadRestaurants]);
+  }, [requestNearby]);
 
   /**
    * =========================================================
    * RENDER HEADER
    * =========================================================
    */
+
+  // Radius/status updates must not recreate the independent horizontal filter list.
+  const quickFiltersList = useMemo(() => (
+    <FlatList
+      data={FILTERS}
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      keyExtractor={(item) => item}
+      contentContainerStyle={styles.filtersRow}
+      renderItem={({ item }) => {
+        const isActive = item === activeFilter;
+
+        return (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('explore.filterBy', { item: t(`cuisines.${FILTER_SLUG_BY_LABEL[item] || ''}`, item) })}
+            {...(IS_WEB ? { 'aria-pressed': isActive } : {})}
+            style={({ pressed }) => [
+              styles.filterChip,
+              isActive && styles.filterChipActive,
+              pressed && styles.filterChipPressed,
+            ]}
+            onPress={() => setActiveFilter(item)}
+          >
+            <Text
+              style={[
+                styles.filterChipText,
+                isActive && styles.filterChipTextActive,
+              ]}
+            >
+              {t(`cuisines.${FILTER_SLUG_BY_LABEL[item] || ''}`, item)}
+            </Text>
+          </Pressable>
+        );
+      }}
+    />
+  ), [activeFilter, t]);
 
   const renderHeader = useCallback(() => {
     return (
@@ -1177,7 +1223,8 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
                     handleOpenRestaurant(getDishRestaurantId(item));
                   }}
                 >
-                  <OwnImage uri={item?.image} style={styles.dishImage} />
+                  <OwnImage source={ownMedia.dishPhotoSource(item)} style={styles.dishImage} />
+                  {item?.imageIsIllustration === true ? <Text style={styles.dishMediaCredit} numberOfLines={1}>{t('menu.illustrationPhoto')}</Text> : null}
                   <Text style={styles.dishName} numberOfLines={1}>
                     {item?.name}
                   </Text>
@@ -1198,38 +1245,7 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
 
         <Text style={styles.sectionTitle}>{t('explore.quickFilters')}</Text>
 
-        <FlatList
-          data={FILTERS}
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          keyExtractor={(item) => item}
-          contentContainerStyle={styles.filtersRow}
-          renderItem={({ item }) => {
-            const isActive = item === activeFilter;
-
-            return (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={t('explore.filterBy', { item: t(`cuisines.${FILTER_SLUG_BY_LABEL[item] || ''}`, item) })}
-                style={({ pressed }) => [
-                  styles.filterChip,
-                  isActive && styles.filterChipActive,
-                  pressed && styles.filterChipPressed,
-                ]}
-                onPress={() => setActiveFilter(item)}
-              >
-                <Text
-                  style={[
-                    styles.filterChipText,
-                    isActive && styles.filterChipTextActive,
-                  ]}
-                >
-                  {t(`cuisines.${FILTER_SLUG_BY_LABEL[item] || ''}`, item)}
-                </Text>
-              </Pressable>
-            );
-          }}
-        />
+        {quickFiltersList}
 
         <View style={IS_WEB ? styles.webToolbar : null}>
         <View style={[styles.distanceSection, IS_WEB && styles.webDistance]}>
@@ -1241,6 +1257,7 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
                 accessibilityRole="button"
                 accessibilityLabel={t('explore.distanceOption', { distance })}
                 accessibilityState={{ selected: selectedDistance === distance }}
+                {...(IS_WEB ? { 'aria-pressed': selectedDistance === distance } : {})}
                 onPress={() => handleDistanceChange(distance)}
                 style={({ pressed }) => [
                   styles.distanceChip,
@@ -1259,6 +1276,11 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
               </Pressable>
             ))}
           </View>
+          {radiusUpdating ? <Text accessibilityLiveRegion="polite" style={styles.radiusStatus}>
+            {resultsRadius === null
+              ? t('explore.radiusUpdating')
+              : t('explore.radiusUpdatingPrevious', {km:resultsRadius})}
+          </Text> : null}
         </View>
 
         <Pressable
@@ -1316,7 +1338,7 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
             <Ionicons name="location-outline" size={19} color="#084424" />
             <Text style={styles.locationNoticeText}>
               {t(usingDefaultArea ? 'explore.defaultAreaNotice' : 'explore.nearbyPermissionText', {
-                distance: selectedDistance,
+                distance: radiusUpdating && resultsRadius !== null ? resultsRadius : selectedDistance,
               })}
             </Text>
             {needsLocationPermission ? (
@@ -1332,7 +1354,7 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
         )}
 
         <View style={styles.resultsHeader}>
-          <View>
+          <View style={styles.resultsSummary}>
             <Text style={styles.resultsTitle}>{t('explore.results')}</Text>
             <Text style={styles.resultsSubtitle}>
               {t('explore.resultsSubtitle', { count: directoryItems.length })}
@@ -1350,6 +1372,15 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
           </Text>
         </View>
 
+        {!!publicPlacesProblem && !publicPlacesLoading && !partnersOnly && (
+          <View style={styles.errorCard} accessibilityLiveRegion="polite">
+            <Ionicons name="information-circle-outline" size={18} color="#C8331A" />
+            <Text style={styles.errorText}>{t(publicPlacesProblem === 'partial' ? 'explore.directoryPartialText' : 'explore.directoryUnavailableText')}</Text>
+            <Pressable accessibilityRole="button" onPress={handleRetry} style={styles.locationNoticeButton}>
+              <Text style={styles.locationNoticeButtonText}>{t('explore.retry')}</Text>
+            </Pressable>
+          </View>
+        )}
         {!!errorMessage && !loading && (
           <View style={styles.errorCard}>
             <Ionicons name="warning-outline" size={18} color="#C8331A" />
@@ -1364,6 +1395,7 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
     displayAvatar,
     displayName,
     handleDistanceChange,
+    handleRetry,
     errorMessage,
     expandedRadius,
     getDishCurrency,
@@ -1377,9 +1409,13 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
     openOnly,
     partnersOnly,
     publicPlacesLoading,
+    publicPlacesProblem,
+    quickFiltersList,
     query,
     resultCount,
     selectedDistance,
+    resultsRadius,
+    radiusUpdating,
     t,
     user,
   ]);
@@ -1393,45 +1429,31 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
   const renderRestaurant = useCallback(
     ({ item }) => {
       const isPublicPlace = isPublicDirectoryPlace(item);
-      const isOpen = !isPublicPlace && item?.isOpen !== false;
+      const isOpen = item?.isOpen === true;
+      const hasOpeningStatus = typeof item?.isOpen === 'boolean';
+      const orderAvailable = !isPublicPlace && canOrderAtRestaurant(commerceStatus, item);
       const hasRating = normalizeNumber(item?.ratingCount, 0) > 0;
       const rating = clampRating(item?.rating).toFixed(1);
       // Pas de délai connu : on n'affiche rien plutôt qu'un « indisponible » sur chaque carte.
-      const deliveryTime = formatDeliveryTime(item?.deliveryTimeMinutes, '');
-      const imageUri = getRestaurantImageUri(item);
-      // Pas de photo propre au commerce : fond neutre + son logo ou l'icône de sa catégorie.
-      const showPlaceholder = !imageUri;
-      // Annuaire ou sans photo propre : carte compacte avec seulement le logo, sans grand cadre rectangulaire.
-      const compactCard = columns === 1 || showPlaceholder || isPublicPlace;
+      const deliveryTime = orderAvailable ? formatDeliveryTime(item?.deliveryTimeMinutes, '') : '';
+      const coverSource = ownMedia.merchantCoverSource(item, getRestaurantImageUri(item));
+      const placeWithLogo = isPublicPlace ? item : { ...item, logoUrl: restaurantLogo(item) };
       const publicPlaceType = getPublicPlaceTypeLabel(item?.category, t);
 
       return (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={t('explore.openRestaurant', { name: item?.name })}
+          accessibilityLabel={t('explore.openRestaurant', { name: item?.name }) + ', ' + t(getListingCommerce(commerceStatus, item, isPublicPlace).actionKey)}
           style={({ pressed, hovered }) => [
             styles.card,
             IS_WEB && styles.webCard,
             IS_WEB && hovered && styles.webCardHover,
-            compactCard && styles.cardRow,
             pressed && styles.cardPressed,
           ]}
           onPress={() => handleOpenDirectoryItem(item)}
         >
-          {compactCard ? (
-            <View style={styles.cardLogoWrap}>
-              <PlaceLogo place={isPublicPlace ? item : { ...item, logoUrl: restaurantLogo(item) }} size={76} />
-            </View>
-          ) : (
           <View style={[styles.cardImageWrap, IS_WEB && styles.webImageWrap]}>
-            <Image
-                source={{ uri: imageUri }}
-                style={[styles.cardImage, IS_WEB && styles.webImage]}
-                contentFit="cover"
-                cachePolicy="memory-disk"
-                transition={180}
-              />
-
+            <PlaceCover place={placeWithLogo} source={coverSource} style={[styles.cardImage, IS_WEB && styles.webImage]} markSize={96} badge />
             {!!item?.isFeatured ? (
               <View style={styles.featuredBadge}>
                 <Ionicons name="flash-outline" size={12} color="#0D1C11" />
@@ -1444,14 +1466,10 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
                 <Text style={styles.publicBadgeText}>{t('publicPlace.publicListing')}</Text>
               </View>
             ) : null}
-            <View style={styles.placeBrandBadge}>
-              <PlaceLogo place={{ ...item, logoUrl: restaurantLogo(item) }} size={52} />
-            </View>
           </View>
 
-          )}
-
-          <View style={[styles.cardBody, IS_WEB && styles.webCardBody, compactCard && styles.cardBodyRow]}>
+          <ListingCommerceBand status={commerceStatus} place={item} directory={isPublicPlace} />
+          <View style={[styles.cardBody, IS_WEB && styles.webCardBody]}>
             <View style={styles.cardTop}>
               <Text style={styles.cardTitle} numberOfLines={1}>
                 {item?.name}
@@ -1488,7 +1506,7 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
                 <Text style={styles.deliveryTime}>{t('publicPlace.openDetails')}</Text>
               </View>
             ) : <View style={styles.cardFooter}>
-              <View
+              {hasOpeningStatus ? <View
                 style={[
                   styles.statusPill,
                   isOpen ? styles.statusOpen : styles.statusClosed,
@@ -1500,9 +1518,9 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
                     isOpen ? styles.statusTextOpen : styles.statusTextClosed,
                   ]}
                 >
-                  {isOpen ? t('home.open') : t('home.closed')}
+                  {t(isOpen ? 'restaurant.onPremisesOpen' : 'restaurant.onPremisesClosed')}
                 </Text>
-              </View>
+              </View> : null}
 
               {deliveryTime ? <Text style={styles.deliveryTime}>{deliveryTime}</Text> : null}
             </View>}
@@ -1510,16 +1528,13 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
         </Pressable>
       );
     },
-    [columns, handleOpenDirectoryItem, t]
+    [columns, commerceStatus, handleOpenDirectoryItem, t]
   );
   const renderGridItem = useCallback(
     (info) => (
-      <FadeInView
-        delay={Math.min(info.index % 12, 8) * 70}
-        style={columns > 1 ? { flex: 1, maxWidth: `${100 / columns}%`, paddingHorizontal: 8 } : undefined}
-      >
+      <View style={columns > 1 ? { flex: 1, maxWidth: `${100 / columns}%`, paddingHorizontal: 8 } : undefined}>
         {renderRestaurant(info)}
-      </FadeInView>
+      </View>
     ),
     [columns, renderRestaurant]
   );
@@ -1544,9 +1559,7 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
 
       <FlatList
         data={filteredRestaurants}
-        keyExtractor={(item, index) =>
-          `${item?._id || item?.id || 'restaurant'}-${index}`
-        }
+        keyExtractor={(item) => String(item._id || item.id)}
         key={`grid-${columns}`}
         numColumns={columns}
         columnWrapperStyle={columns > 1 ? { marginHorizontal: -8 } : undefined}
@@ -1587,12 +1600,12 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
                 color="#EAB02F"
               />
               <Text style={styles.emptyTitle}>
-                {showEmptySearchState
+                {!partnersOnly && publicPlacesProblem ? t(publicPlacesProblem === 'partial' ? 'explore.directoryPartialTitle' : 'explore.directoryUnavailableTitle') : showEmptySearchState
                   ? t('explore.noResultsTitle')
                   : t('explore.noRestaurantsTitle')}
               </Text>
               <Text style={styles.emptyText}>
-                {showEmptySearchState
+                {!partnersOnly && publicPlacesProblem ? t(publicPlacesProblem === 'partial' ? 'explore.directoryPartialText' : 'explore.directoryUnavailableText') : showEmptySearchState
                   ? t('explore.noResultsText')
                   : t('explore.noRestaurantsText')}
               </Text>
@@ -1602,10 +1615,10 @@ function ExploreScreenContent({ routeQuery, routeCategory, routePartners }) {
                   styles.resetButton,
                   pressed && styles.filterChipPressed,
                 ]}
-                onPress={showEmptySearchState ? handleResetFilters : handleRetry}
+                onPress={showEmptySearchState && !publicPlacesProblem ? handleResetFilters : handleRetry}
               >
                 <Text style={styles.resetButtonText}>
-                  {showEmptySearchState ? t('explore.reset') : t('explore.retry')}
+                  {showEmptySearchState && !publicPlacesProblem ? t('explore.reset') : t('explore.retry')}
                 </Text>
               </Pressable>
             </View>
@@ -1635,27 +1648,17 @@ const styles = StyleSheet.create({
     gap: 12,
     marginBottom: 14,
   },
-  webDistance: { marginBottom: 0 },
+  webDistance: { marginBottom: 0, maxWidth: '100%', flexShrink: 1 },
   webOpenOnly: { marginBottom: 0 },
   webCard: {
-    backgroundColor: 'transparent',
-    borderWidth: 0,
-    borderRadius: 16,
-    shadowOpacity: 0,
-    elevation: 0,
-    marginBottom: 28,
-    overflow: 'visible',
-    cursor: 'pointer',
+    backgroundColor: '#FFFDF9', borderWidth: 1, borderColor: '#E3DECF',
+    borderRadius: 18, shadowOpacity: .06, elevation: 2,
+    marginBottom: 18, overflow: 'hidden', cursor: 'pointer',
   },
   webCardHover: { transform: [{ translateY: -2 }] },
-  webImageWrap: {
-    borderRadius: 16,
-    overflow: 'hidden',
-    height: 190,
-    backgroundColor: '#F2ECE0',
-  },
+  webImageWrap: { width: '100%', aspectRatio: 1.6, overflow: 'hidden', backgroundColor: '#F2ECE0' },
   webImage: { height: '100%' },
-  webCardBody: { paddingHorizontal: 2, paddingTop: 12, paddingBottom: 0 },
+  webCardBody: { paddingHorizontal: 14, paddingTop: 12, paddingBottom: 14, minHeight: 120 },
   container: {
     flex: 1,
     backgroundColor: '#FBF6EC',
@@ -1784,6 +1787,7 @@ const styles = StyleSheet.create({
     transform: [{ scale: 0.98 }],
   },
 
+  dishMediaCredit: {color: '#606D5D', fontSize: 10, paddingHorizontal: 7, paddingVertical: 3},
   dishImage: {
     width: '100%',
     height: 92,
@@ -1825,11 +1829,12 @@ const styles = StyleSheet.create({
   },
 
   distanceSection: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: 'column',
+    alignItems: 'flex-start',
     marginBottom: 12,
     paddingHorizontal: 2,
+    maxWidth: '100%',
+    flexShrink: 1,
   },
 
   distanceLabel: {
@@ -1841,11 +1846,18 @@ const styles = StyleSheet.create({
 
   distanceOptions: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    maxWidth: '100%',
     gap: 6,
+    marginTop: 6,
   },
+
+  radiusStatus: { marginTop: 4, fontSize: 12, lineHeight: 16, color: '#606D5D' },
 
   distanceChip: {
     minWidth: 53,
+    minHeight: 44,
+    justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: 9,
     paddingVertical: 8,
@@ -1962,10 +1974,13 @@ const styles = StyleSheet.create({
 
   resultsHeader: {
     flexDirection: 'row',
+    columnGap: 12,
     justifyContent: 'space-between',
     alignItems: 'flex-end',
     marginBottom: 18,
   },
+
+  resultsSummary: { flex: 1, minWidth: 0 },
 
   resultsTitle: {
     fontSize: 24,
@@ -1982,6 +1997,9 @@ const styles = StyleSheet.create({
   },
 
   resultsCount: {
+    flexShrink: 1,
+    maxWidth: '45%',
+    textAlign: 'right',
     fontSize: 16,
     fontWeight: '800',
     color: '#EAB02F',
@@ -2049,12 +2067,12 @@ const styles = StyleSheet.create({
   },
 
   cardImageWrap: {
-    position: 'relative',
+    position: 'relative', width: '100%', aspectRatio: 1.6, overflow: 'hidden',
   },
 
   cardImage: {
     width: '100%',
-    height: 170,
+    height: '100%',
     backgroundColor: '#F2ECE0',
   },
   cardImagePlaceholder: {

@@ -8,13 +8,17 @@ import React, {
   useRef,
 } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import serverRolePolicy from '../services/serverRolePolicy.cjs';
 
 import { setUnauthorizedHandler } from '../services/apiClient';
-import { getMyProfile } from '../services/authService';
+import { getMyProfile, revokeNativeSession } from '../services/authService';
+import sessionTokenStore from '../services/sessionTokenStore';
 import {
-  clearAppStorage,
+  clearSessionStorage,
+  finishSessionLogout,
   classifyRevalidationError,
-  mergeServerProfile,
+  failClosedSignOut,
+  serializeCachedIdentity,
 } from '../services/sessionPolicy';
 
 const AuthContext = createContext(null);
@@ -27,7 +31,6 @@ const AuthContext = createContext(null);
 
 const STORAGE_KEYS = {
   user: '@afroeat_user',
-  token: '@afroeat_token',
   selectedRole: '@afroeat_selected_role',
 };
 
@@ -57,42 +60,9 @@ const normalizeText = (value, fallback = '') => {
   return normalized || fallback;
 };
 
-const normalizeRole = (value) => {
-  const role = normalizeText(value).toLowerCase();
-
-  if (
-    role === 'restaurant' ||
-    role === 'resto' ||
-    role === 'partner_restaurant'
-  ) {
-    return 'restaurant';
-  }
-
-  if (
-    role === 'livreur' ||
-    role === 'driver' ||
-    role === 'delivery' ||
-    role === 'courier'
-  ) {
-    return 'livreur';
-  }
-
-  if (
-    role === 'admin' ||
-    role === 'administrator' ||
-    role === 'ops' ||
-    role === 'superadmin' ||
-    role === 'super-admin'
-  ) {
-    return 'admin';
-  }
-
-  return 'client';
-};
-
 const normalizeAccountStatus = (value, role = 'client') => {
   const status = normalizeText(value).toLowerCase();
-  const safeRole = normalizeRole(role);
+  const safeRole = serverRolePolicy.serverRole(role);
 
   if (
     status === 'approved' ||
@@ -167,13 +137,9 @@ const normalizeOnboardingStatus = (value) => {
 };
 
 const normalizeUser = (userData) => {
-  if (!userData || typeof userData !== 'object') return null;
+  if (!userData || typeof userData !== 'object') throw serverRolePolicy.invalidServerRole();
 
-  const role = normalizeRole(
-    userData?.role ||
-      userData?.userRole ||
-      userData?.accountType
-  );
+  const role = serverRolePolicy.requireServerRole(userData);
 
   return {
     ...userData,
@@ -236,7 +202,11 @@ export function AuthProvider({ children }) {
   const [token, setToken] = useState(null);
   const [selectedRole, setSelectedRoleState] = useState('client');
   const [loading, setLoading] = useState(true);
+  const [sessionError, setSessionError] = useState(null);
   const tokenRef = useRef(null);
+  const sessionEpochRef = useRef(0);
+  const logoutPromiseRef = useRef(null);
+  const [lastLogoutResult, setLastLogoutResult] = useState(null);
 
   /**
    * =========================================================
@@ -245,18 +215,15 @@ export function AuthProvider({ children }) {
    */
 
   const resetLocalState = useCallback(() => {
+    sessionEpochRef.current += 1;
     tokenRef.current = null;
     setUser(null);
     setToken(null);
     setSelectedRoleState('client');
   }, []);
 
-  const clearStoredSession = useCallback(async () => {
-    try {
-      await clearAppStorage(AsyncStorage);
-    } catch (error) {
-      console.log('Erreur clearStoredSession:', error);
-    }
+  const clearStoredSession = useCallback(() => {
+    return clearSessionStorage(AsyncStorage, sessionTokenStore);
   }, []);
 
   /**
@@ -265,31 +232,37 @@ export function AuthProvider({ children }) {
    * =========================================================
    */
 
-  // Rafraîchit rôle et accountStatus via GET /users/me. 401 => déconnexion ;
-  // erreur réseau/serveur => on garde l'état local sans bloquer l'utilisateur.
+  // Do not grant access from an editable cached role/profile. A restored
+  // session is usable only after /users/me has authenticated this token.
   const revalidateSession = useCallback(
-    async (sessionToken, localUser) => {
+    async (sessionToken, snapshot, epoch) => {
       try {
-        const profile = await getMyProfile(sessionToken);
-        if (tokenRef.current !== sessionToken) return;
-
-        const merged = normalizeUser(mergeServerProfile(localUser, profile?.user));
-        if (!merged?._id) return;
-
+        const profile = await withTimeout(getMyProfile(sessionToken), 8000);
+        if (sessionEpochRef.current !== epoch || tokenRef.current !== sessionToken) return;
+        const verified = normalizeUser(profile?.user);
+        if (!verified?._id) throw new Error('Profil de session invalide.');
+        // Only after a successful server profile check may a legacy native
+        // JWT move to the OS vault. Readback + legacy purge must complete.
+        await sessionTokenStore.confirmRestored(snapshot);
+        if (sessionEpochRef.current !== epoch || tokenRef.current !== sessionToken) return;
         await AsyncStorage.multiSet([
-          [STORAGE_KEYS.user, JSON.stringify(merged)],
-          [STORAGE_KEYS.selectedRole, normalizeRole(merged.role)],
+          [STORAGE_KEYS.user, serializeCachedIdentity(verified)],
+          [STORAGE_KEYS.selectedRole, verified.role],
         ]);
-        if (tokenRef.current !== sessionToken) return;
-
-        setUser(merged);
-        setSelectedRoleState(normalizeRole(merged.role));
+        if (sessionEpochRef.current !== epoch || tokenRef.current !== sessionToken) return;
+        setUser(verified);
+        setToken(sessionToken);
+        setSelectedRoleState(verified.role);
       } catch (error) {
-        if (
-          tokenRef.current === sessionToken &&
-          classifyRevalidationError(error) === 'unauthorized'
-        ) {
-          await clearStoredSession();
+        if (sessionEpochRef.current !== epoch || tokenRef.current !== sessionToken) return;
+        // A network failure yields guest mode, not a locally trusted account.
+        // Keep cached data for a later validated restart, but clear rejected tokens.
+        if (error?.code==='AUTH_INVALID_SERVER_ROLE') {
+          await failClosedSignOut({reset:resetLocalState,clear:clearStoredSession});
+          setSessionError('AUTH_INVALID_SERVER_ROLE');
+        } else if (classifyRevalidationError(error) === 'unauthorized') {
+          await failClosedSignOut({reset: resetLocalState, clear: clearStoredSession});
+        } else {
           resetLocalState();
         }
       }
@@ -298,64 +271,55 @@ export function AuthProvider({ children }) {
   );
 
   const hydrateAuth = useCallback(async () => {
+    if (logoutPromiseRef.current) await logoutPromiseRef.current;
+    const epoch = ++sessionEpochRef.current;
     try {
       setLoading(true);
-
-      const entries = await withTimeout(
-        AsyncStorage.multiGet([
-          STORAGE_KEYS.user,
-          STORAGE_KEYS.token,
-          STORAGE_KEYS.selectedRole,
-        ]),
-        AUTH_STORAGE_TIMEOUT_MS
-      );
+      setSessionError(null);
+      const [entries, snapshot] = await withTimeout(Promise.all([
+        AsyncStorage.multiGet([STORAGE_KEYS.user, STORAGE_KEYS.selectedRole]),
+        sessionTokenStore.read(),
+      ]), AUTH_STORAGE_TIMEOUT_MS);
+      if (sessionEpochRef.current !== epoch) return;
 
       const storedUser = entries[0]?.[1];
-      const storedToken = entries[1]?.[1];
-      const storedSelectedRole = entries[2]?.[1];
-
-      const safeSelectedRole = normalizeRole(storedSelectedRole || 'client');
+      const storedSelectedRole = entries[1]?.[1];
+      const safeSelectedRole = serverRolePolicy.selectedRole(storedSelectedRole)||'client';
       setSelectedRoleState(safeSelectedRole);
 
-      if (!storedUser || !storedToken) {
-        setUser(null);
-        setToken(null);
+      if (!storedUser || !snapshot?.token) {
+        resetLocalState();
+        if (snapshot?.token) void clearStoredSession().catch(() => {});
         return;
       }
 
       let parsedUser = null;
-
-      try {
-        parsedUser = JSON.parse(storedUser);
-      } catch (parseError) {
-        console.log('Erreur parse storedUser:', parseError);
-        void clearStoredSession();
+      try { parsedUser = JSON.parse(storedUser); }
+      catch {
         resetLocalState();
+        void clearStoredSession().catch(() => {});
+        return;
+      }
+      const cachedId=parsedUser?._id||parsedUser?.id;
+      const safeToken = normalizeToken(snapshot.token);
+      if (typeof cachedId!=='string' || !cachedId.trim() || !safeToken) {
+        resetLocalState();
+        void clearStoredSession().catch(() => {});
         return;
       }
 
-      const safeUser = normalizeUser(parsedUser);
-      const safeToken = normalizeToken(storedToken);
-
-      if (!safeUser?._id || !safeToken) {
-        void clearStoredSession();
-        resetLocalState();
-        return;
-      }
-
+      await AsyncStorage.setItem(STORAGE_KEYS.user, serializeCachedIdentity({_id:cachedId}));
+      if (sessionEpochRef.current !== epoch) return;
       tokenRef.current = safeToken;
-      setUser(safeUser);
-      setToken(safeToken);
-      setSelectedRoleState(normalizeRole(safeUser.role || safeSelectedRole));
-
-      // Revalidation en arrière-plan : rôle / statut du compte viennent du serveur.
-      void revalidateSession(safeToken, safeUser);
-    } catch (error) {
-      console.log('Erreur hydrateAuth:', error);
-      // L'application doit rester utilisable même si le stockage du navigateur
-      // est bloqué ou ne répond plus (navigation privée, quota ou extension).
-      void clearStoredSession();
-      resetLocalState();
+      // Never trust the cached identity/role or expose a migration candidate
+      // to route guards before verification and secure persistence.
+      await revalidateSession(safeToken, snapshot, epoch);
+    } catch {
+      if (sessionEpochRef.current === epoch) {
+        // Inaccessible vault or interrupted migration: remain guest. Do not
+        // destroy the legacy candidate merely because a secure write failed.
+        resetLocalState();
+      }
     } finally {
       setLoading(false);
     }
@@ -376,117 +340,121 @@ export function AuthProvider({ children }) {
 
   const setSelectedRole = useCallback(async (roleValue) => {
     try {
-      const safeRole = normalizeRole(roleValue);
+      const safeRole = serverRolePolicy.selectedRole(roleValue);
+      if (!safeRole) return false;
 
       await AsyncStorage.setItem(STORAGE_KEYS.selectedRole, safeRole);
       setSelectedRoleState(safeRole);
 
       return true;
     } catch (error) {
-      console.log('Erreur setSelectedRole:', error);
+      console.log('Erreur setSelectedRole:');
       return false;
     }
   }, []);
 
   const login = useCallback(async (userData, tokenData) => {
+    if (logoutPromiseRef.current) await logoutPromiseRef.current;
+    let safeUser;
+    try{safeUser=normalizeUser(userData);}catch{setSessionError('AUTH_INVALID_SERVER_ROLE');return false;}
+    const safeToken = normalizeToken(tokenData);
+    if (!safeUser?._id || !safeToken) return false;
+    resetLocalState();
+    setSessionError(null);
+    const epoch = sessionEpochRef.current;
     try {
-      const safeUser = normalizeUser(userData);
-      const safeToken = normalizeToken(tokenData);
-
-      if (!safeUser?._id || !safeToken) {
-        return false;
-      }
-
-      const safeRole = normalizeRole(safeUser.role);
-
+      const profile=await withTimeout(getMyProfile(safeToken),8000);
+      if(sessionEpochRef.current!==epoch)return false;
+      const verified=normalizeUser(profile?.user);
+      if(verified._id!==safeUser._id||verified.role!==safeUser.role)throw serverRolePolicy.invalidServerRole();
+      const safeRole=verified.role;
       await AsyncStorage.multiSet([
-        [STORAGE_KEYS.user, JSON.stringify(safeUser)],
-        [STORAGE_KEYS.token, safeToken],
+        [STORAGE_KEYS.user, serializeCachedIdentity(verified)],
         [STORAGE_KEYS.selectedRole, safeRole],
       ]);
-
+      if (sessionEpochRef.current !== epoch) return false;
+      await sessionTokenStore.persistVerified(safeToken);
+      if (sessionEpochRef.current !== epoch) return false;
       tokenRef.current = safeToken;
-      setUser(safeUser);
+      setUser(verified);
       setToken(safeToken);
       setSelectedRoleState(safeRole);
-
+      setLastLogoutResult(null);
       return true;
-    } catch (error) {
-      console.log('Erreur login:', error);
-      return false;
-    }
-  }, []);
-
-  const updateUser = useCallback(
-    async (nextUserData) => {
-      try {
-        const mergedUser = normalizeUser({
-          ...(user || {}),
-          ...(nextUserData || {}),
-        });
-
-        if (!mergedUser?._id) {
-          return false;
-        }
-
-        await AsyncStorage.multiSet([
-          [STORAGE_KEYS.user, JSON.stringify(mergedUser)],
-          [STORAGE_KEYS.selectedRole, normalizeRole(mergedUser.role)],
-        ]);
-
-        setUser(mergedUser);
-        setSelectedRoleState(normalizeRole(mergedUser.role));
-
-        return true;
-      } catch (error) {
-        console.log('Erreur updateUser:', error);
-        return false;
+    } catch(error) {
+      if (sessionEpochRef.current === epoch) {
+        resetLocalState();
+        await clearStoredSession().catch(() => {});
+        if(error?.code==='AUTH_INVALID_SERVER_ROLE')setSessionError('AUTH_INVALID_SERVER_ROLE');
       }
-    },
-    [user]
-  );
-
-  // Pas d'appel serveur de déconnexion : /users/logout n'existe pas côté backend
-  // (jeton JWT sans état). Le nettoyage local complet est la déconnexion.
-  const logout = useCallback(async () => {
-    try {
-      await clearAppStorage(AsyncStorage);
-
-      resetLocalState();
-
-      return true;
-    } catch (error) {
-      console.log('Erreur logout:', error);
       return false;
     }
+  }, [clearStoredSession, resetLocalState]);
+
+  const updateUser = useCallback(async () => {
+    const sessionToken=tokenRef.current, epoch=sessionEpochRef.current;
+    if(!sessionToken)return false;
+    try{
+      const profile=await getMyProfile(sessionToken);
+      if(epoch!==sessionEpochRef.current||sessionToken!==tokenRef.current)return false;
+      const verified=normalizeUser(profile?.user);
+      if(!verified?._id)throw serverRolePolicy.invalidServerRole();
+      await AsyncStorage.multiSet([
+        [STORAGE_KEYS.user,serializeCachedIdentity(verified)],
+        [STORAGE_KEYS.selectedRole,verified.role],
+      ]);
+      if(epoch!==sessionEpochRef.current||sessionToken!==tokenRef.current)return false;
+      setUser(verified);setSelectedRoleState(verified.role);setSessionError(null);
+      return true;
+    }catch(error){
+      if(epoch===sessionEpochRef.current&&sessionToken===tokenRef.current&&error?.code==='AUTH_INVALID_SERVER_ROLE'){
+        await failClosedSignOut({reset:resetLocalState,clear:clearStoredSession});
+        setSessionError('AUTH_INVALID_SERVER_ROLE');
+      }
+      return false;
+    }
+  },[resetLocalState,clearStoredSession]);
+
+  // Lock the in-memory session immediately. Native invalidates its installation
+  // marker, attempts server revocation and always purges both token stores.
+  // Web remains unchanged until the same-origin BFF rollout.
+  const logout = useCallback((options = {}) => {
+    if (logoutPromiseRef.current) return logoutPromiseRef.current;
+    const previousToken = tokenRef.current;
+    resetLocalState();
+    const run = (async () => {
+      const result = await finishSessionLogout({
+        storage: AsyncStorage,
+        tokenStore: sessionTokenStore,
+        token: previousToken,
+        revoke: revokeNativeSession,
+        serverRejected: options.serverRejected === true,
+        options: {preserveRecovery: options.preserveRecovery !== false},
+      });
+      setLastLogoutResult(result);
+      return result.localCleared && result.remoteRevocation !== 'unconfirmed';
+    })();
+    logoutPromiseRef.current = run;
+    void run.finally(() => {
+      if (logoutPromiseRef.current === run) logoutPromiseRef.current = null;
+    });
+    return run;
   }, [resetLocalState]);
 
-  // Session refusée par le serveur (jeton expiré ou invalide) : déconnexion automatique,
-  // les écrans protégés renvoient alors d'eux-mêmes vers la connexion.
   useEffect(() => {
-    setUnauthorizedHandler(() => {
-      logout();
+    setUnauthorizedHandler((rejectedToken) => {
+      if (tokenRef.current === rejectedToken) logout({serverRejected: true});
     });
     return () => setUnauthorizedHandler(null);
   }, [logout]);
 
-  /**
-   * Reset total demandé :
-   * - session
-   * - rôle sélectionné
-   * - panier local
-   * - autres traces locales app
-   */
   const clearAllLocalAppData = useCallback(async () => {
-    try {
-      await clearAppStorage(AsyncStorage);
-      resetLocalState();
-      return true;
-    } catch (error) {
-      console.log('Erreur clearAllLocalAppData:', error);
-      return false;
-    }
-  }, [resetLocalState]);
+    const pending = logoutPromiseRef.current;
+    if (!pending) return logout({preserveRecovery:false});
+    const prior = await pending;
+    const full = await logout({preserveRecovery:false});
+    return prior && full;
+  }, [logout]);
 
   /**
    * =========================================================
@@ -495,7 +463,7 @@ export function AuthProvider({ children }) {
    */
 
   const isAuthenticated = useMemo(() => {
-    return Boolean(user?._id && token);
+    return Boolean(token && serverRolePolicy.hasServerIdentity(user));
   }, [user, token]);
 
   /**
@@ -504,11 +472,11 @@ export function AuthProvider({ children }) {
    * - si non connecté => on utilise selectedRole uniquement pour le flow auth
    */
   const role = useMemo(() => {
-    if (isAuthenticated && user?.role) {
-      return normalizeRole(user.role);
+    if (isAuthenticated) {
+      return serverRolePolicy.serverRole(user?.role);
     }
 
-    return normalizeRole(selectedRole || 'client');
+    return serverRolePolicy.selectedRole(selectedRole)||'client';
   }, [isAuthenticated, user, selectedRole]);
 
   const accountStatus = useMemo(() => {
@@ -567,6 +535,7 @@ export function AuthProvider({ children }) {
       accountStatus,
       onboardingStatus,
       loading,
+      sessionError,
       isAuthenticated,
       isClient,
       isRestaurant,
@@ -577,6 +546,7 @@ export function AuthProvider({ children }) {
       homeRoute,
       login,
       logout,
+      lastLogoutResult,
       updateUser,
       setSelectedRole,
       refreshAuth: hydrateAuth,
@@ -590,6 +560,7 @@ export function AuthProvider({ children }) {
     accountStatus,
     onboardingStatus,
     loading,
+    sessionError,
     isAuthenticated,
     isClient,
     isRestaurant,
@@ -600,6 +571,7 @@ export function AuthProvider({ children }) {
     homeRoute,
     login,
     logout,
+    lastLogoutResult,
     updateUser,
     setSelectedRole,
     hydrateAuth,

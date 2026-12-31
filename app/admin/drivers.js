@@ -212,7 +212,7 @@ export default function AdminDriversScreen() {
           pages: normalizeNumber(response?.pages, 1),
         });
       } catch (error) {
-        console.log(error);
+        console.log('Erreur opération admin.');
         setErrorMessage(error?.message || t('admin.drivers.fetchErrorFallback'));
       } finally {
         setLoading(false);

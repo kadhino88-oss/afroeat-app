@@ -317,7 +317,7 @@ export default function AdminDriverDetailsScreen() {
         setDriver(matchedDriver);
         setLastLiveRefresh(new Date().toISOString());
       } catch (error) {
-        console.log('Erreur admin driver details :', error);
+        console.log('Erreur admin driver details :');
 
         const message =
           error?.message || t('admin.driverDetails.fetchErrorFallback');
@@ -487,7 +487,7 @@ export default function AdminDriverDetailsScreen() {
                 response?.message || t('admin.driverDetails.successFallback')
               );
             } catch (error) {
-              console.log('Erreur update admin driver status :', error);
+              console.log('Erreur update admin driver status :');
               Alert.alert(
                 t('common.error'),
                 error?.message || t('admin.driverDetails.updateErrorFallback')
@@ -547,7 +547,7 @@ export default function AdminDriverDetailsScreen() {
         response?.message || t('admin.driverDetails.verificationSavedMessage')
       );
     } catch (error) {
-      console.log('Erreur vérification admin livreur :', error);
+      console.log('Erreur vérification admin livreur :');
       Alert.alert(
         t('common.error'),
         error?.message || t('admin.driverDetails.verificationErrorFallback')
